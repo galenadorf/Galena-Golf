@@ -4214,15 +4214,15 @@ function buildLeaderBoard(C, grp, en, face, k, field, post = 3.2, paired = false
     const pm = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, post, 16), green); pm.position.set(0, post / 2, -.2); g.add(pm);
     if (post > 4) { const st = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, Math.hypot(1.7, post - .6), 6), green); st.position.set(-1.1, (post - .6) / 2, -.2); st.rotation.z = -Math.atan2(1.7, post - .6); g.add(st); }   // the stay beside a tall post
     const beam = new THREE.Mesh(new THREE.BoxGeometry(Wb, hb, .8), green); beam.position.set(0, post + hb / 2, -.2); g.add(beam);
-    const by = post + hb, backs = [], back = (w, h, cx, cy, tilt = 0) => backs.push(new THREE.BoxGeometry(w, h, .02).rotateZ(tilt).translate(cx, cy, -.34)), panel = (w, h, cx, cy, tex, frame) => { back(w + .3, h + .3, cx, cy); const fr = new THREE.Mesh(new THREE.BoxGeometry(w + .3, h + .3, .35), frame || white); fr.position.set(cx, cy, -.15); g.add(fr); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex })); m.position.set(cx, cy, .04); g.add(m); };
+    const by = post + hb, backs = [], back = (w, h, cx, cy, tilt = 0) => backs.push(new THREE.BoxGeometry(w, h, .02).rotateZ(tilt).translate(cx, cy, -.39)), panel = (w, h, cx, cy, tex, frame) => { back(w + .3, h + .3, cx, cy); const fr = new THREE.Mesh(new THREE.BoxGeometry(w + .3, h + .3, .35), frame || white); fr.position.set(cx, cy, -.2); g.add(fr); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.position.set(cx, cy, .06); g.add(m); };   // (the face 8 cm proud of its frame and drawn in front of it: at 1.5 cm the two fought for the depth test far off and the frame flickered through)
     // the backs are painted green; two boards back to back (`paired`) have no backs and stand a panel's depth apart, or each one's frame would hide the other's face
     const place = () => { if (!paired && !field) g.add(new THREE.Mesh(mergeGeos(backs), green)); const off = paired ? .34 * k : 0; g.scale.setScalar(k); g.position.set(x + Math.sin(a) * off, y, z + Math.cos(a) * off); g.rotation.y = a; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); grp.add(g); };
     if (field) { panel(Wb - .3, FIELD_H, 0, by + FIELD_H / 2, fieldTexture(), green); mastersTop(g, Wb, by + FIELD_H + .15); place(); return; }   // the whole field's board, by the 1st fairway
     const T = leaderTexture();
     panel(Wm, Hm, 0, by + Hm / 2, T.main);
     panel(ws, hs, -Wm / 2 - ws / 2 - .25, by + hs / 2, T.left); panel(ws, hs, Wm / 2 + ws / 2 + .25, by + hs / 2, T.right);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(Wm * .55, .9, .35), white); cap.position.set(0, by + Hm + .45, -.15); g.add(cap); back(Wm * .55, .9, 0, by + Hm + .45);
-    const capT = new THREE.Mesh(new THREE.PlaneGeometry(Wm * .55, .9), new THREE.MeshLambertMaterial({ map: T.cap })); capT.position.set(0, by + Hm + .45, .04); g.add(capT);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(Wm * .55, .9, .35), white); cap.position.set(0, by + Hm + .45, -.2); g.add(cap); back(Wm * .55, .9, 0, by + Hm + .45);
+    const capT = new THREE.Mesh(new THREE.PlaneGeometry(Wm * .55, .9), new THREE.MeshLambertMaterial({ map: T.cap, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); capT.position.set(0, by + Hm + .45, .06); g.add(capT);
     for (const sx of [-1, 1]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(Wm * .23, .25, .35), white); sh.position.set(sx * Wm * .36, by + Hm + .1, -.15); sh.rotation.z = sx * -.1; g.add(sh); back(Wm * .23, .25, sx * Wm * .36, by + Hm + .1, sx * -.1); }   // the cap's shoulders
     place();
   }
@@ -4694,7 +4694,7 @@ function mastersTop(g, w, y) {
   x.fillStyle = '#fbfbf8'; x.fill(); x.strokeStyle = '#24573a'; x.lineWidth = 16; x.stroke();
   x.fillStyle = '#2c7048'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.font = '700 215px Oswald, "Arial Narrow", Arial, sans-serif'; x.fillText('MASTERS', CW / 2, CH - 34, CW * .5);
   const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
-  for (const back of [false, true]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hi), new THREE.MeshLambertMaterial(back ? { map: tex, color: 0x2a5038, alphaTest: .5 } : { map: tex, alphaTest: .5 })); m.position.set(0, y + hi / 2, back ? -.16 : .02); if (back) m.rotation.y = Math.PI; g.add(m); }
+  for (const back of [false, true]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hi), new THREE.MeshLambertMaterial(back ? { map: tex, color: 0x2a5038, alphaTest: .5 } : { map: tex, alphaTest: .5 })); m.position.set(0, y + hi / 2, back ? -.4 : .06); if (back) m.rotation.y = Math.PI; g.add(m); }
   const poles = [], flags = [], FW = 1.35, FH = .95;
   for (let i = 0; i < FLAG_N; i++) {
     const u = (i + .5) / FLAG_N * 2 - 1, px = u * w / 2 * .96, foot = y + arch(u) - .15, top = foot + 2.7;
