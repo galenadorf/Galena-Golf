@@ -655,13 +655,15 @@ Rae's Creek and its tributary down the left of 13: water that falls with its ban
 Bunkers: bright white sand (the club's white feldspar), on the ground, the yardage map and the splash out of a bunker; kept bright and neutral under
   the low orange sun, with its hollows still shaded (`engine.whiteSand`, `WHITE_SAND`, `wSand` in the terrain shader).
 Pine straw: rust-brown straw only under the pines (`straw` in the data, `pines.straw_beds`): a round bed about as wide as each pine's crown, touching beds
-  run together into one; none under broadleaf trees or away from pines, and none on anything mown, sand or water. The beds' edges are
+  run together into one; none under broadleaf trees or away from pines (but for the rims of the 6th's azalea banks), and none on anything mown, sand or water. The beds' edges are
   rounded when the course is built (`BED_JOIN`, `BED_ROUND`, `BED_HOLE`) and the 2 m grid softened when it loads, so no bed comes to a
   point or a stair step. It is a lie of its own,
   "Pine straw" (`S.STRAW`): a dead landing (the ball stops within a couple of yards) and a loose lie (about 90 % of the carry, little spin, a wider spread).
 Azaleas in bloom (mounded clumps in the four Southern Indica cultivars reported as the club's common ones: 'Formosa' magenta-violet, two in five;
   'Judge Solomon' rose-salmon pink, 'George L. Tabor' pale orchid pink, 'Mrs. G. G. Gerbing' white) along the edge of the planting ground (`pines.straw_area`, not drawn), always: most on 13 (down the left along the creek and round the
-  green, about 610 clumps), then 10 (left of the green), 12 (the hill behind the green), 2, 11, 16, 9 and 15 (`course.PLANTINGS`, `buildAzaleas`). None on 18 yet.
+  green, about 610 clumps), then 10 (left of the green), 12 (the hill behind the green), 2, 11, 16, 9 and 15 (`course.PLANTINGS`, `buildAzaleas`). None on 18 yet. At the 6th, after the user's photograph, two solid banks (about 410 clumps, the colours in drifts, three white dogwoods in the western one) cover the slope under the tee shot either side of the open corridor below the tee, each with a rim of pine straw (about 2 m). From the user's photographs of every hole (2026-11-29, estimates read off them): a bank behind and left of the 4th
+  green, three beds on the hillside west of 16's pond (rising to the 6th tee; seen behind the 15th green across its pond, either side of the stone stairs)
+  and a bank left of the 16th green above its pond, about 570 clumps in all.
 Stone bridges (after the user's photograph of the Hogan and Nelson bridges: a low, gently crowned span on round arches springing from the water, three on a
   long bridge and two or one on a short one, walls of dark fieldstone in pale mortar, a low stone lip along each edge and a strip of green turf on top; the
   bronze name plaque on a short post at one end of the named ones; `buildStoneBridges`, `fieldTex`; solid: a ball lands, bounces and rolls on the turf deck, which plays as fairway, `addDecks`), always, where OSM maps them: the Ben Hogan Bridge (12), the Byron Nelson Bridge
@@ -694,10 +696,14 @@ Landmarks, always (scene keys in courses.json; `buildClubhouseANGC`, `buildCabin
   - Butler Cabin (`scene.cabins` 'butler', `buildButlerCabin`, after a photograph): white painted brick under a side-gabled slate roof, one dormer, a wide white
     chimney, a door with side lights under a flat cornice between black lanterns, a shuttered window and a white bay window, lower wings at both ends, hedges
     and azaleas. It faces the clubhouse (which way it really faces is a guess).
-  - The main leader board (`scene.leaderboard`, OSM node, facing south-east, 40 m right of the 1st fairway about two-fifths of the way to the green; after a photograph): a wide dark-green beam on one thick
-    round green post; on it the white main board with LEADERS on a raised cap, a grey-blue grid with the HOLE and PAR rows and ten player rows, and two
-    lower side panels, THRU at the left and a blank one at the right. It shows the player's round so far, over and under par through each hole (red under,
-    green level, black over), as it stood when the hole loaded.
+  - The main scoreboard (`scene.leaderboard`, OSM node, moved 2 m forward off a pine trunk, facing south-east, 40 m right of the 1st fairway about two-fifths of the way to the green;
+    `field: true`, `fieldTexture`, `mastersTop`), after the user's photograph of it: on one thick round green post a wide dark-green beam and a green face with
+    two groups of five white card columns (a player to each card in alphabetical order: name, the day of the round in red, the front nine's row over the
+    back nine's, the running score over and under par through each hole, red under, green level, black over), a ROUNDS POSTED list at the right, a white
+    arched top lettered MASTERS in green, and 18 national flags on black poles with gold knobs along the arch. Below the cards, 12 score columns with each
+    player's name under the score of that round. The players are the real ones: each registered player's best posted round on Augusta (`fieldRounds`, from
+    the world board and the player's own round files, kept for offline play); a round filed before per-hole data shows only its total. Size (17.6 m wide,
+    flags to about 18 m) is an estimate.
   - Every other building on the property: white walls and the same slate grey roof as the rest (`scene.bldColors`); the smaller ones (the members' cabins, the
     shops: under 900 m2 of footprint, `cottage`) as white cottages with black shutters, a gabled roof and a white chimney. Every roof on the property, the
     clubhouse's and the cabins' too, is the one slate grey. The 12 TV towers OSM maps as buildings are left out until the Masters dressing (`BUILDINGS_SKIP`).
@@ -708,10 +714,25 @@ The Masters dressing, always (`scene.dressing`, `buildDressingANGC`; only round 
   ("You killed a guy!") and the grandstands ("Off the grandstand!"), and passes through the ropes, stakes, towers and boards:
   - TV camera towers, OSM's 12: dark-green scaffolding 9-12 m tall (four legs, cross braces), a railed platform under a canopy, a camera on it. Green, as
     "the scoreboards and the camera towers" are at the Masters (GOLF.com).
-  - The on-course leader boards, 12 in all (the club has about 11 "white iron" boards at the hubs where patrons walk: 5/6, 9/10, 12, 16, 17/18 and near the
-    3rd, 7th, 13th and 15th/16th): the 8 OSM maps (one is back to back) at the 2nd, 3rd, 6th, 8th, 10th and 11th greens and tees, the 15th/17th and the 18th, and 4 ESTIMATED
-    ones where OSM has none (`est` in courses.json: by the 9th green / 10th tee, the 13th, the 16th and the 17th green: a clear spot of rough, straw or first
-    cut about 30 m from the line of play, facing it). The main board's design at 0.62 scale.
+  - The on-course leader boards, 11 (12 boards with the main one, the count Golf Monthly gives), after the user's photographs: a wide dark-green beam on one
+    round post, the white LEADERS board with its PRIOR column (the ten best players by their best posted round on Augusta, ranked, the running score through each
+    hole: the same real field as the main board), a THRU panel (the golfer's own round so far) and a blank one. Most are 0.62
+    scale (about 10 m wide). The ones by the 11th and 18th greens are full size (about 16 m) on taller posts with a stay, and the one by the 6th green is the
+    smaller size on a tall post (`k`, `post` in courses.json). 7 stand where OSM maps them (one is back to back) at the 2nd, 8th, 10th, 11th and 18th greens
+    and tees, the 7th and the 15th/17th; 4 are ESTIMATED (`est`): behind and left of the 3rd green (GOLF.com has one looming behind it; 4's line of play
+    crosses dead behind), short and left of the 6th green facing it (read off the user's photograph), and by the 13th and 17th greens, in a clear spot about
+    30 m from the line of play, facing it. Sizes are read off the photographs by eye; the ways they face are OSM's or my own. The backs are painted green (two boards back to back stand a panel's
+    depth apart instead). Behind the 6th's board is a dense evergreen hedge about 5 m tall (tea olives in two rows; which plant the real hedge is, I
+    don't know), and behind and right of the 18th's stands a big oak (about 22 m across), after the user's photographs. The ball meets both as trees. From the user's photographs of every hole: a tall evergreen hedge (tea olives, about 8 m, two
+    rows) behind and right of the 4th green running back toward the fairway, and dark camellia masses right of the 10th's approach and front-right of the
+    14th green; estimates, and the trees already there stay. Second pass: a red Japanese maple left of the 12th green (`NAMESAKE_LOOK` 28), and
+    six white dogwoods behind the 13th green and up its left bank.
+  - Every broadleaf the lidar mapped within 60 m of a green is drawn as a tall loblolly pine (`PINES_NEAR_GREENS`; the photographs show pines there),
+    with pine straw under it like the others, but for the oaks of the clubhouse lawn behind the 9th green (`PINES_KEEP`).
+  - Stone stairs (`scene.stairs`, `buildGroundsANGC`): a flight of pale grey stone steps with low cheek walls up the hillside west of 16's pond toward the
+    6th tee, seen centre left behind the 15th green (the user's photograph). Scenery: the ball passes through.
+  - Umbrella tables (`scene.umbrellas`): 15 green and white striped umbrellas over round white tables with four green chairs each, on the lawn under the
+    Big Oak by the clubhouse, seen behind and left of the 9th green (the user's photograph). Scenery.
   - Grandstands (fan guides): behind the 7th green, behind the 12th tee (seen from 11 and 13 too), both sides of the 15th green (seen from 16): green steel
     tiers, 8 rows, full of seated patrons.
   - Gallery ropes along both sides of every hole, about 5 m outside the fairway from 40 m off the tee, and round the back of the green: green stakes every

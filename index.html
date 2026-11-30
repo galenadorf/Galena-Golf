@@ -2760,6 +2760,7 @@ const NAMESAKE_LOOK = {
   24: { shape: 'cone', leaf: [0x4f7a3a, 0x56813f], bloom: [0x8a6a3e, 0x7d5f37], share: .3, r: [1.6, 3.4], h: 14, trunk: .12 },                   // Chinese fir (14), the brown is old foliage
   25: { shape: 'mound', leaf: [0x3d5a30, 0x44613a], bloom: [0xf4efdc, 0xf8f4e6], share: .6, r: [1, 2], h: 2.4, trunk: 0 },                        // firethorn (15)
   26: { shape: 'mound', leaf: [0x5b6e34, 0x6e5a30, 0x64663a], bloom: null, share: 0, r: [.6, 1.2], h: 1.8, trunk: 0 },                           // nandina, heavenly bamboo (17), bronze-red new growth
+  28: { shape: 'dome', leaf: [0x8e2a22, 0xa3362a, 0x7a221d, 0xb4442e], bloom: null, share: 0, r: [1.6, 3.8], h: 6, trunk: .35 },                // Japanese maple (12), red-leaved
   27: { shape: 'mound', leaf: [0x3f5c2c, 0x4a6732, 0x55703a, 0x3a5228], bloom: null, share: 0, r: [.8, 1.3], h: 1.6, trunk: 0 },             // dense undergrowth along a creek (buckthorn, honeysuckle, dogwood; Stonehenge, build.py CREEK_UNDERGROWTH), any course
 };
 function buildRealTrees(C, grp) {
@@ -2864,7 +2865,7 @@ function buildRealTrees(C, grp) {
       if (refs) occ.push({ x: t.X, z: t.Z, y0: y, y1: y + Ht, r: R * 1.05, refs, hid: false });
       return;
     }
-    if (t.kind >= 16 && t.kind <= 27) {
+    if (t.kind >= 16 && t.kind <= 28) {
       // Augusta's namesake plants (pines.SPECIMENS, as they stand in Masters week; NAMESAKE_LOOK): a dome, cone, low mound or fountain of blades, leaf
       // coloured, with lobes of bloom (or, on the Chinese fir, the old dead foliage it keeps) on a share of them
       const L = NAMESAKE_LOOK[t.kind], R = clamp(t.d / 2, L.r[0], L.r[1]), Ht = clamp(t.H > 0 ? t.H : L.h, 1, 20), pick = (A, k) => A[(hash2(i, k, 31) * A.length) | 0];
@@ -3206,8 +3207,10 @@ function buildRealDecor(C, grp) {
   const props = [];
   def.props = props; buildProps(C, grp);
   realBuildingMeshes(C, grp);
-  if (RDC.scene.founders || RDC.scene.leaderboard) buildGroundsANGC(C, grp);
+  LB_LIVE.length = 0;
+  if (RDC.scene.founders || RDC.scene.leaderboard || RDC.scene.stairs || RDC.scene.umbrellas) buildGroundsANGC(C, grp);
   if (RDC.scene.dressing) buildDressingANGC(C, grp);
+  if (LB_LIVE.length && !COURSE.alpha) fieldLoad(COURSE.key);   // (the scoreboards' real field: fills them in when it arrives)
   realSiteMeshes(C, grp);
   realRanges(C, grp);
   // grass tufts in the deep rough
@@ -4170,25 +4173,58 @@ function buildGroundsANGC(C, grp) {
     }
   }
   const LB = sc.leaderboard;
-  if (LB && inView(at(LB.at))) buildLeaderBoard(C, grp, LB.at, LB.face, 1);
+  if (LB && inView(at(LB.at))) buildLeaderBoard(C, grp, LB.at, LB.face, 1, LB.field, LB.post);
+  // stone stairs (scene.stairs: [{a, b, w}], local E/N from the foot to the top; the user's photograph of the 15th green, the flight up the hill beyond it to
+  // the 6th tee): pale stone treads following the ground from a to b, low cheek walls each side. Scenery: the ball passes through
+  const parts = [];
+  for (const st of sc.stairs || []) {
+    const [ax, az] = at(st.a), [bx, bz] = at(st.b); if (!inView([ax, az]) && !inView([bx, bz])) continue;
+    // each tread sits just above the ground under it and never below the one before (the hill is convex: a straight ramp would run underground)
+    const L = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az), w = st.w || 3, n = Math.max(4, Math.round(L / .42)), dl = L / n; let top = -1e9;
+    for (let k = 0; k < n; k++) {
+      const u = (k + .5) / n, x = lerp(ax, bx, u), z = lerp(az, bz, u), gy = Math.max(groundY(x - Math.cos(ry) * w / 2, z + Math.sin(ry) * w / 2), groundY(x, z), groundY(x + Math.cos(ry) * w / 2, z - Math.sin(ry) * w / 2));
+      top = Math.max(top + .04, gy + .16); const g0 = groundY(x, z) - .5;
+      parts.push(lbx(w, top - g0, dl + .02, x, (top + g0) / 2, z, k % 2 ? 0xa9a8a2 : 0xb2b0a9, 0, ry, 0));
+      for (const sd of [-1, 1]) { const cx = x + Math.cos(ry) * sd * (w / 2 + .2), cz = z - Math.sin(ry) * sd * (w / 2 + .2); parts.push(lbx(.4, top + .45 - g0, dl + .02, cx, (top + .45 + g0) / 2, cz, 0x9c9a92, 0, ry, 0)); }
+    }
+  }
+  // the green and white umbrellas over the tables on the lawn under the Big Oak, by the clubhouse (scene.umbrellas: [e, n], after the user's photograph of the
+  // 9th green): an eight-panel canopy, a pole, a round white table and four green chairs
+  for (const u of sc.umbrellas || []) {
+    const [x, z] = at(u); if (!inView([x, z])) continue;
+    const y = groundY(x, z), R = 1.5, top = y + 2.6, rim = y + 2.1;
+    parts.push(lbx(.06, 2.7, .06, x, y + 1.35, z, 0xf2f2ee));
+    for (let i = 0; i < 8; i++) {
+      const a0 = i / 8 * TAU, a1 = (i + 1) / 8 * TAU, g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute([x, top, z, x + Math.cos(a1) * R, rim, z + Math.sin(a1) * R, x + Math.cos(a0) * R, rim, z + Math.sin(a0) * R], 3));
+      parts.push({ g, c: i % 2 ? 0xf4f4ef : 0x1f6b3e });
+    }
+    parts.push({ g: new THREE.CylinderGeometry(.55, .55, .05, 12), c: 0xf4f4ef, m: new THREE.Matrix4().makeTranslation(x, y + .74, z) }, lbx(.08, .72, .08, x, y + .36, z, 0xf4f4ef));
+    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .4, cx = x + Math.cos(a) * .95, cz = z + Math.sin(a) * .95; parts.push(lbx(.45, .45, .45, cx, y + .23, cz, 0x24573a, 0, -a, 0), lbx(.45, .45, .08, cx + Math.cos(a) * .2, y + .6, cz + Math.sin(a) * .2, 0x24573a, 0, Math.PI / 2 - a, 0)); }
+  }
+  if (parts.length) { const m = new THREE.Mesh(mergeParts(parts), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.castShadow = true; m.receiveShadow = true; grp.add(m); }
 }
-// a leader board (the main one, scale 1, and the smaller ones round the course): after a photograph of one, a wide dark-green base beam on one thick round green
+// a leader board (the smaller ones round the course, and the big ones by 11 and 18, which stand on taller posts, `post`): after photographs of them, a wide dark-green base beam on one thick round green
 // post; on it the main board (white, LEADERS on a raised cap) and two lower side panels, THRU at the left and a blank one at the right
-function buildLeaderBoard(C, grp, en, face, k) {
+function buildLeaderBoard(C, grp, en, face, k, field, post = 3.2, paired = false) {
   const at = p => { const q = C.loc(p[0], p[1]); return [q[0], -q[1]]; };
   {
     const [x, z] = at(en), y = groundY(x, z), f2 = at([en[0] + Math.sin(face * DEG), en[1] + Math.cos(face * DEG)]), a = Math.atan2(f2[0] - x, f2[1] - z);   // the face looks along the compass bearing `face`
-    const g = new THREE.Group(), green = lambert(0x24573a), white = lambert(0xf4f4f0), Wm = 10.4, Hm = 6.2, Wb = 17.6, hb = 1.1, post = 3.2, ws = 3.4, hs = 2.6;
+    const g = new THREE.Group(), green = lambert(0x24573a), white = lambert(0xf4f4f0), Wm = 10.4, Hm = field ? FIELD_H : 5.2, ws = 2.6, hs = 2.4, Wb = field ? 17.6 : Wm + 2 * ws + .7, hb = field ? 1.1 : .9;
     const pm = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, post, 16), green); pm.position.set(0, post / 2, -.2); g.add(pm);
+    if (post > 4) { const st = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, Math.hypot(1.7, post - .6), 6), green); st.position.set(-1.1, (post - .6) / 2, -.2); st.rotation.z = -Math.atan2(1.7, post - .6); g.add(st); }   // the stay beside a tall post
     const beam = new THREE.Mesh(new THREE.BoxGeometry(Wb, hb, .8), green); beam.position.set(0, post + hb / 2, -.2); g.add(beam);
-    const by = post + hb, panel = (w, h, cx, cy, tex) => { const fr = new THREE.Mesh(new THREE.BoxGeometry(w + .3, h + .3, .35), white); fr.position.set(cx, cy, -.15); g.add(fr); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex })); m.position.set(cx, cy, .04); g.add(m); };
+    const by = post + hb, backs = [], back = (w, h, cx, cy, tilt = 0) => backs.push(new THREE.BoxGeometry(w, h, .02).rotateZ(tilt).translate(cx, cy, -.34)), panel = (w, h, cx, cy, tex, frame) => { back(w + .3, h + .3, cx, cy); const fr = new THREE.Mesh(new THREE.BoxGeometry(w + .3, h + .3, .35), frame || white); fr.position.set(cx, cy, -.15); g.add(fr); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex })); m.position.set(cx, cy, .04); g.add(m); };
+    // the backs are painted green; two boards back to back (`paired`) have no backs and stand a panel's depth apart, or each one's frame would hide the other's face
+    const place = () => { if (!paired && !field) g.add(new THREE.Mesh(mergeGeos(backs), green)); const off = paired ? .34 * k : 0; g.scale.setScalar(k); g.position.set(x + Math.sin(a) * off, y, z + Math.cos(a) * off); g.rotation.y = a; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); grp.add(g); };
+    if (field) { panel(Wb - .3, FIELD_H, 0, by + FIELD_H / 2, fieldTexture(), green); mastersTop(g, Wb, by + FIELD_H + .15); place(); return; }   // the whole field's board, by the 1st fairway
     const T = leaderTexture();
     panel(Wm, Hm, 0, by + Hm / 2, T.main);
     panel(ws, hs, -Wm / 2 - ws / 2 - .25, by + hs / 2, T.left); panel(ws, hs, Wm / 2 + ws / 2 + .25, by + hs / 2, T.right);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(Wm * .55, .9, .35), white); cap.position.set(0, by + Hm + .45, -.15); g.add(cap);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(Wm * .55, .9, .35), white); cap.position.set(0, by + Hm + .45, -.15); g.add(cap); back(Wm * .55, .9, 0, by + Hm + .45);
     const capT = new THREE.Mesh(new THREE.PlaneGeometry(Wm * .55, .9), new THREE.MeshLambertMaterial({ map: T.cap })); capT.position.set(0, by + Hm + .45, .04); g.add(capT);
-    for (const sx of [-1, 1]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(Wm * .23, .25, .35), white); sh.position.set(sx * Wm * .36, by + Hm + .1, -.15); sh.rotation.z = sx * -.1; g.add(sh); }   // the cap's shoulders
-    g.scale.setScalar(k); g.position.set(x, y, z); g.rotation.y = a; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); grp.add(g);
+    for (const sx of [-1, 1]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(Wm * .23, .25, .35), white); sh.position.set(sx * Wm * .36, by + Hm + .1, -.15); sh.rotation.z = sx * -.1; g.add(sh); back(Wm * .23, .25, sx * Wm * .36, by + Hm + .1, sx * -.1); }   // the cap's shoulders
+    place();
   }
 }
 /* --- the Masters dressing (scene.dressing, Augusta): what stands on the course in tournament week. Green, to blend with the woods, is the rule there: "the
@@ -4319,7 +4355,7 @@ function buildDressingANGC(C, grp) {
     for (const sd of [-1, 1]) { const x = tx + px2 * sd * 12, z = tz + pz2 * sd * 12; if (clearAt(x, z)) { const y = groundY(x, z); parts.push({ g: new THREE.CylinderGeometry(.32, .3, .9, 10), c: 0x1f5a35, m: new THREE.Matrix4().makeTranslation(x, y + .45, z) }); } } }
   if (parts.length) { const m = new THREE.Mesh(mergeParts(parts), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true })); m.castShadow = true; m.receiveShadow = true; grp.add(m); }
   // the on-course leader boards
-  for (const bd of D.boards || []) { const [x, z] = at(bd.at); if (!inView([x, z], 200)) continue; for (const f of bd.face) buildLeaderBoard(C, grp, bd.at, f, .62); }
+  for (const bd of D.boards || []) { const [x, z] = at(bd.at); if (!inView([x, z], 200)) continue; for (const f of bd.face) buildLeaderBoard(C, grp, bd.at, f, bd.k || .62, false, bd.post, bd.face.length > 1); }
   // the patrons: standing (legs, shirt, head, and a cap or a hat on some), seated (in stands and in the green folding chairs), as instanced parts
   const all = stand.map(p => [p, 0]).concat(chairs.map(p => [p, 1]), seated.map(p => [[p[0], p[1], p[2], p[3]], 2]));
   if (!all.length) return;
@@ -4510,33 +4546,165 @@ function galleryTick(nowMs, snap) {   // snap: every walk under way ends where i
   GAL.dirty.clear();
   if (!GAL.moving.size && GAL.rehash) GAL.rehash();   // everyone has arrived: the collision grid follows them
 }
+/* --- the scoreboards' real field (Augusta): each player's best posted round on the course, one per player, from the world board (Board.gh); the hole by
+   hole scores of that round from the player's own year file (rounds/<id>/<year>.json on raw.githubusercontent, the same as the stats), fetched once and kept
+   in localStorage FIELD_KEY with the rows, so the boards still show them offline. A round with no per-hole data (filed before it existed) shows its total.
+   Boards already built redraw when the data comes in (LB_LIVE: their draw functions, emptied when a hole is built). --- */
+const FIELD_KEY = 'ssg-augfield', LB_LIVE = [];
+let FIELD_C = null, fieldBusy = false, fieldAgain = false; const fieldTried = new Set();
+function fieldCache() { if (!FIELD_C) { const c = lsGet(FIELD_KEY, null); FIELD_C = c && typeof c === 'object' && c.hs ? c : { hs: {}, rows: {} }; } return FIELD_C; }
+function fieldRounds(key) {
+  const c = fieldCache(), g = Board.gh[key], n = COURSES[key] ? COURSES[key].pars.length : 18;
+  let rows = c.rows[key] || [];
+  if (Array.isArray(g) && g.length) { const best = {}; for (const r of sortRounds(g)) { const id = r.pid || r.name; if (!best[id]) best[id] = { name: r.name, pid: r.pid, toPar: r.toPar, strokes: r.strokes, at: r.at, n: 0 }; best[id].n++; } rows = Object.values(best); c.rows[key] = rows; }
+  return rows.map(r => { const hs = c.hs[r.pid + '|' + r.at]; return { nm: String(r.name).toUpperCase().slice(0, 11), pid: r.pid, toPar: r.toPar, strokes: r.strokes, at: r.at, n: r.n || 1, sc: Array.isArray(hs) && hs.length === n ? hs : null }; });
+}
+function fieldRedraw() { for (const f of LB_LIVE) try { f(); } catch (e) { } }
+async function fieldLoad(key) {
+  if (fieldBusy) { fieldAgain = true; return; } fieldBusy = true; fieldAgain = false;
+  try {
+    await loadWorld(false, key); const c = fieldCache(); let got = 0;
+    for (const r of fieldRounds(key)) {
+      const k = r.pid + '|' + r.at; if (r.sc || !r.pid || fieldTried.has(k)) continue; fieldTried.add(k);
+      try {
+        const res = await fetch(`https://raw.githubusercontent.com/${GH_REPO}/main/rounds/${encodeURIComponent(r.pid)}/${new Date(r.at).getUTCFullYear()}.json`, { cache: 'no-store' }); if (!res.ok) continue;
+        const a = await res.json(), m = Array.isArray(a) && a.find(x => x && x.course === key && x.at === r.at && Array.isArray(x.hs));
+        if (m && m.hs.every(h => Array.isArray(h) && Number.isFinite(+h[0]))) { c.hs[k] = m.hs.map(h => +h[0]); got++; }
+      } catch (e) { }
+    }
+    lsSet(FIELD_KEY, c); fieldRedraw();
+  } catch (e) { } finally { fieldBusy = false; if (fieldAgain) fieldLoad(key); }
+}
 // the leader board's faces (canvas textures): the main board's HOLE and PAR rows and ten player rows, the scores the Masters way, over and under par through each
 // hole (red under par, green level, black over; the photograph shows the same), names in dark capitals; the THRU panel; a blank panel; the LEADERS cap
 function leaderTexture() {
   const pars = COURSE.pars, n = pars.length, mk = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'); x.fillStyle = '#fbfbf8'; x.fillRect(0, 0, w, h); return [cv, x]; };
   const tex = cv => { const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t; }, col = tp => tp < 0 ? '#c3202a' : tp === 0 ? '#1f7a3a' : '#1b1b1b';
-  const rows = [{ nm: playerName(), sc: (G.scores || []).slice() }];
-  const CW = 1536, CH = 916, [cv, x] = mk(CW, CH), c0 = 380, cw = (CW - c0 - 14) / n, rh = CH / 12;
+  const CW = 1536, CH = 768, [cv, x] = mk(CW, CH), pc = 64, c0 = 394, cw = (CW - c0 - 14) / n, rh = CH / 12, mainT = tex(cv);
+  // the main panel: the ten best players by their best round here (fieldRounds), ranked, the running score through each hole; the THRU panel is the golfer's own round
+  const drawMain = () => {
+  const rows = sortRounds(fieldRounds(COURSE.key)).slice(0, 10);
+  x.fillStyle = '#fbfbf8'; x.fillRect(0, 0, CW, CH);
   x.strokeStyle = '#a9b7c4'; x.lineWidth = 2;
   x.lineWidth = 3; for (let r = 0; r <= 12; r++) { x.beginPath(); x.moveTo(10, r * rh + 1); x.lineTo(CW - 10, r * rh + 1); x.stroke(); }
   for (let h = 0; h <= n; h++) { x.beginPath(); x.moveTo(c0 + h * cw, 0); x.lineTo(c0 + h * cw, CH); x.stroke(); }
-  x.beginPath(); x.moveTo(10, 0); x.lineTo(10, CH); x.stroke();
+  for (const lx0 of [10, pc]) { x.beginPath(); x.moveTo(lx0, 0); x.lineTo(lx0, CH); x.stroke(); }
   x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillStyle = '#1b1b1b'; x.font = '700 50px Arial, sans-serif';
-  x.fillText('HOLE', (10 + c0) / 2, rh / 2); x.fillText('PAR', (10 + c0) / 2, rh * 1.5);
+  x.fillText('HOLE', (pc + c0) / 2, rh / 2); x.fillText('PAR', (pc + c0) / 2, rh * 1.5);
+  x.font = '700 22px Arial, sans-serif'; [...'PRIOR'].forEach((ch, i) => x.fillText(ch, (10 + pc) / 2, 16 + i * 24)); x.font = '700 50px Arial, sans-serif';
   for (let h = 0; h < n; h++) { x.fillText(String(h + 1), c0 + (h + .5) * cw, rh / 2, cw * .9); x.fillText(String(pars[h]), c0 + (h + .5) * cw, rh * 1.5); }   // (a two-digit hole number squeezed to its cell)
-  let lastTp = null, thru = 0;
   rows.forEach((rw, k) => {
     const yy = rh * (2.5 + k); let tp = 0;
-    x.fillStyle = '#1b1b1b'; x.font = '700 46px Arial, sans-serif'; x.fillText(rw.nm.toUpperCase().slice(0, 11), (10 + c0) / 2, yy); x.font = '700 54px Arial, sans-serif';
-    for (let h = 0; h < n; h++) { const st = rw.sc[h]; if (st == null) continue; tp += st - pars[h]; thru = h + 1; x.fillStyle = col(tp); x.fillText(String(Math.abs(tp)), c0 + (h + .5) * cw, yy); }
-    if (!k) lastTp = thru ? tp : null;
+    x.fillStyle = '#1b1b1b'; x.font = '700 46px Arial, sans-serif'; x.fillText(rw.nm, (pc + c0) / 2, yy, c0 - pc - 16); x.font = '700 50px Arial, sans-serif'; x.fillStyle = col(0); x.fillText('0', (10 + pc) / 2, yy);
+    if (!rw.sc) { x.fillStyle = col(rw.toPar); x.fillText(String(Math.abs(rw.toPar)), c0 + (n - .5) * cw, yy); return; }   // (no per-hole data: the total under the last hole)
+    for (let h = 0; h < n; h++) { tp += rw.sc[h] - pars[h]; x.fillStyle = col(tp); x.fillText(String(Math.abs(tp)), c0 + (h + .5) * cw, yy); }
   });
-  const [lc, lx] = mk(256, 196); lx.strokeStyle = '#a9b7c4'; lx.lineWidth = 2; for (let r = 1; r < 5; r++) { lx.beginPath(); lx.moveTo(6, r * 39 + 1); lx.lineTo(250, r * 39 + 1); lx.stroke(); }
+  mainT.needsUpdate = true;
+  };
+  drawMain(); LB_LIVE.push(drawMain);
+  let lastTp = null, thru = 0, tp0 = 0;
+  (G.scores || []).forEach((st, h) => { if (st == null) return; tp0 += st - pars[h]; thru = h + 1; }); if (thru) lastTp = tp0;
+  const [lc, lx] = mk(256, 236); lx.strokeStyle = '#a9b7c4'; lx.lineWidth = 2; for (let r = 1; r < 5; r++) { lx.beginPath(); lx.moveTo(6, r * 39 + 1); lx.lineTo(250, r * 39 + 1); lx.stroke(); }
   lx.fillStyle = '#1b1b1b'; lx.textBaseline = 'middle'; lx.textAlign = 'center'; lx.font = '700 28px Arial, sans-serif'; lx.fillText('THRU ' + thru, 128, 20);
   if (lastTp != null) { lx.textAlign = 'left'; lx.font = '700 22px Arial, sans-serif'; lx.fillText(playerName().toUpperCase().slice(0, 12), 12, 59); lx.textAlign = 'center'; lx.fillStyle = col(lastTp); lx.fillText(String(Math.abs(lastTp)), 228, 59); }
-  const [rc] = mk(256, 196);
+  const [rc] = mk(256, 236);
   const [cc, cx2] = mk(512, 84); cx2.fillStyle = '#1b1b1b'; cx2.textAlign = 'center'; cx2.textBaseline = 'middle'; cx2.font = '700 52px Georgia, serif'; cx2.fillText('LEADERS', 256, 46);
-  return { main: tex(cv), left: tex(lc), right: tex(rc), cap: tex(cc) };
+  return { main: mainT, left: tex(lc), right: tex(rc), cap: tex(cc) };
+}
+// the board by the 1st fairway (scene.leaderboard.field), after a photograph of it: a green face with two groups of white cards, a player to each block (name,
+// the day of the round in red, the front nine's row over the back nine's), in alphabetical order, a list at the right of how many rounds each has posted
+// here, a white arched MASTERS top and a row of national flags. The players are the real ones: each one's best round here (fieldRounds). Below the cards,
+// each name under the score of that round (GOLF.com: finishers under the score they shot; the photograph does not reach that far down)
+const FIELD_H = 8;
+function fieldTexture() {
+  const pars = COURSE.pars, n = pars.length, par = pars.reduce((s, p) => s + p, 0), W2 = 2048, H2 = 940, cv = document.createElement('canvas'), x = cv.getContext('2d');
+  cv.width = W2; cv.height = H2; const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+  const col = tp => tp < 0 ? '#c3202a' : tp === 0 ? '#1f7a3a' : '#1b1b1b', line = (a, b, c, d) => { x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.stroke(); };
+  const draw = () => {
+  x.fillStyle = '#2f6b47'; x.fillRect(0, 0, W2, H2); x.textBaseline = 'middle';
+  const all = fieldRounds(COURSE.key).sort((a, b) => a.nm.localeCompare(b.nm)), COLS = 10, per = Math.max(4, Math.ceil(all.length / COLS)), cw = 180, y0 = 14, head = 70, bh = (620 - y0 - head) / per, cell = (cw - 8) / 9;
+  x.strokeStyle = '#a9b7c4'; x.lineWidth = 1.5; x.textAlign = 'center';
+  for (let c = 0; c < COLS; c++) {
+    const cx = 14 + c * (cw + 4) + (c >= 5 ? 40 : 0);
+    x.fillStyle = '#fbfbf8'; x.fillRect(cx, y0, cw, head - 6); x.fillRect(cx, y0 + head, cw, bh * per);
+    x.font = '700 13px Arial, sans-serif';
+    for (let k = 0; k < 2; k++) for (let h = 0; h < 9; h++) { const hx = cx + 4 + (h + .5) * cell, hy = y0 + 9 + k * 31; x.fillStyle = '#1b1b1b'; x.fillText(String(k * 9 + h + 1), hx, hy, cell - 2); x.fillStyle = '#c3202a'; x.fillText(String(pars[k * 9 + h]), hx, hy + 15); }
+    for (let i = 0; i < per; i++) {
+      const p = all[c * per + i], yy = y0 + head + i * bh, r1 = yy + 46, rh = (bh - 52) / 2; let tp = 0;
+      line(cx, yy, cx + cw, yy); line(cx, r1, cx + cw, r1); line(cx, r1 + rh, cx + cw, r1 + rh); line(cx, r1 + 2 * rh, cx + cw, r1 + 2 * rh);
+      for (let h = 0; h <= 9; h++) line(cx + 4 + h * cell, r1, cx + 4 + h * cell, r1 + 2 * rh);
+      if (!p) continue;
+      x.textAlign = 'left'; x.fillStyle = '#1b1b1b'; x.font = '700 20px Arial, sans-serif'; x.fillText(p.nm, cx + 5, yy + 14, cw - 10);
+      x.textAlign = 'right'; x.fillStyle = '#c3202a'; x.font = '15px Arial, sans-serif'; x.fillText(new Date(p.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase(), cx + cw - 5, yy + 33); x.textAlign = 'center';
+      x.font = '700 21px Arial, sans-serif';
+      if (!p.sc) { x.fillStyle = col(p.toPar); x.fillText(String(Math.abs(p.toPar)), cx + 4 + 8.5 * cell, r1 + 1.5 * rh); continue; }   // (no per-hole data: the total under the 18th)
+      for (let h = 0; h < n; h++) { tp += p.sc[h] - pars[h]; x.fillStyle = col(tp); x.fillText(String(Math.abs(tp)), cx + 4 + (h % 9 + .5) * cell, r1 + ((h / 9 | 0) + .5) * rh); }
+    }
+  }
+  // the rounds each player has posted here
+  const px = 14 + COLS * (cw + 4) + 44, pw = W2 - px - 8;
+  x.fillStyle = '#fbfbf8'; x.fillRect(px, y0, pw, 620 - y0); x.fillStyle = '#1b1b1b'; x.font = '700 13px Arial, sans-serif'; x.fillText('ROUNDS', px + pw / 2, y0 + 14); x.fillText('POSTED', px + pw / 2, y0 + 31);
+  all.slice().sort((a, b) => b.n - a.n || a.nm.localeCompare(b.nm)).slice(0, 13).forEach((p, i) => { const yy = y0 + 58 + i * 42; line(px, yy - 16, px + pw, yy - 16); x.textAlign = 'left'; x.fillStyle = '#1b1b1b'; x.font = '700 15px Arial, sans-serif'; x.fillText(p.nm, px + 5, yy - 5, pw - 10); x.textAlign = 'right'; x.fillStyle = '#c3202a'; x.font = '700 15px Arial, sans-serif'; x.fillText(String(p.n), px + pw - 5, yy + 13); });
+  x.textAlign = 'center';
+  // every player under the score of that best round
+  const lo = Math.min(par - 6, ...all.map(p => p.strokes)), cols = 12, sw = (W2 - 28) / cols, top = 640;
+  x.fillStyle = '#fbfbf8'; x.fillRect(14, top, W2 - 28, H2 - top - 14);
+  for (let c = 0; c < cols; c++) {
+    const t = lo + c, here = all.filter(p => c === cols - 1 ? p.strokes >= t : p.strokes === t), cx = 14 + (c + .5) * sw;
+    x.fillStyle = col(t - par); x.font = '700 38px Arial, sans-serif'; x.fillText(String(t) + (c === cols - 1 ? '+' : ''), cx, top + 32);
+    x.fillStyle = '#1b1b1b'; x.font = '700 22px Arial, sans-serif'; here.slice(0, 9).forEach((p, i) => x.fillText(p.nm, cx, top + 72 + i * 25, sw - 10));
+    if (c) line(14 + c * sw, top + 4, 14 + c * sw, H2 - 18);
+  }
+  tex.needsUpdate = true;
+  };
+  draw(); LB_LIVE.push(draw); return tex;
+}
+// the main board's top, from the same photograph: a white arch lettered MASTERS and, along it, 18 national flags on black poles with gold knobs (w: the board's
+// width, y: the top of its face). The flags are one atlas and one mesh, the poles and knobs another
+const FLAG_N = 18;
+function flagAtlas() {
+  const cv = document.createElement('canvas'), x = cv.getContext('2d'), W = 120, H = 80; cv.width = W * 6; cv.height = H * 3;
+  const R = '#c8202f', B = '#17357a', G = '#157a45', Y = '#f4c430', K = '#16161a', P = '#f7f7f4';
+  const box = (c, a, b, w, h) => { x.fillStyle = c; x.fillRect(a, b, w, h); }, v = (...c) => c.forEach((k, i) => box(k, i * W / c.length, 0, W / c.length + 1, H)), hz = (...c) => c.forEach((k, i) => box(k, 0, i * H / c.length, W, H / c.length + 1));
+  const disc = (c, a, b, r) => { x.fillStyle = c; x.beginPath(); x.arc(a, b, r, 0, TAU); x.fill(); };
+  const nordic = (bg, c1, c2) => { box(bg, 0, 0, W, H); box(c1, 32, 0, 20, H); box(c1, 0, 30, W, 20); if (c2) { box(c2, 37, 0, 10, H); box(c2, 0, 35, W, 10); } };
+  const jack = (w, h) => { box(B, 0, 0, w, h); x.save(); x.beginPath(); x.rect(0, 0, w, h); x.clip(); for (const [c, t] of [[P, h * .22], [R, h * .08]]) { x.strokeStyle = c; x.lineWidth = t; x.beginPath(); x.moveTo(0, 0); x.lineTo(w, h); x.moveTo(w, 0); x.lineTo(0, h); x.stroke(); } box(P, w * .4, 0, w * .2, h); box(P, 0, h * .34, w, h * .32); box(R, w * .44, 0, w * .12, h); box(R, 0, h * .4, w, h * .2); x.restore(); };
+  [ () => { for (let i = 0; i < 13; i++) box(i % 2 ? P : R, 0, i * H / 13, W, H / 13 + 1); box(B, 0, 0, 52, H * 7 / 13); for (let i = 0; i < 20; i++) disc(P, 6 + (i % 5) * 10, 6 + (i / 5 | 0) * 10, 2); },   // USA
+    () => { box(B, 0, 0, W, H); jack(60, 40); for (const [a, b] of [[30, 62], [90, 16], [78, 36], [104, 32], [90, 64]]) disc(P, a, b, 4); },   // Australia
+    () => hz(R, P, R), () => v(K, Y, R),                                                                            // Austria, Belgium
+    () => { v(R, P, P, R); disc(R, 60, 40, 15); },                                                                  // Canada
+    () => { hz(P, R); box(B, 0, 0, 40, 40); disc(P, 20, 20, 8); },                                                  // Chile
+    () => { box(R, 0, 0, W, H); disc(Y, 24, 22, 11); for (const [a, b] of [[44, 10], [52, 22], [52, 36], [44, 46]]) disc(Y, a, b, 3); },   // China
+    () => nordic(R, P),                                                                                             // Denmark
+    () => { box('#68bfe5', 0, 0, W, H); jack(60, 40); box(P, 76, 28, 26, 32); box(R, 86, 28, 6, 32); },             // Fiji
+    () => hz(K, R, Y), () => v(G, P, '#ff8a2a'), () => v(G, P, R),                                                  // Germany, Ireland, Italy
+    () => { box(P, 0, 0, W, H); disc(R, 60, 40, 23); },                                                             // Japan
+    () => { v(G, P, R); disc('#8a6a30', 60, 40, 9); },                                                              // Mexico
+    () => nordic(R, P, B),                                                                                          // Norway
+    () => { hz(R, B); const w = (c, t) => { x.strokeStyle = c; x.lineWidth = t; x.beginPath(); x.moveTo(0, 0); x.lineTo(54, 40); x.lineTo(0, 80); x.moveTo(54, 40); x.lineTo(W, 40); x.stroke(); }; w(P, 34); w(G, 22); x.fillStyle = K; x.beginPath(); x.moveTo(0, 16); x.lineTo(32, 40); x.lineTo(0, 64); x.fill(); },   // South Africa
+    () => { hz(R, Y, Y, R); box(R, 28, 30, 12, 20); },                                                              // Spain
+    () => jack(W, H),                                                                                               // Britain
+  ].forEach((f, i) => { x.save(); x.translate((i % 6) * W, (i / 6 | 0) * H); x.beginPath(); x.rect(0, 0, W, H); x.clip(); f(); x.restore(); });
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+}
+function mastersTop(g, w, y) {
+  const lo = .8, hi = 2.4, arch = u => lo + (hi - lo) * Math.cos(u * Math.PI / 2) ** .8;   // the top edge's height, u -1..1 across
+  const cv = document.createElement('canvas'), x = cv.getContext('2d'), CW = 2048, CH = Math.round(CW * hi / w); cv.width = CW; cv.height = CH;
+  x.beginPath(); x.moveTo(0, CH); for (let i = 0; i <= 64; i++) x.lineTo(i / 64 * CW, CH - arch(Math.min(1, Math.abs(i / 32 - 1))) / hi * CH); x.lineTo(CW, CH); x.closePath();
+  x.fillStyle = '#fbfbf8'; x.fill(); x.strokeStyle = '#24573a'; x.lineWidth = 16; x.stroke();
+  x.fillStyle = '#2c7048'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.font = '700 215px Oswald, "Arial Narrow", Arial, sans-serif'; x.fillText('MASTERS', CW / 2, CH - 34, CW * .5);
+  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+  for (const back of [false, true]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hi), new THREE.MeshLambertMaterial(back ? { map: tex, color: 0x2a5038, alphaTest: .5 } : { map: tex, alphaTest: .5 })); m.position.set(0, y + hi / 2, back ? -.16 : .02); if (back) m.rotation.y = Math.PI; g.add(m); }
+  const poles = [], flags = [], FW = 1.35, FH = .95;
+  for (let i = 0; i < FLAG_N; i++) {
+    const u = (i + .5) / FLAG_N * 2 - 1, px = u * w / 2 * .96, foot = y + arch(u) - .15, top = foot + 2.7;
+    poles.push({ g: new THREE.CylinderGeometry(.035, .035, 2.7, 6), c: 0x17181a, m: new THREE.Matrix4().makeTranslation(px, foot + 1.35, -.2) }, { g: new THREE.SphereGeometry(.08, 8, 6), c: 0xd8b24a, m: new THREE.Matrix4().makeTranslation(px, top + .05, -.2) });
+    const f = new THREE.PlaneGeometry(FW, FH, 6, 1), p = f.attributes.position, uv = f.attributes.uv;
+    for (let k = 0; k < p.count; k++) { const t = p.getX(k) / FW + .5; p.setXYZ(k, px + t * FW * .92, top - FH / 2 + p.getY(k) - t * t * .55, -.2 + Math.sin(t * 7 + i) * .13 * t); uv.setXY(k, (i % 6 + uv.getX(k)) / 6, (2 - (i / 6 | 0) + uv.getY(k)) / 3); }
+    f.computeVertexNormals(); flags.push(f);
+  }
+  g.add(new THREE.Mesh(mergeParts(poles), new THREE.MeshLambertMaterial({ vertexColors: true })));
+  g.add(new THREE.Mesh(mergeGeos(flags), new THREE.MeshLambertMaterial({ map: flagAtlas(), side: THREE.DoubleSide })));
 }
 /* --- the clubhouse (scene.clubhouse: the one OSM building over minArea m2; front: ENU, the parking lot, which the front looks onto; sign: the
    three lines on its round sign). Woodbine Bend's, after the photos of its front: a long low building clad in rust-brown vertical board, green-framed windows, a grey-green
@@ -10663,6 +10831,7 @@ async function loadWorld(force, key) {
     const a = r.ok ? await r.json() : []; Board.gh[key] = Array.isArray(a) ? a.filter(x => x && typeof x.name === 'string' && Number.isFinite(x.strokes) && Number.isFinite(x.toPar) && Number.isFinite(x.at) && x.holes === 18).map(x => ({ name: String(x.name).slice(0, 14), strokes: x.strokes, toPar: x.toPar, at: x.at, holes: 18, pid: x.pid, mu: x.mu | 0 })) : []; // (a 404 is an empty board: no round posted on this course yet)
   } catch (e) { if (!Board.gh[key]) Board.gh[key] = null; }
   refreshBoards();
+  if (LB_LIVE.length && key === COURSE.key && Array.isArray(Board.gh[key])) fieldLoad(key);   // (the board arrived after the hole's scoreboards were built: fill them in)
 }
 const roundKey = r => r.name + '|' + r.at;
 // the world rows: the file's, plus my own rounds I have just posted that the workflow has not added yet

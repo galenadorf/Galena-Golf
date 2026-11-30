@@ -47,6 +47,8 @@ RELIEF_OFF_WATER = True
 PAINT = ('fairway', 'green', 'tee', 'bunker', 'tee_dot')
 TREES_OFF_TEES_GREENS = True
 TREES_OFF_FAIRWAYS = True
+PINES_KEEP = [(395, 365, 55)]   # (e, n, m) circles PINES_NEAR_GREENS leaves alone: the clubhouse lawn's oaks behind the 9th green (the user's photograph)
+PINES_NEAR_GREENS = 60   # the photographs of every hole (2026-11-29) show tall pines round the greens where the lidar classed broadleaves
 TREES_OFF_TEE_FRONT = {11: (290, 9), 13: (130, 9)}   # hole 11's tee faced a wall of pines from the lidar and aerial trees (and its small trees and white dogwoods stood in the line): a 290 m x 18 m corridor out of the tee is clear (the real tee looks down an open chute between pines)
 SMOOTH_MORE = True
 FINAL_ROUND = dict(fair=(3, 3), water=(2.5, 0), fescue=(3, 1.5), bound=(3, 3))
@@ -82,6 +84,19 @@ PLANTINGS = [
     dict(hole=9, at='green', reach=65, side='behind', gap=3.2),
     dict(hole=11, at='green', reach=40, side='behind', gap=2.8, cols=[3, 2, 0]),
     dict(hole=18, at='green', reach=70, side='left', gap=3.2),
+    # solid banks, after the user's photograph at the 6th: the hillside under the tee shot, either side of the open corridor below the tee (the path runs
+    # through the west one); the outlines are read off the photograph onto this ground, an estimate
+    # (the 6th's banks have a rim of pine straw, as the photograph shows: the one straw away from the pines, asked for by the user; pines.BANK_RIM)
+    dict(hole=6, bed=[(-309, -45), (-300, -18), (-297, 0), (-293, 22), (-306, 28), (-317, 12), (-320, -12), (-318, -40)], gap=2.0, r=1.4),
+    dict(hole=6, bed=[(-289, -45), (-283, -23), (-270, -23), (-266, -34), (-274, -48)], gap=2.0, r=1.4),
+    # from the user's photographs of every hole (2026-11-29), estimates read off them onto the aerial: the azalea bank behind and left of the 4th green,
+    # the beds on the hillside behind the 15th green (west of 16's pond, rising to the 6th tee, seen across 15's pond; the stone stairs climb its south end,
+    # scene.stairs), the bank left of 16's green above its pond
+    dict(hole=4, bed=[(-424, 228), (-414, 226), (-410, 250), (-412, 276), (-422, 278)], gap=2.0, r=1.3),
+    dict(hole=15, bed=[(-262, -84), (-250, -82), (-242, -50), (-252, -46), (-258, -60)], gap=2.0, r=1.3),
+    dict(hole=15, bed=[(-284, -70), (-274, -68), (-268, -34), (-278, -30)], gap=2.0, r=1.3),
+    dict(hole=15, bed=[(-252, -112), (-242, -112), (-240, -104), (-250, -104)], gap=2.0, r=1.3),
+    dict(hole=16, bed=[(-285, -25), (-270, -12), (-262, 10), (-270, 18), (-284, 0)], gap=2.0, r=1.3),
 ]
 
 # hand-placed plants (pines.specimens; the game draws each kind as that plant, as it stands in Masters week). Where each stands and when it flowers is
@@ -136,6 +151,19 @@ SPECIMENS = [
     dict(kind='nandina', hole=17, along=(.3, .85), side='left', n=8, d=1.6, h=1.8, reach=100),
     dict(kind='holly', hole=18, at='tee', side='both', n=4, d=5, h=9, reach=25),
     dict(kind='holly', hole=18, along=(.3, .85), side='both', n=6, d=5, h=9, skip=(0, 1)),   # the first two (10303 and 10304 on the numbered map) taken out at the user's request
+    dict(kind='dogwood_white', hole=6, spots=[(-298, 7), (-307, -15), (-302, 15)], d=4, h=4),   # the white-flowering trees in the 6th's bank (the user's photograph)
+    # from the user's photographs: the dense evergreen hedge behind the 6th's leader board (two rows), and the big oak behind the 18th's, set
+    # behind it and to the right as seen facing it. What plant the hedge is, and the places, are estimates
+    dict(kind='tea_olive', hole=6, spots=[(-300.2, 69.3), (-301.0, 71.0), (-301.8, 72.7), (-302.6, 74.5), (-303.4, 76.2), (-304.2, 77.9), (-305.0, 79.6), (-305.8, 81.3), (-306.6, 83.1), (-307.4, 84.8), (-309.0, 88.2), (-309.8, 90.0), (-303.8, 72.8), (-304.6, 74.6), (-305.4, 76.3), (-306.2, 78.0), (-307.0, 79.7), (-307.8, 81.4), (-308.6, 83.2), (-311.0, 88.3), (-311.9, 90.1)], d=3.6, h=5.2),
+    dict(kind='bigoak', hole=18, spots=[(310.5, 187.5)], d=22, h=19),   # (the lidar's broad crown there, drawn as the oak)
+    # the user's hole photographs (2026-11-29): the tall evergreen hedge behind and right of the 4th green, running back toward the fairway, and the dark
+    # evergreen shrub masses right of the 10th's approach and front-right of the 14th green. Estimates; `clear=False`: the trees already there stay
+    dict(kind='tea_olive', hole=4, spots=[(-412.0, 283.0), (-410.2, 283.7), (-408.5, 284.4), (-406.7, 285.1), (-404.9, 285.8), (-403.2, 286.5), (-401.4, 287.2), (-399.7, 287.9), (-397.9, 288.6), (-396.1, 289.4), (-394.4, 290.1), (-392.6, 290.8), (-390.8, 291.4), (-389.0, 291.9), (-387.2, 292.5), (-385.3, 293.0), (-383.5, 293.5), (-381.7, 294.1), (-379.9, 294.6), (-378.1, 295.2), (-376.2, 295.7), (-374.4, 296.3), (-372.6, 296.8), (-370.7, 297.2), (-368.9, 297.5), (-367.0, 297.8), (-365.1, 298.0), (-363.2, 298.3), (-361.3, 298.6), (-359.5, 298.9), (-357.6, 299.2), (-355.7, 299.4), (-353.8, 299.7), (-351.9, 300.0), (-350.0, 300.0), (-348.1, 300.0), (-346.2, 300.0), (-344.3, 300.0), (-342.4, 300.0), (-340.5, 300.0), (-338.6, 300.0), (-336.7, 300.0), (-334.8, 300.0), (-411.8, 285.0), (-410.0, 285.7), (-408.3, 286.4), (-406.5, 287.1), (-404.7, 287.8), (-403.0, 288.6), (-401.2, 289.3), (-399.4, 290.0), (-397.7, 290.7), (-395.9, 291.4), (-394.1, 292.1), (-392.2, 292.8), (-390.4, 293.4), (-388.6, 293.9), (-386.8, 294.5), (-384.9, 295.0), (-383.1, 295.5), (-381.3, 296.1), (-379.5, 296.6), (-377.7, 297.2), (-375.8, 297.7), (-374.0, 298.3), (-371.9, 298.8), (-370.1, 299.1), (-368.2, 299.4), (-366.3, 299.7), (-364.4, 300.0), (-362.5, 300.2), (-360.7, 300.5), (-358.8, 300.8), (-356.9, 301.1), (-355.0, 301.4), (-353.2, 301.6), (-351.0, 301.8), (-349.1, 301.8), (-347.2, 301.8), (-345.3, 301.8), (-343.4, 301.8), (-341.5, 301.8), (-339.6, 301.8), (-337.7, 301.8), (-335.8, 301.8)], d=4, h=8, clear=False),
+    dict(kind='camellia', hole=10, spots=[(300, -112), (296, -118), (301, -124), (295, -127), (299, -132), (294, -110)], d=6, h=5, clear=False),
+    dict(kind='camellia', hole=14, spots=[(220, -258), (226, -260), (232, -259), (238, -262), (223, -264), (230, -265)], d=6, h=5, clear=False),
+    # the user's hole photographs, second pass: the red Japanese maple left of the 12th green, and white dogwoods behind the 13th green and up its left bank
+    dict(kind='japanese_maple', hole=12, spots=[(98, -563)], d=7, h=7, clear=False),
+    dict(kind='dogwood_white', hole=13, spots=[(-178, -258), (-177, -272), (-172, -284), (-115, -300), (-100, -303), (-128, -302)], d=4, h=5, clear=False),
 ]
 
 # the 13th tee as the user's photographs show it (one from behind it looking out, one from the fairway looking back): a long grass chute, a low stone-and-mortar
@@ -146,9 +174,9 @@ TEE_ROOMS = [dict(hole=13, near=(45.0, -632.8), width=10, back=2.5, left=14, rig
                   gap=1.15, r=1.35, cols=[1, 0, 2, 3, 1, 0], tree_gap=4.2,
                   kinds=[('holly', 4, 7), ('juniper', 3.6, 9), ('dogwood_white', 4.5, 5.5), ('magnolia', 7, 11), ('camellia', 3.5, 4), ('tea_olive', 4, 5)])]
 
-# single specimens taken out by place (e, n, within 1 m): none now. A plant set at the straw's edge moves when the straw is refit, so a row tree
+# single specimens taken out by place (e, n, within 1 m): hole 9's cherry laurel crossed out on the hole pictures (2026-11-29). A plant set at the straw's edge moves when the straw is refit, so a row tree
 # is better taken out by its number in the row (`skip`, as hole 18's hollies)
-SPECIMENS_OFF = []
+SPECIMENS_OFF = [(219.8, 273.3)]
 
 # the 12 OSM buildings tagged man_made=tower are the tournament's TV towers: not drawn as buildings (they belong with the Masters dressing)
 BUILDINGS_SKIP = {'man_made': 'tower'}

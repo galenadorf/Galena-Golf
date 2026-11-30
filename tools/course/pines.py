@@ -34,6 +34,7 @@ STRAW_MIN_R = 3.0    # straw_beds
 BED_JOIN = 4.5
 BED_HOLE = 120.0     # a gap in a grove's bed smaller than this (m2) is filled
 BED_ROUND = 1.5
+BANK_RIM = 2.0       # straw_beds: the straw round an azalea bank
 
 
 def grid():
@@ -41,13 +42,16 @@ def grid():
     return e0, n0, 2.0, int(round((e1 - e0) / 2)), int(round((n1 - n0) / 2))
 
 
-def straw_beds(trees, keep, bound):
+def straw_beds(trees, keep, bound, banks=()):
     """The pine straw the game has: a round bed under each pine (kind 2), as wide as its crown (never under STRAW_MIN_R in radius, or the game's 2 m mask
     loses it), where beds touch run together into one with the notches between them filled (BED_JOIN) and no points or slivers (BED_ROUND). Nothing else
-    makes straw. keep: [(polygons, clearance m)], the ground no bed may reach (the clearances cover what the game mows round it: first cut, fringe, collar)."""
+    makes straw but `banks` (outlines of the solid azalea banks, course.PLANTINGS `bed`), each with a rim BANK_RIM m
+    wide. keep: [(polygons, clearance m)], the ground no bed may reach (the clearances cover what the game mows round it: first cut, fringe, collar)."""
     beds = unary_union([Point(t['e'], t['n']).buffer(max(STRAW_MIN_R, t['d'] / 2), quad_segs=8) for t in trees if t['kind'] == 2])
     beds = beds.buffer(BED_JOIN, quad_segs=8).buffer(-BED_JOIN, quad_segs=8)
     beds = unary_union([Polygon(g.exterior, [r for r in g.interiors if Polygon(r).area >= BED_HOLE]) for g in getattr(beds, 'geoms', [beds])]).intersection(bound.buffer(25))
+    if banks:
+        beds = unary_union([beds] + [Polygon(b).buffer(BANK_RIM, quad_segs=8) for b in banks])
     off = unary_union([unary_union(g).buffer(c, quad_segs=6) for g, c in keep if g])
     return beds.difference(off).buffer(-BED_ROUND, quad_segs=8).buffer(BED_ROUND, quad_segs=8).difference(off)
 
@@ -216,11 +220,11 @@ def room_trees(rooms, rng):
     return out
 
 
-def flowers(area, holes, greens):
+def flowers(area, holes, greens, paths=()):
     rng = np.random.default_rng(1934)   # the first Masters
     edge = area.boundary
     out = []
-    for z in getattr(course, 'PLANTINGS', []):
+    for z in [z for z in getattr(course, 'PLANTINGS', []) if 'bed' not in z]:
         h = holes[z['hole'] - 1]
         L = LineString(h['line'])
         g = Point(h['green'])
@@ -257,13 +261,30 @@ def flowers(area, holes, greens):
                 cols = z.get('cols', [1, 1, 0, 2, 3])
                 out.append([round(q.x, 1), round(q.y, 1), round(z.get('r', 1.1) * (.8 + .45 * rng.random()), 1), int(cols[rng.integers(len(cols))])])
         print(f'  azaleas hole {z["hole"]} ({z.get("at", "green")}, {z.get("side", "all")}, {z["reach"]} m): {len(out) - n0} clumps')
+    # solid banks (course.PLANTINGS with `bed`, an outline in local metres): filled with clumps in a staggered grid, the colours in drifts about 5 m across,
+    # none on a path; their own generator, so the edge plantings above stay where they are
+    rng = np.random.default_rng(1935)
+    off = unary_union(list(paths)).buffer(1.6) if paths else Point(0, 0).buffer(0)
+    for z in [z for z in getattr(course, 'PLANTINGS', []) if 'bed' in z]:
+        bed, gap, n0, drift = Polygon(z['bed']), z['gap'], len(out), {}
+        x0, y0, x1, y1 = bed.bounds
+        for j, y in enumerate(np.arange(y0, y1, gap * .87)):
+            for x in np.arange(x0 + gap / 2 * (j % 2), x1, gap):
+                q = Point(x + (rng.random() - .5) * .6, y + (rng.random() - .5) * .6)
+                if not bed.contains(q) or off.contains(q):
+                    continue
+                cell = (int((q.x + 2 * math.sin(q.y / 3)) // 5), int((q.y + 2 * math.sin(q.x / 3)) // 5))
+                if cell not in drift:
+                    drift[cell] = int(rng.choice([1, 1, 0, 0, 2, 3]))
+                out.append([round(q.x, 1), round(q.y, 1), round(z.get('r', 1.3) * (.8 + .4 * rng.random()), 1), drift[cell]])
+        print(f'  azaleas hole {z["hole"]} (bank): {len(out) - n0} clumps')
     return out
 
 
 # hand-placed specimen trees (course.SPECIMENS), each a tree row with its own kind, which the game draws as that plant:
 KINDS = {'dogwood_white': 5, 'dogwood_pink': 9, 'redbud': 10, 'crabapple': 11, 'magnolia': 12, 'holly': 13, 'bigoak': 14, 'palm': 15,
          'tea_olive': 16, 'peach': 17, 'juniper': 18, 'pampas': 19, 'yellow_jasmine': 20, 'carolina_cherry': 21, 'camellia': 22, 'golden_bell': 23,
-         'chinese_fir': 24, 'firethorn': 25, 'nandina': 26}
+         'chinese_fir': 24, 'firethorn': 25, 'nandina': 26, 'japanese_maple': 28}
 
 
 def _osm_geom(node=None, way=None):
@@ -300,7 +321,8 @@ def specimens(holes, area, mown):
         d = z['d'] * (.85 + .3 * rng.random()) * k
         h = z['h'] * (.85 + .3 * rng.random()) * k
         out.append(dict(e=round(p.x, 1), n=round(p.y, 1), d=round(d, 1), h=round(h, 1), kind=KINDS[z['kind']]))
-        clear.append((p.x, p.y, max(2.0, d * .45)))
+        if z.get("clear", True):   # (clear=False: the trees already standing there stay)
+            clear.append((p.x, p.y, max(2.0, d * .45)))
 
     wet = unary_union(getattr(course, '_WET', [])).buffer(3) if getattr(course, '_WET', None) else Point(0, 0).buffer(0)
 
@@ -317,7 +339,10 @@ def specimens(holes, area, mown):
 
     for z in getattr(course, 'SPECIMENS', []):
         n0 = len(out)
-        if 'node' in z:
+        if 'spots' in z:
+            for q in z['spots']:
+                put(Point(*q), z)
+        elif 'node' in z:
             put(_osm_geom(node=z['node']), z)
         elif 'near' in z:
             h = holes[z['hole'] - 1]

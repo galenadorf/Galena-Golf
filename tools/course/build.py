@@ -1096,6 +1096,16 @@ def main():
             if t['kind'] == k0:
                 t.update(kind=k1, h=tree_height(k1, t['d'])); nk += 1
         print(nk, f'trees of kind {k0} made kind {k1} (course.TREES_KIND)')
+    if getattr(course, 'PINES_NEAR_GREENS', None):   # course.PINES_NEAR_GREENS = m (Augusta 60): every lidar broadleaf whose trunk is within that many metres of a green is a pine
+        # (the lidar's broadleaf / conifer split is wrong round Augusta's greens: the photographs show tall pines there). The crown is narrowed to a pine's (at
+        # most 11 m) and the height kept at the lidar's, but at least 18 m. Trees painted in by hand (trees_x_added.json) stay as painted
+        R = course.PINES_NEAR_GREENS; gz = unary_union([g['poly'] for g in F['green']]).buffer(R)
+        mine = {(g['e'], g['n']) for g in json.load(open(xap))} if os.path.exists(xap) else set()
+        nk = 0
+        for t in trees:
+            if t['kind'] == 0 and (t['e'], t['n']) not in mine and gz.contains(Point(t['e'], t['n'])) and not any(math.hypot(t['e'] - e, t['n'] - n) < r for e, n, r in getattr(course, 'PINES_KEEP', [])):
+                d = min(t['d'], 11.0); t.update(kind=2, d=round(d, 1), h=round(min(34.0, max(18.0, t['h'])), 1)); nk += 1
+        print(nk, f'broadleaf trees within {R} m of a green made pines (course.PINES_NEAR_GREENS)')
     if getattr(course, 'TREES_OFF_FAIRWAYS', False):   # no tree stands in a fairway (its trunk, the centre, inside one); trees painted in by hand (trees_x_added.json) stay
         fw = unary_union(list(fair)); mine = {(g['e'], g['n']) for g in json.load(open(xap))} if os.path.exists(xap) else set()
         n0 = len(trees)
@@ -1262,7 +1272,12 @@ def main():
             sbridges = pines.stone_bridges(water + list(creek), box(*DETAIL))
         if getattr(course, 'STRAW', False):
             mown = list(fair) + [f['poly'] for f in F['tee'] + F['green'] + F['bunker'] + F['rough']]
-            sa = pines.straw_area(trees, mown, list(water) + list(creek) + list(paths), bound)
+            gpath = os.path.join(OUT, 'planting_guide.json')   # the planting ground, kept once made: trees painted in later must not move the azaleas and hand-placed plants (delete the file to refit them)
+            if os.path.exists(gpath):
+                sa = shape(json.load(open(gpath)))   # (as saved, no union: a reordered ring would reseat every azalea)
+            else:
+                sa = pines.straw_area(trees, mown, list(water) + list(creek) + list(paths), bound)
+                json.dump(mapping(sa), open(gpath, 'w'))
             rooms = pines.tee_rooms([f['poly'] for f in F['tee']], holes, list(fair) + [f['poly'] for f in F['tee'] + F['green'] + F['bunker']], list(water) + list(creek))   # walled tee rooms (course.TEE_ROOMS: Augusta 13): straw beds packed with azaleas round a grass chute
             if rooms:
                 rgrass = unary_union([rm['grass'] for rm in rooms])
@@ -1270,7 +1285,7 @@ def main():
                 rkeep = unary_union([rm['grass'].buffer(rm['spec'].get('bed', 4.5) - .5) for rm in rooms])   # no lidar tree stands in the chute or its beds
                 n0 = len(trees); trees = [t for t in trees if not rkeep.contains(Point(t['e'], t['n'])) and rgrass.distance(Point(t['e'], t['n'])) > t['d'] * .4]
                 print(f'tee rooms: {n0 - len(trees)} lidar trees taken out of the chutes and beds')
-            fl = pines.flowers(sa, holes, [f['poly'] for f in F['green']])
+            fl = pines.flowers(sa, holes, [f['poly'] for f in F['green']], list(paths))
             if rooms:
                 fl = [f for f in fl if rgrass.distance(Point(f[0], f[1])) > f[2] * .55 and not any(rm['beds'].buffer(1.5).contains(Point(f[0], f[1])) for rm in rooms)] + pines.room_azaleas(rooms, np.random.default_rng(1313))
             flowers = b64i16([int(round(v * 10)) if k < 3 else int(v) for c in fl for k, v in enumerate(c)]) if fl else ''
@@ -1302,7 +1317,7 @@ def main():
         # the straw itself, from the pines as they finally stand (sa above is only the planting ground)
         keep = [(list(fair), 3.0), ([f['poly'] for f in F['green']], 2.5), ([f['poly'] for f in F['tee'] + F['bunker']], 1.5),
                 (list(water) + list(creek), 1.5), (list(paths), 1.0), ([rm['grass'] for rm in rooms], .5)]
-        beds = pines.straw_beds(trees, keep, bound)
+        beds = pines.straw_beds(trees, keep, bound, [z['bed'] for z in getattr(course, 'PLANTINGS', []) if 'bed' in z])
         straw = b64i16(pines.straw_rle(beds))
         json.dump([mapping(g) for g in getattr(beds, 'geoms', [beds])], open(os.path.join(OUT, 'straw.json'), 'w'))
     rough_p = os.path.join(OUT, 'rough_painted.json')   # ground painted white on the hole pictures (hole_images_read.py): regular rough, never deep rough (GeoJSON polygons, local metres)
