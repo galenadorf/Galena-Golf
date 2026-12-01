@@ -711,7 +711,9 @@ Swirling wind on 11, 12 and 13 (Amen Corner, `engine.swirl`): the wind keeps shi
   pine needles and azalea petals whirl round the player there.
 Side roads (out of bounds, looks only, no traffic): every OSM road near a hole, Magnolia Lane and Washington Road among them.
 The Masters dressing, always (`scene.dressing`, `buildDressingANGC`; only round the hole in play; only the patrons and the ropes move, see below). The ball bounces off the patrons
-  ("You killed a guy!") and the grandstands ("Off the grandstand!"), and passes through the ropes, stakes, towers and boards:
+  ("You killed a guy!"), the grandstands ("Off the grandstand!") and every leader board, the main one included (its board and its post: "Clang! Off the
+  scoreboard", "Clang! Off the scoreboard post"; steel: the ball comes back off the face with a little over half its pace into it, white and green flecks,
+  the metal clang below and a crowd gasp), and passes through the ropes, stakes and towers:
   - TV camera towers, OSM's 12: dark-green scaffolding 9-12 m tall (four legs, cross braces), a railed platform under a canopy, a camera on it. Green, as
     "the scoreboards and the camera towers" are at the Masters (GOLF.com).
   - The on-course leader boards, 11 (12 boards with the main one, the count Golf Monthly gives), after the user's photographs: a wide dark-green beam on one
@@ -758,7 +760,11 @@ SOUNDS
     background to 21-25 dB, as clear as the other courses' birds), trimmed, the loudest calls baked in as loud as the other birds'. One is picked at random (never the same twice running) and played from an unseen spot to the left or
     right, at 0.7 of the other courses' birdsong level (`gain`), then a pause of 12-30 s (`pause`; the other courses' birds pause 4-16 s) before the next; about one clip
     every 28 s; quieter and rarer in the rain. The birds wait while the crowd is loud (a roar, applause, a gasp or a groan: `BIRD.hold`).
-  - The crowd (`scene.crowd`, `CROWD`): a gasp for a patron hit or a missed putt under 6 ft and the far-off roars are synthesised; the rest are the user's recordings,
+  - Scoreboard clang (`SFX.clang`, sounds/clang.mp3: the user's recording of a ball hitting a scoreboard, 3.4 s, trimmed to start 2 ms before the strike by
+    `tools/course/sounds_trim.py`): every time the ball strikes a leader board or its post, the moment it hits. A hard hit plays it at full level, full brightness
+    and its whole ring; a softer one quieter, duller and cut shorter (down to about 1.6 s). Until the file has loaded, a synthesised clang (a struck steel plate)
+    stands in. A crowd gasp goes with it.
+  - The crowd (`scene.crowd`, `CROWD`): a gasp for a patron hit or a scoreboard hit or a missed putt under 6 ft and the far-off roars are synthesised; the rest are the user's recordings,
     each with the synthesised version as the fallback until it is loaded (all level-baked, mono, in sounds/):
     POLITE APPLAUSE (`CROWD_POLITE_POOL`, crowdpolite1-2.mp3: a polite cheer and soft clapping, about 13 s each, one at random, never the same twice running);
     ROAR (`CROWD_ROAR_POOL`, crowdroar.mp3: a crowd cheer, 16 s, faded in over 1.5 s and out over 2.5 s; also the far roars, muffled at 600 Hz, quiet and cut at 7 s);

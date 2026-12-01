@@ -23,6 +23,9 @@ synthesised drone was), played at gain 1.
 Truck_horn.m4a -> sounds/truckhorn.mp3, Truck_rumble.m4a -> sounds/truckrumble.mp3: trimmed like the strikes, mono at 96 kbps (the rumble at 64), peak -3 dBFS;
 the truck on the road plays one of the two at random (`SFX.honk`, TRUCK_SND), each with its own level there.
 Cow_01..03.m4a -> sounds/cow1..3.mp3: the cows in the woods at Eagle Ridge South hole 3 (`makeCow`), trimmed like the strikes, mono at 96 kbps, peak -3 dBFS; the game sets the level by distance (`COW_POOL`).
+Ball_hitting_scoreboard.m4a -> sounds/clang.mp3: a ball striking a steel scoreboard (`SFX.clang`, every leader board and scoreboard prop). The 2 s of room noise before
+the strike is cut so the file starts 2 ms before the hit (the game plays it the moment the ball meets the board); the ring is kept to where it falls 40 dB under the
+peak, with a 0.6 s fade into it; stereo mixed to mono, 32 kHz, 80 kbps, peak -3 dBFS (the game scales the level and length by how hard the ball hits).
 Rerun after replacing a recording; commit sounds/ (the game loads it, sw.js caches it)."""
 import os
 import sys
@@ -257,6 +260,22 @@ def cows():
         print(f'Cow_{i:02d} -> sounds/cow{i}.mp3  kept {a:.2f}-{b:.2f} s  ({len(y) / SR:.1f} s, {os.path.getsize(d) / 1024:.1f} KB)')
 
 
+def scoreboard():
+    from scipy.signal import resample_poly
+    p = os.path.join(SOUNDS_RAW, 'Ball_hitting_scoreboard.m4a')
+    if not os.path.exists(p):
+        print('missing', p); return
+    x = load(p); pk = np.abs(x).max()
+    a = max(0, int(np.nonzero(np.abs(x) > pk * .1)[0][0]) - int(.002 * SR))   # the strike: the first sample over -20 dB of the peak, less 2 ms
+    env = np.sqrt(np.convolve(x ** 2, np.ones(2205) / 2205, 'same')); ep = env.max()
+    b = a + int(np.nonzero(env[a:] < ep * 10 ** (-40 / 20))[0][0])
+    y = x[a:b].copy(); f = int(.6 * SR); y[-f:] *= np.linspace(1, 0, f) ** 2; y[:int(.001 * SR)] *= np.linspace(0, 1, int(.001 * SR))
+    y = resample_poly(y, 2, 3).astype(np.float32); sr = 32000
+    y = y / np.abs(y).max() * 10 ** (-3 / 20)
+    d = os.path.join(DEST, 'clang.mp3'); write(y, d, 80, sr)
+    print(f'Ball_hitting_scoreboard -> sounds/clang.mp3  kept {a / SR:.3f}-{b / SR:.2f} s  ({len(y) / sr:.2f} s, {os.path.getsize(d) / 1024:.1f} KB)')
+
+
 def main():
     music()
     cartmusic()
@@ -268,6 +287,7 @@ def main():
     plane()
     trucks()
     cows()
+    scoreboard()
     os.makedirs(DEST, exist_ok=True)
     for src, dst in MAP.items():
         p = os.path.join(SOUNDS_RAW, src + '.m4a')

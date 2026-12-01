@@ -1072,7 +1072,13 @@ function simulateShot(C, o) {
         if (tid >= 0 && !(tid === lastTree && t - lastTreeT < 1.2)) { // once knocked down it drops through the rest of that crown
           lastTree = tid; lastTreeT = t;
           const s = Math.hypot(vx, vy, vz), kind = HIT.kind;
-          if (kind === 'trunk') {
+          if (kind === 'board') {
+            // a scoreboard is a steel sheet: the ball comes back off it, keeping a little over half its pace into the face and most of it along the face
+            const nx = HIT.nx, ny = HIT.ny, nz = HIT.nz, vn = vx * nx + vy * ny + vz * nz;
+            if (vn < 0) { vx -= vn * nx; vy -= vn * ny; vz -= vn * nz; vx *= .8; vy *= .8; vz *= .8; vx -= .55 * vn * nx; vy -= .55 * vn * ny; vz -= .55 * vn * nz; }
+            wx *= .3; wy *= .3; wz *= .3; x = HIT.px; y = HIT.py; z = HIT.pz;
+            ev.push({ t, type: 'tree', x, y, z, s, id: tid, board: true });
+          } else if (kind === 'trunk') {
             // the trunk is solid: the ball bounces straight off it and keeps 85 % of its pace
             let nx = x - HIT.x, nz = z - HIT.z; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
             const vn = vx * nx + vz * nz; if (vn < 0) { vx -= 2 * vn * nx; vz -= 2 * vn * nz; }
@@ -1188,7 +1194,11 @@ function simulateShot(C, o) {
       const nvx = vx + ax * dt, nvz = vz + az * dt;
       if (nvx * vx + nvz * vz < 0 && slopeA < mu * GRAV) { vx = 0; vz = 0; } else { vx = nvx; vz = nvz; }
       x += vx * dt; z += vz * dt; y = C.h(x, z);
-      if (C.treeHit && !o.noTrees && sp > .05 && C.treeHit(x, y + .25, z, (x - sx) ** 2 + (z - sz) ** 2 < 4) >= 0 && HIT.kind === 'trunk') {
+      if (C.treeHit && !o.noTrees && sp > .05 && C.treeHit(x, y + .25, z, true) >= 0 && HIT.kind === 'board') {
+        // rolling into a scoreboard's post: back off it at 60 % of its pace
+        const vn = vx * HIT.nx + vz * HIT.nz; if (vn < 0) { vx -= 2 * vn * HIT.nx; vz -= 2 * vn * HIT.nz; } vx *= .6; vz *= .6; x = HIT.px; z = HIT.pz; y = C.h(x, z);
+        if (t - lastTreeT > .25) { ev.push({ t, type: 'tree', x, y, z, s: sp, id: 400004, board: true }); lastTreeT = t; }
+      } else if (C.treeHit && !o.noTrees && sp > .05 && C.treeHit(x, y + .25, z, (x - sx) ** 2 + (z - sz) ** 2 < 4) >= 0 && HIT.kind === 'trunk') {
         // rolling into a trunk: it bounces back off it at 85 % of its pace
         let nx = x - HIT.x, nz = z - HIT.z; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
         const vn = vx * nx + vz * nz; if (vn < 0) { vx -= 2 * vn * nx; vz -= 2 * vn * nz; } vx *= .85; vz *= .85;
@@ -3205,11 +3215,13 @@ function buildRealDecor(C, grp) {
     }
   }
   const props = [];
+  C.boards = null;   // every scoreboard built below adds its colliders here (boardColliders)
   def.props = props; buildProps(C, grp);
   realBuildingMeshes(C, grp);
   LB_LIVE.length = 0;
   if (RDC.scene.founders || RDC.scene.leaderboard || RDC.scene.stairs || RDC.scene.umbrellas) buildGroundsANGC(C, grp);
   if (RDC.scene.dressing) buildDressingANGC(C, grp);
+  if (C.boards) boardColliders(C);
   if (LB_LIVE.length && !COURSE.alpha) fieldLoad(COURSE.key);   // (the scoreboards' real field: fills them in when it arrives)
   realSiteMeshes(C, grp);
   realRanges(C, grp);
@@ -4216,6 +4228,9 @@ function buildLeaderBoard(C, grp, en, face, k, field, post = 3.2, paired = false
     const beam = new THREE.Mesh(new THREE.BoxGeometry(Wb, hb, .8), green); beam.position.set(0, post + hb / 2, -.2); g.add(beam);
     const by = post + hb, backs = [], back = (w, h, cx, cy, tilt = 0) => backs.push(new THREE.BoxGeometry(w, h, .02).rotateZ(tilt).translate(cx, cy, -.39)), panel = (w, h, cx, cy, tex, frame) => { back(w + .3, h + .3, cx, cy); const fr = new THREE.Mesh(new THREE.BoxGeometry(w + .3, h + .3, .35), frame || white); fr.position.set(cx, cy, -.2); g.add(fr); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.position.set(cx, cy, .06); g.add(m); };   // (the face 8 cm proud of its frame and drawn in front of it: at 1.5 cm the two fought for the depth test far off and the frame flickered through)
     // the backs are painted green; two boards back to back (`paired`) have no backs and stand a panel's depth apart, or each one's frame would hide the other's face
+    // the ball bounces off the board and its post (boardColliders): the board's whole width and height above the post, as a box at least .7 m deep so a fast ball cannot step through it
+    const solid = (lx, lz, hw, hd, y0, y1, t) => (C.boards || (C.boards = [])).push({ x: x + Math.sin(a) * (paired ? .34 * k : 0) + k * (lx * Math.cos(a) + lz * Math.sin(a)), z: z + Math.cos(a) * (paired ? .34 * k : 0) + k * (-lx * Math.sin(a) + lz * Math.cos(a)), c: Math.cos(a), s: Math.sin(a), hw, hd, y0, y1, t });
+    solid(0, -.2, k * Wb / 2, Math.max(.35, k * .45), y + k * post, y + k * (by + Hm + (field ? .9 : 1)), 400003); solid(0, -.2, k * .6, k * .6, y - 1, y + k * post, 400004);
     const place = () => { if (!paired && !field) g.add(new THREE.Mesh(mergeGeos(backs), green)); const off = paired ? .34 * k : 0; g.scale.setScalar(k); g.position.set(x + Math.sin(a) * off, y, z + Math.cos(a) * off); g.rotation.y = a; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); grp.add(g); };
     if (field) { panel(Wb - .3, FIELD_H, 0, by + FIELD_H / 2, fieldTexture(), green); mastersTop(g, Wb, by + FIELD_H + .15); place(); return; }   // the whole field's board, by the 1st fairway
     const T = leaderTexture();
@@ -4392,6 +4407,22 @@ function dressingColliders(C, solid) {
     return base ? base(x, y, z, noTrunk) : -1;
   };
   return fill;   // (galleryTick calls it again once patrons have moved)
+}
+// the leader boards (Augusta): solid steel. A ball inside a board's or post's box is pushed back out through the nearest face (HIT.n*, HIT.p*) and
+// bounces off it ('board' in simulateShot), with a clang (SFX.clang)
+function boardColliders(C) {
+  const B = C.boards, base = C.treeHit;
+  C.colNames[400003] = 'Clang! Off the scoreboard'; C.colNames[400004] = 'Clang! Off the scoreboard post';
+  C.treeHit = (x, y, z, noTrunk) => {
+    for (const b of B) {
+      if (y < b.y0 || y > b.y1) continue;
+      const dx = x - b.x, dz = z - b.z, u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c, pu = b.hw - Math.abs(u), pv = b.hd - Math.abs(v); if (pu <= 0 || pv <= 0) continue;
+      const pt = b.y1 - y, pb = y - b.y0, m = Math.min(pu, pv, pt, pb); let nx = 0, ny = 0, nz = 0, d = m + .03;
+      if (m === pv) { const sg = v < 0 ? -1 : 1; nx = b.s * sg; nz = b.c * sg; } else if (m === pu) { const sg = u < 0 ? -1 : 1; nx = b.c * sg; nz = -b.s * sg; } else ny = m === pt ? 1 : -1;
+      HIT.kind = 'board'; HIT.nx = nx; HIT.ny = ny; HIT.nz = nz; HIT.px = x + nx * d; HIT.py = y + ny * d; HIT.pz = z + nz * d; return b.t;
+    }
+    return base ? base(x, y, z, noTrunk) : -1;
+  };
 }
 /* --- The gallery moves (Augusta's dressing). A ball that comes to rest among the patrons: the crowd parts round it, everyone within GAL_R steps back
    to the edge of a clear ring and turns to watch, and the stakes inside the ring are carried out to its edge, the rope with them, as the marshals do
@@ -5747,6 +5778,9 @@ function buildProps(C, grp) {
       x.font = '600 13px sans-serif'; x.textAlign = 'left'; for (let i = 0; i < 6; i++) { x.fillStyle = '#2f6b35'; x.fillText(['MACKENZIE', 'ROSS', 'COLT', 'MORRIS', 'TILLINGHAST', 'DYE'][i], 10, 46 + i * 19); x.fillStyle = i < 3 ? '#d23a2f' : '#2f6b35'; x.textAlign = 'right'; x.fillText(String([-6, -5, -4, -3, -2, -1][i]), 246, 46 + i * 19); x.textAlign = 'left'; }
       const face = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.6), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(cv) })); face.position.set(0, 2.6, .13); g.add(face);
       box(4.4, 2.8, .2, lambert(0x2f6b35), 0, 2.6, 0); for (const o of [-1.6, 1.6]) box(.18, 1.4, .18, lambert(0x2f6b35), o, .7, 0);
+      { const [x0, y0, z0] = at(p, p.dy || 0), c = Math.cos(rot), sn = Math.sin(rot), B = C.boards || (C.boards = []);   // solid, like the leader boards: the board, then its two legs
+        B.push({ x: x0, z: z0, c, s: sn, hw: 2.2, hd: .35, y0: y0 + 1.2, y1: y0 + 4, t: 400003 });
+        for (const o of [-1.6, 1.6]) B.push({ x: x0 + o * c, z: z0 - o * sn, c, s: sn, hw: .15, hd: .15, y0: y0 - 1, y1: y0 + 1.2, t: 400004 }); }
     } else if (p.kind === 'jetty') {
       const len = p.len || 12, ex = p.x + Math.sin(rot) * len, ez = -p.f + Math.cos(rot) * len, wl = C.wl(ex, ez), lv = p.level != null ? p.level : wl > -1e8 ? wl : C.h(p.x, -p.f);
       box(1.8, .16, len, wood, 0, lv + .5 - C.h(p.x, -p.f), len / 2);
@@ -7339,7 +7373,7 @@ function poolNext(P, now) {
 }
 const poolReady = P => P.k && SND['s_' + P.k] ? 's_' + P.k : null;
 function poolUsed(P) { delete SND['s_' + P.k]; P.last = P.k; P.k = null; poolNext(P, performance.now()); }   // (a sound that is playing keeps its own hold on the buffer)
-const SND_FILES = ['driver', 'wood', 'iron', 'wedge', 'putter', 'cup', 'plane', 'eagle'];
+const SND_FILES = ['driver', 'wood', 'iron', 'wedge', 'putter', 'cup', 'plane', 'eagle', 'clang'];
 function play(name, rate, vol, lp, delay) {
   if (!settings.sound || !SND[name]) return false; const a = audio(); if (!a) return false;
   const s = a.createBufferSource(); s.buffer = SND[name]; s.playbackRate.value = rate || 1; const g = a.createGain(); g.gain.value = vol == null ? 1 : vol; let n = s;
@@ -8174,6 +8208,31 @@ const SFX = {
   // the truck's recorded sound (sounds/truckhorn.mp3 or truckrumble.mp3, one picked at random); k = loudness 0..1
   honk(k) { const tk = poolReady(TRUCK_POOL); if (k > .02 && tk && play(tk, 1, .3 * k)) poolUsed(TRUCK_POOL); },   // .3: the recordings are sustained and were 10 dB louder than a strike
   tree() { noiseBurst(.28, .13, 1800, .4); tone(320, .06, 'square', .06); },
+  // a ball striking a steel scoreboard: a sharp tick, the panel's low thump and the plate's inharmonic ring (a struck plate's mode ratios), the high
+  // partials dying first; louder and a touch brighter the harder it hits (s: m/s)
+  // The recording (sounds/clang.mp3, the user's own, from tools/course/sounds_trim.py: it starts 2 ms before the strike, so it sounds the moment the ball meets the
+  // board): a soft hit plays it quieter, duller and cut short (k), a hard one at full level, full brightness and its whole 3.4 s ring. The synthesised clang below
+  // is the fallback until the file has loaded.
+  clang(s) {
+    if (!settings.sound) return; const a = audio(); if (!a) return;
+    const k = clamp((s || 20) / 35, .3, 1), B = SND.s_clang;
+    if (B) {
+      const t = a.currentTime, src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), d = Math.min(B.duration, .9 + 2.5 * k);
+      src.buffer = B; src.playbackRate.value = 1 + (Math.random() - .5) * .06; f.type = 'lowpass'; f.frequency.value = 2500 + 15000 * k * k;
+      g.gain.setValueAtTime(1.1 * k, t); g.gain.setValueAtTime(1.1 * k, t + d * .55); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      src.connect(f).connect(g).connect(a.destination); src.start(t); src.stop(t + d + .05); return;
+    }
+    const t = a.currentTime + .005, f0 = 330 * (1 + (Math.random() - .5) * .12);
+    const out = a.createGain(); out.gain.value = .8 * k; out.connect(a.destination);
+    [[1, 1, 1.3], [1.59, .8, 1.1], [2.14, .65, .9], [2.65, .5, .75], [3.6, .38, .55], [4.41, .3, .45], [5.95, .2, .3], [7.3, .14 * k, .2]].forEach(([r, v, d]) => {
+      for (const dt of [0, 1.7]) {   // each mode twice, a few hertz apart, for the shimmering beat of a real plate
+        const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f0 * r + dt * r;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * .16, t + .002); g.gain.exponentialRampToValueAtTime(.0001, t + d * (.8 + .4 * k));
+        o.connect(g).connect(out); o.start(t); o.stop(t + d * 1.3 + .05);
+      }
+    });
+    tone(105, .22, 'sine', .35 * k, 70); noiseBurst(.03, .5 * k, 3400, 1.1); noiseBurst(.12, .12 * k, 1500, 3);
+  },
   trunk() { tone(190, .09, 'triangle', .2, 120); noiseBurst(.05, .18, 900, 1.2); },
   leaves() { noiseBurst(.22, .09, 2000, .4); },
   // a turkey's "gobble-gobble", synthesised: two phrases, each a quick trill of short, nasal, warbling sawtooth chirps that
@@ -8867,7 +8926,8 @@ function updateFlight(dt) {
     }
     else if (e.type === 'tree') {
       const wall = e.id >= 100000;
-      if (e.trunk) { SFX.trunk(); readoutNote('Off the trunk!', 'bad'); burst(e.x, e.y, e.z, 0, 0, [0x7d604a, 0x9a7b5f, 0x5e4636], 8, 1.6, 1); }
+      if (e.board) { SFX.clang(e.s); crowdGasp(); readoutNote((G.C.colNames && G.C.colNames[e.id]) || 'Clang! Off the scoreboard', 'bad'); burst(e.x, e.y, e.z, 0, 0, [0xf4f4f0, 0x24573a, 0xd8d8d0], 10, 1.8, 1); }
+      else if (e.trunk) { SFX.trunk(); readoutNote('Off the trunk!', 'bad'); burst(e.x, e.y, e.z, 0, 0, [0x7d604a, 0x9a7b5f, 0x5e4636], 8, 1.6, 1); }
       else if (e.pass) { SFX.leaves(); readoutNote('Through the branches', 'ok'); burst(e.x, e.y, e.z, 0, 0, [0x3a7d43, 0x4c8a4a, 0x7dbb5e], 10, 1.4, .6); }
       else { SFX.tree(); if (e.id === 400001) { crowdGasp(); if (!sh.replay) galleryHit(e.x, e.z); } readoutNote(wall ? ((G.C.colNames && G.C.colNames[e.id]) || 'Off the clubhouse wall!') : 'Timber! Clipped the trees', 'bad'); burst(e.x, e.y, e.z, 0, 0, wall ? [0xf4ecd9, 0xcfc5b4, 0xb9574a] : [0x3a7d43, 0x4c8a4a, 0x7dbb5e], 16, 2, 1); }
     }
