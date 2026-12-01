@@ -1,4 +1,6 @@
-"""Fairways for the holes OSM maps none for (with course.FAIRWAYS_FROM_AERIAL, for every par 4 and 5, added to OSM's): trace.py's aerial fairways (out/fairways.json) within 35 m of each such par 4/5 hole line, written to out/fairways_fill.json for build.py. Usage: fairways_fill.py --course <key> (run trace.py first)."""
+"""Fairways for the holes OSM maps none for (with course.FAIRWAYS_FROM_AERIAL, for every par 4 and 5, added to OSM's): trace.py's aerial fairways
+(out/fairways.json) within 35 m of each such par 4/5 hole line, written to out/fairways_fill.json for build.py. Usage: fairways_fill.py --course <key> (run
+trace.py first)."""
 import sys, json, os
 import numpy as np
 c = sys.argv[sys.argv.index('--course') + 1] if '--course' in sys.argv else sys.argv[1]

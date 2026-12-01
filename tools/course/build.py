@@ -722,10 +722,22 @@ def round_line(coords, iters=3):
     return pts
 
 
-def main():
-    if getattr(course, 'DISC', False):   # a disc golf course: tees and baskets, no greens (disc_build.py)
-        import disc_build
-        return disc_build.main()
+def tree_quads(trees):
+    """The trees as the game's data holds them: e, n, crown diameter (dm), kind * 1000 + height (dm), four ints a tree."""
+    tq = []
+    for t in trees:
+        tq += [int(round(t['e'] * 10)), int(round(t['n'] * 10)), int(round(t['d'] * 10)), t['kind'] * 1000 + min(999, int(round(t['h'] * 10)))]
+    return tq
+
+
+def creek_wi(polys):
+    """Which of these water outlines are the creek, not a pond: those holding a point of course.CREEK_WATER = [(e, n)] (Stonehenge: OSM maps its stream as long thin water areas)."""
+    cw_pts = getattr(course, 'CREEK_WATER', [])
+    return [i for i, p in enumerate(polys) if any(p.buffer(3).contains(Point(*q)) for q in cw_pts)]
+
+
+def load_features():
+    """OSM's features (osm.load), cleaned, and the painted layers that replace or join them: water, greens, bunkers, buildings, tee boxes (squared, turned)."""
     F = osm.load()
     det = box(*DETAIL)   # a water area that is not one simple polygon, or is over 5 km2 (Bear Slide: Morse Reservoir, kilometres wide; Maxwelton: Lake Michigan) is cut to the detail area and split
     F['water'] = [w for w in F['water'] if w['poly'].area < 1e9]   # a Great Lake's multipolygon (Maxwelton: Lake Michigan, miles away) is not built correctly by osm.py and would cover the whole course
@@ -802,6 +814,11 @@ def main():
         for f in F['tee']:
             hl = min(F['hole'], key=lambda hh: hh['line'].distance(f['poly']))
             f['poly'] = tee_face(f['poly'], hole_dir(hl['line']))
+    return F
+
+
+def build_fairways(F):
+    """The fairways: painted, OSM's or traced, the per-course cuts and drops, linked to their greens (link_fairways); writes out/fairways_final.json."""
     fp0 = os.path.join(OUT, 'fairways_painted.json')  # hand-corrected fairways (fairways.py) win over OSM's (Eagle Ridge), then trace.py's (Woodbine: OSM has none)
     if os.path.exists(fp0) or not F['fairway']:
         fair = [shape(g) for g in json.load(open(fp0 if os.path.exists(fp0) else os.path.join(OUT, 'fairways.json')))]
@@ -841,7 +858,8 @@ def main():
         n0 = sum(q.area for q in fair)
         fair = [g for q in fair for g in getattr(q.difference(cut), 'geoms', [q.difference(cut)]) if g.geom_type == 'Polygon' and g.area > 4]
         print(f'hole {ref}: fairway kept {back:.1f} m from the water ({n0 - sum(q.area for q in fair):.0f} m2 cut)')
-    for ref, off, side in [(r, o, 1) for r, o in getattr(course, 'FAIRWAY_START', {}).items()] + [(r, o, -1) for r, o in getattr(course, 'FAIRWAY_END', {}).items()]:   # FAIRWAY_END {hole: m}: the same on the tee side, the fairway ends on a straight line parallel to the creek
+    # FAIRWAY_END {hole: m}: the same on the tee side, the fairway ends on a straight line parallel to the creek
+    for ref, off, side in [(r, o, 1) for r, o in getattr(course, 'FAIRWAY_START', {}).items()] + [(r, o, -1) for r, o in getattr(course, 'FAIRWAY_END', {}).items()]:
     # FAIRWAY_START {hole: m}: that hole's fairway starts on a straight line parallel to the creek it crosses, `off` m from the creek's centre (no point running down to the water), its corners rounded
         hl = [h for h in F['hole'] if h['ref'] == ref][0]['line']
         crk = unary_union(creek_pieces()); x = hl.intersection(crk)
@@ -877,6 +895,11 @@ def main():
         fair = out
     json.dump([mapping(q) for q in fair], open(os.path.join(OUT, 'fairways_final.json'), 'w'))   # the fairways as the game gets them (to check an outline by eye)
     print('fairway -> green links (hole, gap m, area added m2):', rep)
+    return fair
+
+
+def ground_and_holes(F, fair):
+    """The cart paths on file, the terrain (dem, the lidar relief), the tee boxes turned to their holes (face_tees) and the holes themselves (build_holes)."""
     cp = os.path.join(OUT, 'cartpaths.json')   # the cart paths: found on the aerial and corrected by hand (cartpaths_edit.py, cartpaths_read.py); trace.py's paths.json was only fragments
     paths = [shape(g) for g in json.load(open(cp))] if os.path.exists(cp) else []
     course_poly = F['course'][0]['poly']
@@ -885,9 +908,16 @@ def main():
     demZ1 = lambda e, n: float(sample(d1, tr1, [e], [n])[0])
     water = unary_union([w['poly'] for w in F['water']] + creek_pieces()) if getattr(course, 'RELIEF_OFF_WATER', False) else None
     relief = build_relief(demZ, course_poly.buffer(40).bounds, course_poly.buffer(30), water)
-    face_tees(F, fair, [{'mk': h['mk'], 'sets': dict(zip('wybr', [card.MARKERS[m][0] for m in 'wybr']))} for h in build_holes(F, demZ1)])   # (a first pass finds which box each hole's tees stand in; the real pass places them in the turned boxes)
+    # (a first pass finds which box each hole's tees stand in; the real pass places them in the turned boxes)
+    face_tees(F, fair, [{'mk': h['mk'], 'sets': dict(zip('wybr', [card.MARKERS[m][0] for m in 'wybr']))} for h in build_holes(F, demZ1)])
     holes = build_holes(F, demZ1)
     alti = {i: green_alti(h.pop('_green_poly')) for i, h in enumerate(holes)}
+    return paths, course_poly, dem, relief, holes, alti
+
+
+def practice_scenes(F, alti):
+    """The practice green and the driving range, each a scene of its own (practice.json, range.json); pr and rr are those files, or None."""
+    pr = rr = None
     prac = None   # the practice green (practice_read.py): a scene of its own, not one of the 18 holes
     ppn = os.path.join(OUT, 'practice.json')
     if os.path.exists(ppn):
@@ -914,8 +944,11 @@ def main():
                    feat=dict(fair=enc_polys([shape(g) for g in rr['fair']]), green=enc_polys([shape(g) for g in rr['greens']]), sand=enc_polys([shape(g) for g in rr['bunkers']]),
                              fescue=enc_polys([shape(g) for g in rr['fescue']])),
                    boundary=enc_polys([shape(rr['boundary'])]), box=rr['box'])
-    area = box(*DETAIL)
-    clip = lambda ps: [p.intersection(area) for p in ps if p.intersects(area)]
+    return prac, pr, drv, rr
+
+
+def gather_trees(F, holes, pr, rr):
+    """Every tree from the lidar and the painted and aerial layers, with the per-course clearings; writes out/trees_all.json. TEE_COR: the cleared corridors out of the tees."""
     trees_path = os.path.join(OUT, 'trees.json')
     trees = json.load(open(trees_path)) if os.path.exists(trees_path) else []
     trp = os.path.join(OUT, 'trees_removed.json')   # areas painted clear of lidar trees on the all-in-one map (all_read.py)
@@ -941,9 +974,9 @@ def main():
         tf = json.load(open(tfp))['add']
         trees += tf
         print(len(tf), 'trees added by trees_fill.json')
-    if os.path.exists(ppn):   # the trees painted on the practice-green map stand in for any lidar tree under them
+    if pr is not None:   # the trees painted on the practice-green map stand in for any lidar tree under them
         trees = [t for t in trees if not any(math.hypot(t['e'] - q['e'], t['n'] - q['n']) < .5 * q['d'] for q in pr['trees'])] + pr['trees']
-    if os.path.exists(rpn):   # the trees painted on the range map stand in for any lidar tree under them
+    if rr is not None:   # the trees painted on the range map stand in for any lidar tree under them
         trees = [t for t in trees if not any(math.hypot(t['e'] - q['e'], t['n'] - q['n']) < .5 * q['d'] for q in rr['trees'])] + rr['trees']
     if getattr(course, 'TREES_OFF_TEES_GREENS', False):   # no tree stands in a tee box or on a green (the lidar sees a crown hanging over one, or a shadow, as a tree)
         keep = unary_union([f['poly'].buffer(.5) for f in F['tee'] + F['green']])
@@ -951,7 +984,10 @@ def main():
         trees = [t for t in trees if not keep.contains(Point(t['e'], t['n']))]
         print(n0 - len(trees), 'trees taken out of tee boxes and greens (course.TREES_OFF_TEES_GREENS)')
     TEE_COR = None
-    if getattr(course, 'TREES_OFF_TEE_FRONT', None):   # TREES_OFF_TEE_FRONT = (length m, half width m) for every hole, or {hole: (length m, half width m)} for the named holes (Augusta 11; an 'all' key is the default for the rest, Lacoma): no tree whose crown reaches the corridor straight out of each tee along its hole line (a tee that faces a tree wall; the guessed tees of Briar Leaf)
+    # TREES_OFF_TEE_FRONT = (length m, half width m) for every hole, or {hole: (length m, half width m)} for the named holes (Augusta 11; an 'all' key is the
+    # default for the rest, Lacoma): no tree whose crown reaches the corridor straight out of each tee along its hole line (a tee that faces a tree wall; the
+    # guessed tees of Briar Leaf)
+    if getattr(course, 'TREES_OFF_TEE_FRONT', None):
         TF = course.TREES_OFF_TEE_FRONT
         def corridor(h, L, W):   # the hole's own line (tee to green through its bends), the first L metres of it, W each side
             from shapely.ops import substring
@@ -1008,10 +1044,11 @@ def main():
         for t in trees:
             if e0 <= t['e'] <= e1 and n0 <= t['n'] <= n1 and t['kind'] == kind:
                 t['h'] = round(t['h'] * k, 1)
-    water = [w['poly'] for w in F['water']]
-    creek = creek_pieces()
-    fp = os.path.join(OUT, 'fescue.json')
-    fescue = [shape(g) for g in json.load(open(fp))] if os.path.exists(fp) else []
+    return trees, TEE_COR
+
+
+def boundary_and_fence(F, fair, holes, course_poly):
+    """The out-of-bounds line (painted or OSM's), cut back to the fence lines or the house lots; writes out/boundary_final.json."""
     bp = os.path.join(OUT, 'boundary.json')  # the hand-painted boundary (boundary.py) replaces the OSM outline as the out-of-bounds line
     bound = shape(json.load(open(bp))) if os.path.exists(bp) else round_osm(Polygon(course_poly.exterior), step=12)
     fence = []
@@ -1020,7 +1057,14 @@ def main():
         import fence_read
         fl = [shape(g) for g in json.load(open(flp))]
         houses = unary_union([b['poly'] for b in F['building'] if 90 <= b['poly'].area <= 1000])
-        play = unary_union(list(fair) + [t['poly'] for t in F['tee']] + [g['poly'] for g in F['green']] + [b['poly'] for b in F['bunker']] + [Point(h['tee']).buffer(8) for h in holes] + [Point(h['green']).buffer(8) for h in holes]).buffer(3)
+        play = unary_union(
+            list(fair)
+            + [t['poly'] for t in F['tee']]
+            + [g['poly'] for g in F['green']]
+            + [b['poly'] for b in F['bunker']]
+            + [Point(h['tee']).buffer(8) for h in holes]
+            + [Point(h['green']).buffer(8) for h in holes]
+        ).buffer(3)
         a0 = bound.area
         bound = fence_read.apply(bound, fl, houses, play)
         for h in holes:
@@ -1031,7 +1075,15 @@ def main():
     elif getattr(course, 'HOUSE_LOTS', 0):
         bound, fence = house_lots(bound, F, fair, holes)
     json.dump(mapping(bound), open(os.path.join(OUT, 'boundary_final.json'), 'w'))   # the out-of-bounds line as the game gets it (after fence lines / house lots)
-    sp = getattr(course, 'TREE_SPEARS', None)   # tall, skinny raised-crown trees (kind 6, or sp['kind']: Legends 7, crown from 5 ft) on the course side of a road, along the stretch within `reach` m of the out-of-bounds line (course.TREE_SPEARS)
+    return bound, fence
+
+
+def tree_spears(F, trees, bound, holes, fair, paths):
+    """course.TREE_SPEARS (Legends): tall narrow trees on the course side of a road along the out-of-bounds line."""
+    xp = os.path.join(OUT, 'trees_x_removed.json')
+    # tall, skinny raised-crown trees (kind 6, or sp['kind']: Legends 7, crown from 5 ft) on the course side of a road, along the stretch within `reach` m of
+    # the out-of-bounds line (course.TREE_SPEARS)
+    sp = getattr(course, 'TREE_SPEARS', None)
     if sp:
         rls = [r['line'] for r in F['road'] if r['tags'].get('name') == sp['road']]
         if rls:
@@ -1077,6 +1129,12 @@ def main():
                         t = dict(e=round(e, 2), n=round(n, 2)); spear(t, hsh(e, n)); add.append(t)
             trees += add
             print(f"{sp['road']}: {k0} trees on the course side made spears, {len(add)} spears added ({strip.area / 1e4:.2f} ha strip)")
+    return trees
+
+
+def tree_edits(F, trees, fair):
+    """The single-tree edits and the course-wide kind changes: TREE_DROP, TREE_EDIT, TREES_KIND, PINES_NEAR_GREENS, TREES_OFF_FAIRWAYS."""
+    xap = os.path.join(OUT, 'trees_x_added.json')
     for at in getattr(course, 'TREE_DROP', []):   # course.TREE_DROP = [(e, n)]: the nearest tree within 3 m is taken out
         i = min(range(len(trees)), key=lambda j: math.hypot(trees[j]['e'] - at[0], trees[j]['n'] - at[1]))
         if math.hypot(trees[i]['e'] - at[0], trees[i]['n'] - at[1]) > 3:
@@ -1112,9 +1170,12 @@ def main():
         out_fw = [t for t in trees if (t['e'], t['n']) not in mine and fw.contains(Point(t['e'], t['n']))]
         trees = [t for t in trees if (t['e'], t['n']) in mine or not fw.contains(Point(t['e'], t['n']))]
         print(n0 - len(trees), 'trees taken out of the fairways (course.TREES_OFF_FAIRWAYS):', ', '.join(f"E{t['e']:.0f} N{t['n']:.0f} (kind {t['kind']}, {t['d']} m)" for t in out_fw))
+    return trees
+
+
+def creek_trees(F, trees, water, creek, fair, paths, bound):
+    """Trees out of the creek onto its banks (CREEK_TREES_BANK) and the undergrowth in front of its tree line (CREEK_UNDERGROWTH); undergrowth: the deep rough under it."""
     undergrowth = []   # the deep rough under the creek undergrowth (course.CREEK_UNDERGROWTH), added to the fescue below
-    cw_pts = getattr(course, 'CREEK_WATER', [])   # course.CREEK_WATER = [(e, n)]: a point inside each water outline that is the creek, not a pond (Stonehenge: OSM maps its stream as long thin water areas)
-    creek_wi = lambda polys: [i for i, p in enumerate(polys) if any(p.buffer(3).contains(Point(*q)) for q in cw_pts)]
     if getattr(course, 'CREEK_TREES_BANK', False) or getattr(course, 'CREEK_UNDERGROWTH', None):
         cwat = unary_union([water[i] for i in creek_wi(water)] or [Point(0, 0).buffer(0)])
         crk = unary_union(creek or [Point(0, 0).buffer(0)])
@@ -1166,10 +1227,12 @@ def main():
         trees += keep
         band = unary_union([Point(t['e'], t['n']).buffer(t['d'] / 2 + .3, quad_segs=6) for t in keep]).difference(mown).difference(dug)
         undergrowth = [g for g in getattr(band, 'geoms', [band]) if g.geom_type == 'Polygon' and g.area > 1]
-    json.dump(trees, open(os.path.join(OUT, 'trees_final.json'), 'w'))   # every tree the game gets (to look one up by position)
-    tq = []
-    for t in trees:  # e, n, crown diameter (dm), kind * 1000 + height (dm)
-        tq += [int(round(t['e'] * 10)), int(round(t['n'] * 10)), int(round(t['d'] * 10)), t['kind'] * 1000 + min(999, int(round(t['h'] * 10)))]
+    return trees, undergrowth
+
+
+def deep_rough(F, fescue, fair, trees, bound, undergrowth, pr, course_poly, paths):
+    """The deep rough: painted or from the mown area, plus clumps, drains, the creek undergrowth and banks, road tree rows and the practice green's, cut to the boundary."""
+    clumps, drains = [], []
     if getattr(course, 'MOWN_ROUGH', False) and not fescue:
         # OSM maps the mown rough (golf=rough) as well as the fairway: deep rough is only the native grass more than 8 m outside everything mown
         mown = unary_union([r['poly'] for r in F['rough']] + list(fair) + [t['poly'] for t in F['tee']] + [g['poly'] for g in F['green']] + [b['poly'] for b in F['bunker']]).buffer(8)
@@ -1178,7 +1241,6 @@ def main():
         if getattr(course, 'SMOOTH_MORE', False):
             fescue = [smooth_poly(g, 3.0) for g in fescue]
         print('deep rough from the mown area:', len(fescue), 'pieces,', round(sum(g.area for g in fescue) / 1e4, 1), 'ha')
-    clumps, drains = [], []
     cjp, djp = os.path.join(OUT, 'clumps.json'), os.path.join(OUT, 'drains_painted.json')   # painted grass clumps and rock-lined drainage hazards (all_read.py): both stand on deep rough
     if os.path.exists(cjp):
         clumps = json.load(open(cjp))
@@ -1195,7 +1257,9 @@ def main():
         print(f'creek undergrowth: {sum(g.area for g in undergrowth):.0f} m2 of deep rough under it')
     if getattr(course, 'CREEK_DEEP', 0):   # deep rough along both banks of the creek: over the dug bank (the game cuts it 2 m out from the creek ribbon) and this many m past its top (course.CREEK_DEEP = 1.524, 5 ft)
         cr = unary_union(creek_pieces())
-        band = cr.buffer(2.0 + course.CREEK_DEEP + .9, quad_segs=6).intersection(bound)   # (+.9: the game feathers deep rough's edge inward by 0 to .9 m (makeRealCourse deepF); the band runs under the water, which wins, so its creek-side edge is not feathered)
+        # (+.9: the game feathers deep rough's edge inward by 0 to .9 m (makeRealCourse deepF); the band runs under the water, which wins, so its creek-side
+        # edge is not feathered)
+        band = cr.buffer(2.0 + course.CREEK_DEEP + .9, quad_segs=6).intersection(bound)
         add = [g for g in getattr(band, 'geoms', [band]) if g.geom_type == 'Polygon' and g.area > 2]
         fescue = list(fescue) + add
         print(f'creek banks: {sum(g.area for g in add) / 1e4:.2f} ha of deep rough (2 m bank + {course.CREEK_DEEP} m each side)')
@@ -1214,9 +1278,14 @@ def main():
             add = [g for g in getattr(blob, 'geoms', [blob]) if g.geom_type == 'Polygon' and g.area > 6]
             fescue = list(fescue) + add
             print(f'road tree rows: {len(row)} trees in rows, {sum(g.area for g in add) / 1e4:.2f} ha of deep rough under them (+{course.ROAD_ROW_DEEP} m)')
-    if os.path.exists(ppn):
+    if pr is not None:
         fescue = practice_read.merge_fescue(fescue, pr)
     fescue = [g for f in fescue for g in getattr(f.intersection(bound), 'geoms', [f.intersection(bound)]) if g.geom_type == 'Polygon' and not g.is_empty]
+    return fescue, clumps, drains
+
+
+def roads_and_traffic(F):
+    """The highway, the side roads and which of them have steady traffic (course.TRAFFIC)."""
     hw, hw_slow = highway() if course.HIGHWAY else (None, None)
     roads = side_roads(F, hw)
     road_busy = []   # per road: [cars, mph] where the course says it has steady traffic (course.TRAFFIC = {'Frank Road': dict(cars=7, mph=40)}), else 0
@@ -1227,10 +1296,15 @@ def main():
             if on > .5 * rl.length:
                 hit = [tv['cars'], tv['mph'], tv.get('colors', [])]
         road_busy.append(hit)
-    path_road = []
-    if not paths and getattr(course, 'OSM_CARTPATHS', False):   # nobody painted the cart paths: OSM's, joined across the roads
-        paths, path_road = osm_cartpaths(F, roads)
-    for key, (rc, ro) in getattr(course, 'FINAL_ROUND', {}).items():   # {layer: (close m, open m)}: a last pass over the finished outlines (the cuts, links and unions above leave cusps, thin slits and hard corners): closing rounds the inside corners and fills slits narrower than twice `rc`, opening rounds the outside corners and drops slivers narrower than twice `ro`; the area barely moves
+    return hw, hw_slow, roads, road_busy
+
+
+def final_round(F, fair, water, fescue, bound):
+    """course.FINAL_ROUND: a last closing and opening of the finished outlines."""
+    # {layer: (close m, open m)}: a last pass over the finished outlines (the cuts, links and unions above leave cusps, thin slits and hard corners): closing
+    # rounds the inside corners and fills slits narrower than twice `rc`, opening rounds the outside corners and drops slivers narrower than twice `ro`; the
+    # area barely moves
+    for key, (rc, ro) in getattr(course, 'FINAL_ROUND', {}).items():
         def fin(q, rc=rc, ro=ro):
             q = q.buffer(0)
             if rc: q = q.buffer(rc, quad_segs=8).buffer(-rc, quad_segs=8)
@@ -1245,7 +1319,14 @@ def main():
         elif key == 'fescue': fescue = [g for q in fescue for g in fin(q)]
         elif key == 'bound': bound = max(fin(bound), key=lambda g: g.area)
         print(f'FINAL_ROUND {key}: closed {rc} m, opened {ro} m')
-    for key, sg in getattr(course, 'FINAL_SMOOTH', {}).items():   # {layer: sigma m}: the same area-keeping low-pass as SMOOTH_MORE, as a last pass on the finished layer (hand-painted deep rough, fairways and bunkers keep corners and wobbles that freehand paint leaves)
+    return fair, water, fescue, bound
+
+
+def final_smooth(F, fair, fescue, bound):
+    """course.FINAL_SMOOTH: a last area-keeping low-pass of the finished layers."""
+    # {layer: sigma m}: the same area-keeping low-pass as SMOOTH_MORE, as a last pass on the finished layer (hand-painted deep rough, fairways and bunkers keep
+    # corners and wobbles that freehand paint leaves)
+    for key, sg in getattr(course, 'FINAL_SMOOTH', {}).items():
         sg, op = sg if isinstance(sg, (tuple, list)) else (sg, 0)   # (sigma, opening m): an opening takes off spikes and strips narrower than twice it
         def sm(q, sg=sg, op=op):
             q = q.buffer(0)
@@ -1265,6 +1346,11 @@ def main():
                 r = smooth_poly(f['poly'].buffer(0), sg)
                 if r.geom_type == 'Polygon' and not r.is_empty: f['poly'] = r
         print(f'FINAL_SMOOTH {key}: sigma {sg} m, opened {op} m')
+    return fair, fescue
+
+
+def parkland(F, fair, trees, tq, water, creek, paths, bound, holes, TEE_COR):
+    """A southern parkland course (Augusta, pines.py): stone bridges, the planting ground, tee rooms, azaleas, hand-placed specimens and the pine straw beds."""
     straw, flowers, sbridges = '', '', []
     if getattr(course, 'STRAW', False) or getattr(course, 'STONE_BRIDGES', False):   # a southern parkland course (Augusta): pine straw, azaleas, stone bridges (pines.py)
         import pines
@@ -1278,7 +1364,8 @@ def main():
             else:
                 sa = pines.straw_area(trees, mown, list(water) + list(creek) + list(paths), bound)
                 json.dump(mapping(sa), open(gpath, 'w'))
-            rooms = pines.tee_rooms([f['poly'] for f in F['tee']], holes, list(fair) + [f['poly'] for f in F['tee'] + F['green'] + F['bunker']], list(water) + list(creek))   # walled tee rooms (course.TEE_ROOMS: Augusta 13): straw beds packed with azaleas round a grass chute
+            # walled tee rooms (course.TEE_ROOMS: Augusta 13): straw beds packed with azaleas round a grass chute
+            rooms = pines.tee_rooms([f['poly'] for f in F['tee']], holes, list(fair) + [f['poly'] for f in F['tee'] + F['green'] + F['bunker']], list(water) + list(creek))
             if rooms:
                 rgrass = unary_union([rm['grass'] for rm in rooms])
                 sa = sa.union(unary_union([rm['beds'] for rm in rooms])).difference(rgrass)
@@ -1309,9 +1396,7 @@ def main():
                 kd = cKDTree([(e, n) for e, n, _ in clr])
                 gone = {i for i, t in enumerate(trees) if any(r >= math.hypot(t['e'] - clr[j][0], t['n'] - clr[j][1]) for j in kd.query_ball_point((t['e'], t['n']), 20) for r in [clr[j][2]])}
                 trees = [t for i, t in enumerate(trees) if i not in gone] + sp
-                tq = []
-                for t in trees:
-                    tq += [int(round(t['e'] * 10)), int(round(t['n'] * 10)), int(round(t['d'] * 10)), t['kind'] * 1000 + min(999, int(round(t['h'] * 10)))]
+                tq = tree_quads(trees)
                 json.dump(sp, open(os.path.join(OUT, 'specimens.json'), 'w'))
                 print(f'specimens: {len(sp)} placed, {len(gone)} lidar trees under them taken out')
         # the straw itself, from the pines as they finally stand (sa above is only the planting ground)
@@ -1320,31 +1405,91 @@ def main():
         beds = pines.straw_beds(trees, keep, bound, [z['bed'] for z in getattr(course, 'PLANTINGS', []) if 'bed' in z])
         straw = b64i16(pines.straw_rle(beds))
         json.dump([mapping(g) for g in getattr(beds, 'geoms', [beds])], open(os.path.join(OUT, 'straw.json'), 'w'))
+    return straw, flowers, sbridges, trees, tq
+
+
+def main():
+    if getattr(course, 'DISC', False):   # a disc golf course: tees and baskets, no greens (disc_build.py)
+        import disc_build
+        return disc_build.main()
+    F = load_features()
+    fair = build_fairways(F)
+    paths, course_poly, dem, relief, holes, alti = ground_and_holes(F, fair)
+    prac, pr, drv, rr = practice_scenes(F, alti)
+    area = box(*DETAIL)
+    clip = lambda ps: [p.intersection(area) for p in ps if p.intersects(area)]
+    trees, TEE_COR = gather_trees(F, holes, pr, rr)
+    water = [w['poly'] for w in F['water']]
+    creek = creek_pieces()
+    fp = os.path.join(OUT, 'fescue.json')
+    fescue = [shape(g) for g in json.load(open(fp))] if os.path.exists(fp) else []
+    bound, fence = boundary_and_fence(F, fair, holes, course_poly)
+    trees = tree_spears(F, trees, bound, holes, fair, paths)
+    trees = tree_edits(F, trees, fair)
+    trees, undergrowth = creek_trees(F, trees, water, creek, fair, paths, bound)
+    json.dump(trees, open(os.path.join(OUT, 'trees_final.json'), 'w'))   # every tree the game gets (to look one up by position)
+    tq = tree_quads(trees)
+    fescue, clumps, drains = deep_rough(F, fescue, fair, trees, bound, undergrowth, pr, course_poly, paths)
+    hw, hw_slow, roads, road_busy = roads_and_traffic(F)
+    path_road = []
+    if not paths and getattr(course, 'OSM_CARTPATHS', False):   # nobody painted the cart paths: OSM's, joined across the roads
+        paths, path_road = osm_cartpaths(F, roads)
+    fair, water, fescue, bound = final_round(F, fair, water, fescue, bound)
+    fair, fescue = final_smooth(F, fair, fescue, bound)
+    straw, flowers, sbridges, trees, tq = parkland(F, fair, trees, tq, water, creek, paths, bound, holes, TEE_COR)
     rough_p = os.path.join(OUT, 'rough_painted.json')   # ground painted white on the hole pictures (hole_images_read.py): regular rough, never deep rough (GeoJSON polygons, local metres)
     rough_polys = [shape(g) for g in json.load(open(rough_p))] if os.path.exists(rough_p) else []
     rd = dict(
-        name=NAME, origin=list(ORIGIN), dem=dem, holes=holes,
-        feat=dict(fair=enc_polys(fair), green=enc_polys([f['poly'] for f in F['green']]), tee=enc_polys([f['poly'] for f in F['tee']]),
-                  sand=enc_polys([f['poly'] for f in F['bunker']]), water=enc_polys(water), path=enc_polys(paths), creek=enc_polys(creek), fescue=enc_polys(fescue),
-                  range=enc_polys([f['poly'] for f in F['driving_range']]), **(dict(rough=enc_polys(rough_polys)) if rough_polys else {})),
-        trees=b64i16(tq) if tq else '', ntrees=len(trees),
+        name=NAME,
+        origin=list(ORIGIN),
+        dem=dem,
+        holes=holes,
+        feat=dict(
+            fair=enc_polys(fair),
+            green=enc_polys([f['poly'] for f in F['green']]),
+            tee=enc_polys([f['poly'] for f in F['tee']]),
+            sand=enc_polys([f['poly'] for f in F['bunker']]),
+            water=enc_polys(water),
+            path=enc_polys(paths),
+            creek=enc_polys(creek),
+            fescue=enc_polys(fescue),
+            range=enc_polys([f['poly'] for f in F['driving_range']]),
+            **(dict(rough=enc_polys(rough_polys)) if rough_polys else {}),
+        ),
+        trees=b64i16(tq) if tq else '',
+        ntrees=len(trees),
         forest=enc_polys(clip([f['poly'] for f in F['wood']])) if F['wood'] else enc_polys([]),
         orchard=enc_polys([]),
         boundary=enc_polys([bound]),
-        clumps=b64i16([int(round(v * 10)) for c in clumps for v in c]) if clumps else '', drains=enc_polys(drains) if drains else '',   # grass clumps [e, n, scale] in decimetres / tenths, drainage hazards
-        fence=[enc_lines([g]) for g in fence],   # split-rail fence along the lots (course.HOUSE_LOTS), one encoded line each
-        buildings=enc_polys(clip([f['poly'] for f in F['building'] if not any(f['tags'].get(k) == v for k, v in getattr(course, 'BUILDINGS_SKIP', {}).items())])),   # course.BUILDINGS_SKIP: tags of buildings left out (Augusta: the tournament's TV towers, man_made=tower)
+        clumps=b64i16([int(round(v * 10)) for c in clumps for v in c]) if clumps else '',
+        drains=enc_polys(drains) if drains else '',  # grass clumps [e, n, scale] in decimetres / tenths, drainage hazards
+        fence=[enc_lines([g]) for g in fence],  # split-rail fence along the lots (course.HOUSE_LOTS), one encoded line each
+        # course.BUILDINGS_SKIP: tags of buildings left out (Augusta: the tournament's TV towers, man_made=tower)
+        buildings=enc_polys(
+            clip([f['poly'] for f in F['building'] if not any(f['tags'].get(k) == v for k, v in getattr(course, 'BUILDINGS_SKIP', {}).items())])
+        ),
         # the lidar trees cover the whole detail area: OSM woods only count beyond it
         cover=enc_polys([area] if trees else []),
-        streams=enc_lines(clip_lines([f['line'] for f in F['stream']], box(*DETAIL))),   # clipped: a stream may run on for km (Stonehenge's Flint Creek)
-        highway=enc_lines([hw] if hw else []), hwSlow=hw_slow,  # the highway with traffic (Woodbine: US 20 past the north edge); hwSlow = metres from its west end where the limit drops from 55 to 35 mph
-        relief=relief, prac=prac, drv=drv, roads=[enc_lines([r]) for r in roads], roadBusy=road_busy if any(road_busy) else [], pathRoad=[enc_lines([r]) for r in path_road],
-        cartBridges=[[round(e, 1), round(n, 1), L, 2.6, brg] for e, n, brg, L, _ in getattr(course, 'CART_BRIDGES', [])],   # cart-path bridges: [east, north, length, width, deck bearing]
-        props=(json.load(open(os.path.join(OUT, 'site_props.json'))) if os.path.exists(os.path.join(OUT, 'site_props.json')) else []) + [list(p) for p in getattr(course, 'EXTRA_PROPS', [])] + ([rr['shed']] if drv and rr.get('shed') else []),  # washrooms, porta-potties and signposts painted on the aerial (site_paint.py)
+        streams=enc_lines(clip_lines([f['line'] for f in F['stream']], box(*DETAIL))),  # clipped: a stream may run on for km (Stonehenge's Flint Creek)
+        highway=enc_lines([hw] if hw else []),
+        hwSlow=hw_slow,  # the highway with traffic (Woodbine: US 20 past the north edge); hwSlow = metres from its west end where the limit drops from 55 to 35 mph
+        relief=relief,
+        prac=prac,
+        drv=drv,
+        roads=[enc_lines([r]) for r in roads],
+        roadBusy=road_busy if any(road_busy) else [],
+        pathRoad=[enc_lines([r]) for r in path_road],
+        cartBridges=[
+            [round(e, 1), round(n, 1), L, 2.6, brg] for e, n, brg, L, _ in getattr(course, 'CART_BRIDGES', [])
+        ],  # cart-path bridges: [east, north, length, width, deck bearing]
+        # washrooms, porta-potties and signposts painted on the aerial (site_paint.py)
+        props=(json.load(open(os.path.join(OUT, 'site_props.json'))) if os.path.exists(os.path.join(OUT, 'site_props.json')) else [])
+        + [list(p) for p in getattr(course, 'EXTRA_PROPS', [])]
+        + ([rr['shed']] if drv and rr.get('shed') else []),
         # tee marker colours: w is the tee played, y/b/r the other sets (course.MARKERS)
         mkc={m: c for m, (_, c) in card.MARKERS.items()},
     )
-    if cw_pts:   # which water outlines are the creek (course.CREEK_WATER), by their place in feat.water: the game sets their level by engine.creekDrop, not waterDrop
+    if getattr(course, 'CREEK_WATER', []):   # which water outlines are the creek (course.CREEK_WATER), by their place in feat.water: the game sets their level by engine.creekDrop, not waterDrop
         rd['creekW'] = creek_wi([g for p in water for g in getattr(p, 'geoms', [p]) if not g.is_empty])
         print('creek water outlines:', rd['creekW'])
     for k, v in (('straw', straw), ('flowers', flowers), ('bridges', sbridges)):   # only on a course that has them (pines.py)

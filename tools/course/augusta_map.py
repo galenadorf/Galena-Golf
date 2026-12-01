@@ -80,7 +80,7 @@ def main(only):
     json.dump(trees, open(os.path.join(MAPS, 'tree_index.json'), 'w'))
     TE = np.array([[t['e'], t['n']] for t in trees])
     L = {k: polys(d['feat'][k]) for k in ('fair', 'green', 'tee', 'sand', 'water', 'path', 'creek', 'fescue')}
-    boundary = polys(d['boundary']); bldg = polys(d['buildings'])
+    bldg = polys(d['buildings'])
     straw = []
     sp = os.path.join(OUT, 'straw.json')
     if os.path.exists(sp):
@@ -93,7 +93,6 @@ def main(only):
     scene = [c for c in courses if c['key'] == CKEY][0].get('scene', {})
     dress = scene.get('dressing', {})
     AZ = ['#e07a9a', '#c0206a', '#f0c8dc', '#ffffff']
-    water_u = unary_union(L['water'] + L['creek']) if L['water'] + L['creek'] else None
     for hi, h in enumerate(d['holes']):
         n = hi + 1
         if only and n not in only:
@@ -164,7 +163,6 @@ def main(only):
             if x0 < q[0] < x1 and y0 < q[1] < y1:
                 ax.add_patch(Circle(q, max(r, .8), fc=AZ[int(col) % 4], ec='#802050', lw=.4, zorder=5)); na += 1
         # trees
-        sel = np.where((np.abs(TE[:, 0] - tee[0]) < 1e5))[0]
         pr = np.array([R(p) for p in TE])
         inb = (pr[:, 0] > x0) & (pr[:, 0] < x1) & (pr[:, 1] > y0) & (pr[:, 1] < y1)
         kinds_here = {}
@@ -271,7 +269,7 @@ def main(only):
         line_('Tee at the bottom, green at the top; 50 m scale bar bottom left.', 7.5, col='#444')
         # a 50 m scale bar and a north arrow
         ax.plot([x0 + 8, x0 + 58], [y0 + 8, y0 + 8], color='black', lw=3, zorder=11); ax.text(x0 + 33, y0 + 12, '50 m', ha='center', fontsize=8, zorder=11)
-        na_ = R((tee[0], tee[1])); nv = (c * 0 - s * 1, s * 0 + c * 1)
+        nv = (c * 0 - s * 1, s * 0 + c * 1)
         ax.annotate('N', xy=(x0 + 20 + nv[0] * 20, y0 + 40 + nv[1] * 20), xytext=(x0 + 20, y0 + 40), arrowprops=dict(arrowstyle='->', lw=1.5), fontsize=9, ha='center', zorder=11)
         out = os.path.join(MAPS, f'hole_{n:02d}.png')
         fig.savefig(out, dpi=100)

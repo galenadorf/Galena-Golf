@@ -7,7 +7,7 @@ common.py loads the course picked by --course <key> (or GALENA_COURSE; woodbine 
 NAME = 'Augusta National Golf Club'
 ORIGIN = (33.4995, -82.0240)    # lat, lon: the middle of the 18 holes
 OSM_WAY = 871993734             # the leisure=golf_course way. It also holds the Par 3 course (9 unnamed par-3 holes, NE) and the practice grounds,
-                                # so only the 18 named holes are kept (HOLE_WAYS)
+# so only the 18 named holes are kept (HOLE_WAYS)
 HOLE_WAYS = [854913181, 854915607, 854940639, 854940645, 854940652, 854940657, 854949697, 855188617, 854913182,
              855188624, 855657864, 855657869, 855657881, 855658985, 856563246, 856563253, 856563261, 856563268]
 
@@ -49,7 +49,9 @@ TREES_OFF_TEES_GREENS = True
 TREES_OFF_FAIRWAYS = True
 PINES_KEEP = [(395, 365, 55)]   # (e, n, m) circles PINES_NEAR_GREENS leaves alone: the clubhouse lawn's oaks behind the 9th green (the user's photograph)
 PINES_NEAR_GREENS = 60   # the photographs of every hole (2026-11-29) show tall pines round the greens where the lidar classed broadleaves
-TREES_OFF_TEE_FRONT = {11: (290, 9), 13: (130, 9)}   # hole 11's tee faced a wall of pines from the lidar and aerial trees (and its small trees and white dogwoods stood in the line): a 290 m x 18 m corridor out of the tee is clear (the real tee looks down an open chute between pines)
+# hole 11's tee faced a wall of pines from the lidar and aerial trees (and its small trees and white dogwoods stood in the line): a 290 m x 18 m corridor out of
+# the tee is clear (the real tee looks down an open chute between pines)
+TREES_OFF_TEE_FRONT = {11: (290, 9), 13: (130, 9)}
 SMOOTH_MORE = True
 FINAL_ROUND = dict(fair=(3, 3), water=(2.5, 0), fescue=(3, 1.5), bound=(3, 3))
 SMOOTH_PAINTED = True
@@ -128,37 +130,162 @@ PLANTINGS = [
 SPECIMENS = [
     dict(kind='magnolia', way=[951829126, 871993723], count=60, offset=6.5, d=12, h=16, trim=(10, 8)),
     dict(kind='bigoak', node=11927490812, d=30, h=20),
-    dict(kind='tea_olive', hole=1, along=(.45, .9), side='right', n=4, d=4, h=5),
+    dict(kind='tea_olive', hole=1, along=(0.45, 0.9), side='right', n=4, d=4, h=5),
     dict(kind='tea_olive', hole=1, at='green', side='both', n=3, d=4, h=5, reach=50),
-    dict(kind='dogwood_pink', hole=2, along=(.2, .9), side='both', n=14, d=6, h=7),
-    dict(kind='peach', hole=3, along=(.3, .85), side='right', n=5, d=5, h=5, reach=100),
-    dict(kind='crabapple', hole=4, along=(.6, .95), side='both', n=4, d=6, h=6),
+    dict(kind='dogwood_pink', hole=2, along=(0.2, 0.9), side='both', n=14, d=6, h=7),
+    dict(kind='peach', hole=3, along=(0.3, 0.85), side='right', n=5, d=5, h=5, reach=100),
+    dict(kind='crabapple', hole=4, along=(0.6, 0.95), side='both', n=4, d=6, h=6),
     dict(kind='palm', hole=4, beside='green', side='right', gap=6, d=4, h=9),
-    dict(kind='magnolia', hole=5, along=(.25, .9), side='both', n=8, d=10, h=14),
+    dict(kind='magnolia', hole=5, along=(0.25, 0.9), side='both', n=8, d=10, h=14),
     dict(kind='magnolia', hole=5, at='green', side='both', n=4, d=10, h=14, reach=50),
     dict(kind='juniper', hole=6, at='tee', side='both', n=4, d=3.5, h=10, reach=30),
     dict(kind='juniper', hole=6, at='green', side='right', n=3, d=3.5, h=10, reach=90),
-    dict(kind='pampas', hole=7, along=(.3, .8), side='left', n=5, d=2.8, h=2.4),
+    dict(kind='pampas', hole=7, along=(0.3, 0.8), side='left', n=5, d=2.8, h=2.4),
     dict(kind='yellow_jasmine', hole=8, near='green', n=3, d=3, h=1.6, reach=80),
-    dict(kind='carolina_cherry', hole=9, along=(.3, .85), side='right', n=5, d=5, h=7),
-    dict(kind='camellia', hole=10, along=(.4, .9), side='left', n=5, d=3.5, h=4),
+    dict(kind='carolina_cherry', hole=9, along=(0.3, 0.85), side='right', n=5, d=5, h=7),
+    dict(kind='camellia', hole=10, along=(0.4, 0.9), side='left', n=5, d=3.5, h=4),
     dict(kind='camellia', hole=10, at='green', side='both', n=4, d=3.5, h=4, reach=50),
-    dict(kind='dogwood_white', hole=11, along=(.25, .85), side='both', n=12, d=6, h=7),
+    dict(kind='dogwood_white', hole=11, along=(0.25, 0.85), side='both', n=12, d=6, h=7),
     dict(kind='golden_bell', hole=12, at='green', side='both', n=6, d=3, h=2.2, reach=60),
-    dict(kind='chinese_fir', hole=14, along=(.2, .8), side='left', n=5, d=5, h=14),
+    dict(kind='chinese_fir', hole=14, along=(0.2, 0.8), side='left', n=5, d=5, h=14),
     dict(kind='firethorn', hole=15, near='green', n=3, d=3, h=2.4, reach=80),
     dict(kind='redbud', hole=16, near='green', n=2, d=6, h=6, reach=80),
-    dict(kind='nandina', hole=17, along=(.3, .85), side='left', n=8, d=1.6, h=1.8, reach=100),
+    dict(kind='nandina', hole=17, along=(0.3, 0.85), side='left', n=8, d=1.6, h=1.8, reach=100),
     dict(kind='holly', hole=18, at='tee', side='both', n=4, d=5, h=9, reach=25),
-    dict(kind='holly', hole=18, along=(.3, .85), side='both', n=6, d=5, h=9, skip=(0, 1)),   # the first two (10303 and 10304 on the numbered map) taken out at the user's request
-    dict(kind='dogwood_white', hole=6, spots=[(-298, 7), (-307, -15), (-302, 15)], d=4, h=4),   # the white-flowering trees in the 6th's bank (the user's photograph)
+    dict(
+        kind='holly', hole=18, along=(0.3, 0.85), side='both', n=6, d=5, h=9, skip=(0, 1)
+    ),  # the first two (10303 and 10304 on the numbered map) taken out at the user's request
+    dict(
+        kind='dogwood_white', hole=6, spots=[(-298, 7), (-307, -15), (-302, 15)], d=4, h=4
+    ),  # the white-flowering trees in the 6th's bank (the user's photograph)
     # from the user's photographs: the dense evergreen hedge behind the 6th's leader board (two rows), and the big oak behind the 18th's, set
     # behind it and to the right as seen facing it. What plant the hedge is, and the places, are estimates
-    dict(kind='tea_olive', hole=6, spots=[(-300.2, 69.3), (-301.0, 71.0), (-301.8, 72.7), (-302.6, 74.5), (-303.4, 76.2), (-304.2, 77.9), (-305.0, 79.6), (-305.8, 81.3), (-306.6, 83.1), (-307.4, 84.8), (-309.0, 88.2), (-309.8, 90.0), (-303.8, 72.8), (-304.6, 74.6), (-305.4, 76.3), (-306.2, 78.0), (-307.0, 79.7), (-307.8, 81.4), (-308.6, 83.2), (-311.0, 88.3), (-311.9, 90.1)], d=3.6, h=5.2),
-    dict(kind='bigoak', hole=18, spots=[(310.5, 187.5)], d=22, h=19),   # (the lidar's broad crown there, drawn as the oak)
+    dict(
+        kind='tea_olive',
+        hole=6,
+        spots=[
+            (-300.2, 69.3),
+            (-301.0, 71.0),
+            (-301.8, 72.7),
+            (-302.6, 74.5),
+            (-303.4, 76.2),
+            (-304.2, 77.9),
+            (-305.0, 79.6),
+            (-305.8, 81.3),
+            (-306.6, 83.1),
+            (-307.4, 84.8),
+            (-309.0, 88.2),
+            (-309.8, 90.0),
+            (-303.8, 72.8),
+            (-304.6, 74.6),
+            (-305.4, 76.3),
+            (-306.2, 78.0),
+            (-307.0, 79.7),
+            (-307.8, 81.4),
+            (-308.6, 83.2),
+            (-311.0, 88.3),
+            (-311.9, 90.1),
+        ],
+        d=3.6,
+        h=5.2,
+    ),
+    dict(kind='bigoak', hole=18, spots=[(310.5, 187.5)], d=22, h=19),  # (the lidar's broad crown there, drawn as the oak)
     # the user's hole photographs (2026-11-29): the tall evergreen hedge behind and right of the 4th green, running back toward the fairway, and the dark
     # evergreen shrub masses right of the 10th's approach and front-right of the 14th green. Estimates; `clear=False`: the trees already there stay
-    dict(kind='tea_olive', hole=4, spots=[(-412.0, 283.0), (-410.2, 283.7), (-408.5, 284.4), (-406.7, 285.1), (-404.9, 285.8), (-403.2, 286.5), (-401.4, 287.2), (-399.7, 287.9), (-397.9, 288.6), (-396.1, 289.4), (-394.4, 290.1), (-392.6, 290.8), (-390.8, 291.4), (-389.0, 291.9), (-387.2, 292.5), (-385.3, 293.0), (-383.5, 293.5), (-381.7, 294.1), (-379.9, 294.6), (-378.1, 295.2), (-376.2, 295.7), (-374.4, 296.3), (-372.6, 296.8), (-370.7, 297.2), (-368.9, 297.5), (-367.0, 297.8), (-365.1, 298.0), (-363.2, 298.3), (-361.3, 298.6), (-359.5, 298.9), (-357.6, 299.2), (-355.7, 299.4), (-353.8, 299.7), (-351.9, 300.0), (-350.0, 300.0), (-348.1, 300.0), (-346.2, 300.0), (-344.3, 300.0), (-342.4, 300.0), (-340.5, 300.0), (-338.6, 300.0), (-336.7, 300.0), (-334.8, 300.0), (-411.8, 285.0), (-410.0, 285.7), (-408.3, 286.4), (-406.5, 287.1), (-404.7, 287.8), (-403.0, 288.6), (-401.2, 289.3), (-399.4, 290.0), (-397.7, 290.7), (-395.9, 291.4), (-394.1, 292.1), (-392.2, 292.8), (-390.4, 293.4), (-388.6, 293.9), (-386.8, 294.5), (-384.9, 295.0), (-383.1, 295.5), (-381.3, 296.1), (-379.5, 296.6), (-377.7, 297.2), (-375.8, 297.7), (-374.0, 298.3), (-371.9, 298.8), (-370.1, 299.1), (-368.2, 299.4), (-366.3, 299.7), (-364.4, 300.0), (-362.5, 300.2), (-360.7, 300.5), (-358.8, 300.8), (-356.9, 301.1), (-355.0, 301.4), (-353.2, 301.6), (-351.0, 301.8), (-349.1, 301.8), (-347.2, 301.8), (-345.3, 301.8), (-343.4, 301.8), (-341.5, 301.8), (-339.6, 301.8), (-337.7, 301.8), (-335.8, 301.8)], d=4, h=8, clear=False),
+    dict(
+        kind='tea_olive',
+        hole=4,
+        spots=[
+            (-412.0, 283.0),
+            (-410.2, 283.7),
+            (-408.5, 284.4),
+            (-406.7, 285.1),
+            (-404.9, 285.8),
+            (-403.2, 286.5),
+            (-401.4, 287.2),
+            (-399.7, 287.9),
+            (-397.9, 288.6),
+            (-396.1, 289.4),
+            (-394.4, 290.1),
+            (-392.6, 290.8),
+            (-390.8, 291.4),
+            (-389.0, 291.9),
+            (-387.2, 292.5),
+            (-385.3, 293.0),
+            (-383.5, 293.5),
+            (-381.7, 294.1),
+            (-379.9, 294.6),
+            (-378.1, 295.2),
+            (-376.2, 295.7),
+            (-374.4, 296.3),
+            (-372.6, 296.8),
+            (-370.7, 297.2),
+            (-368.9, 297.5),
+            (-367.0, 297.8),
+            (-365.1, 298.0),
+            (-363.2, 298.3),
+            (-361.3, 298.6),
+            (-359.5, 298.9),
+            (-357.6, 299.2),
+            (-355.7, 299.4),
+            (-353.8, 299.7),
+            (-351.9, 300.0),
+            (-350.0, 300.0),
+            (-348.1, 300.0),
+            (-346.2, 300.0),
+            (-344.3, 300.0),
+            (-342.4, 300.0),
+            (-340.5, 300.0),
+            (-338.6, 300.0),
+            (-336.7, 300.0),
+            (-334.8, 300.0),
+            (-411.8, 285.0),
+            (-410.0, 285.7),
+            (-408.3, 286.4),
+            (-406.5, 287.1),
+            (-404.7, 287.8),
+            (-403.0, 288.6),
+            (-401.2, 289.3),
+            (-399.4, 290.0),
+            (-397.7, 290.7),
+            (-395.9, 291.4),
+            (-394.1, 292.1),
+            (-392.2, 292.8),
+            (-390.4, 293.4),
+            (-388.6, 293.9),
+            (-386.8, 294.5),
+            (-384.9, 295.0),
+            (-383.1, 295.5),
+            (-381.3, 296.1),
+            (-379.5, 296.6),
+            (-377.7, 297.2),
+            (-375.8, 297.7),
+            (-374.0, 298.3),
+            (-371.9, 298.8),
+            (-370.1, 299.1),
+            (-368.2, 299.4),
+            (-366.3, 299.7),
+            (-364.4, 300.0),
+            (-362.5, 300.2),
+            (-360.7, 300.5),
+            (-358.8, 300.8),
+            (-356.9, 301.1),
+            (-355.0, 301.4),
+            (-353.2, 301.6),
+            (-351.0, 301.8),
+            (-349.1, 301.8),
+            (-347.2, 301.8),
+            (-345.3, 301.8),
+            (-343.4, 301.8),
+            (-341.5, 301.8),
+            (-339.6, 301.8),
+            (-337.7, 301.8),
+            (-335.8, 301.8),
+        ],
+        d=4,
+        h=8,
+        clear=False,
+    ),
     dict(kind='camellia', hole=10, spots=[(300, -112), (296, -118), (301, -124), (295, -127), (299, -132), (294, -110)], d=6, h=5, clear=False),
     dict(kind='camellia', hole=14, spots=[(220, -258), (226, -260), (232, -259), (238, -262), (223, -264), (230, -265)], d=6, h=5, clear=False),
     # the user's hole photographs, second pass: the red Japanese maple left of the 12th green, and white dogwoods behind the 13th green and up its left bank

@@ -25,7 +25,13 @@ from common import OUT
 from preview import E0, N1, load_rgb
 
 YD = .9144
-KEY = [((0, 255, 255), 'washroom: fill the footprint'), ((0, 0, 255), 'door side (optional): a thin strip'), ((255, 128, 0), 'porta-potty: small blob'), ((255, 255, 0), 'signpost: small dot'), ((128, 0, 255), 'parking lot: fill the paved area')]
+KEY = [
+    ((0, 255, 255), 'washroom: fill the footprint'),
+    ((0, 0, 255), 'door side (optional): a thin strip'),
+    ((255, 128, 0), 'porta-potty: small blob'),
+    ((255, 255, 0), 'signpost: small dot'),
+    ((128, 0, 255), 'parking lot: fill the paved area'),
+]
 
 
 def parking():

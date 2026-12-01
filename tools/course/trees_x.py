@@ -141,7 +141,10 @@ def read(path=None, add_col=None, write=True, check='trees_x_check.png', every=F
     json.dump(add, open(os.path.join(OUT, 'trees_x_added.json'), 'w'))
     json.dump(uniq, open(os.path.join(OUT, 'trees_x_removed.json'), 'w'))
     chk.save(os.path.join(OUT, check))
-    print('\n'.join(notes)); print(f'{len(uniq)} trees listed in out/trees_x_removed.json ({n} marks found); {len(add)} trees listed in out/trees_x_added.json; check picture: out/{check} (green ring = removed, white ring = added, red box = X found nothing)')
+    print('\n'.join(notes))
+    print(
+        f'{len(uniq)} trees listed in out/trees_x_removed.json ({n} marks found); {len(add)} trees listed in out/trees_x_added.json; check picture: out/{check} (green ring = removed, white ring = added, red box = X found nothing)'
+    )
     return uniq, add, notes, chk
 
 

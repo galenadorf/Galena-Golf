@@ -89,6 +89,7 @@
     },
     {
       "key": "augusta",
+      "code": true,
       "name": "Augusta National Golf Club",
       "card": "Augusta National\nGolf Club",
       "short": "The Pals Masters", "only": true, "logo": "img/masters.webp", "noTrip": true, "place": "Augusta, GA", "tee": "Masters", "rating": 78.1, "slope": 148,

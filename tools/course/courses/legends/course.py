@@ -67,7 +67,8 @@ CART_BRIDGES = [
 OVERTURE_REACH = 130
 ROOF_TRAIN = (-300, -300, 250, 0)   # the part of the course whose buildings are all mapped: what the roof finder learns from
 # steady car traffic on a road (build.py roadBusy; the game's side-road cars, cars only): Frank Road runs along the south edge, tertiary, 40 mph
-TRAFFIC = {'Frank Road': dict(cars=10, mph=40, colors=[0xf2f2f0, 0xb9bec4, 0x1b1c1f, 0xb3262e, 0x1f3f7a, 0x7b92ac, 0x2f5a3c, 0xc8b48a, 0x6b1f2a, 0x4a4f55])}   # a mix of body colours: white, silver, black, red, blue, light blue, green, tan, maroon, charcoal
+# a mix of body colours: white, silver, black, red, blue, light blue, green, tan, maroon, charcoal
+TRAFFIC = {'Frank Road': dict(cars=10, mph=40, colors=[0xf2f2f0, 0xb9bec4, 0x1b1c1f, 0xb3262e, 0x1f3f7a, 0x7b92ac, 0x2f5a3c, 0xc8b48a, 0x6b1f2a, 0x4a4f55])}
 NO_FAIRWAY_HULL = True    # build.py: the painted fairways already touch the greens; the convex-hull link would fill notches and reach over water
 FAIRWAY_OFF_WATER = True  # build.py: fairway polygons are cut back from the ponds
 FAIRWAY_END = {2: 25.0}   # build.py: hole 2's fairway ends on a straight line parallel to the creek, 25 m from its centre, corners rounded
@@ -93,7 +94,10 @@ SMOOTH_PAINTED = True   # build.py: the painted bunkers and tee boxes are low-pa
 # Frank Road's trees on the course side are tall, skinny deciduous 'spears' about 60 ft tall (kind=7: leaves from 5 ft up, a narrow column about 10 ft across); h and d are the range in m
 CREEK_CUT = [(-310, -530, -240, -454.5)]   # build.py: no creek branch across hole 4's fairway: it stops just north of the cart path (the water 2.7 m off its edge, the dug bank reaching it) (the path's north edge is at n -460.4 there)
 CREEK_DEEP = 1.524   # build.py: deep rough on both banks of the creek, 5 ft past the top of the dug bank
-TREE_SPEARS = dict(road='Frank Road', reach=60.0, convert=12.0, into=4.57, gap=3.0, h=(16.5, 20.0), d=(2.7, 3.3), kind=7)   # kind 7: the crown starts 5 ft up, about 10 ft across   # build.py: along the stretch of Frank Road beside the course, every tree on the course (north) side within 12 m of the road becomes a spear, and the strip from the shoulder to 15 ft (4.57 m) further north is packed with them 3 m apart; trees south of the road stay as they are
+# kind 7: the crown starts 5 ft up, about 10 ft across # build.py: along the stretch of Frank Road beside the course, every tree on the course (north) side
+# within 12 m of the road becomes a spear, and the strip from the shoulder to 15 ft (4.57 m) further north is packed with them 3 m apart; trees south of the
+# road stay as they are
+TREE_SPEARS = dict(road='Frank Road', reach=60.0, convert=12.0, into=4.57, gap=3.0, h=(16.5, 20.0), d=(2.7, 3.3), kind=7)
 TREE_SHIFT = [((-10, -535, 90, -518), 0, -6.1)]
 # hole 6: the lone broadleaf straight out from the tee (171 m, painted in on the extras map): a slightly bigger crown and 50 % taller (5.0 m crown drew 8.45 m tall)
 TREE_EDIT = [dict(at=(-578.5, -311.4), d=6.0, h=12.7),

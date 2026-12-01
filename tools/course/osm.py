@@ -101,7 +101,18 @@ def load():
     if getattr(course, 'HOLE_BOX', None) is not None or getattr(course, 'EXTRA_FILE', None):
         from shapely.geometry import box
         hb = box(*course.HOLE_BOX) if getattr(course, 'HOLE_BOX', None) else None
-        F['hole'] = [h for h in F['hole'] if hb is not None and hb.contains(h['line'].interpolate(.5, normalized=True)) and (not getattr(course, 'HOLE_WAYS', None) or h.get('id') in course.HOLE_WAYS)] if getattr(course, 'OSM_HOLES', True) else []   # HOLE_WAYS: the OSM way ids of this course's holes, where the outline holds several courses (Lacoma, Pebble Brook)
+        # HOLE_WAYS: the OSM way ids of this course's holes, where the outline holds several courses (Lacoma, Pebble Brook)
+        F['hole'] = (
+            [
+                h
+                for h in F['hole']
+                if hb is not None
+                and hb.contains(h['line'].interpolate(0.5, normalized=True))
+                and (not getattr(course, 'HOLE_WAYS', None) or h.get('id') in course.HOLE_WAYS)
+            ]
+            if getattr(course, 'OSM_HOLES', True)
+            else []
+        )
         ex = getattr(course, 'EXTRA_FILE', None)
         X = {}
         if ex:
@@ -129,7 +140,8 @@ def load():
         F['course'] = [c for c in F['course'] if c['id'] == course.OSM_WAY]
         assert len(F['course']) == 1, f'OSM way {course.OSM_WAY} (course.OSM_WAY) is not a leisure=golf_course in osm.json'
         cp = F['course'][0]['poly'].buffer(30)
-        F['hole'] = [h for h in F['hole'] if cp.contains(h['line'].interpolate(.5, normalized=True)) and (not getattr(course, 'HOLE_WAYS', None) or h.get('id') in course.HOLE_WAYS)]   # HOLE_WAYS: only those holes (Augusta: its outline also holds the Par 3 course)
+        # HOLE_WAYS: only those holes (Augusta: its outline also holds the Par 3 course)
+        F['hole'] = [h for h in F['hole'] if cp.contains(h['line'].interpolate(.5, normalized=True)) and (not getattr(course, 'HOLE_WAYS', None) or h.get('id') in course.HOLE_WAYS)]
         for k in ('green', 'tee', 'bunker', 'fairway', 'rough', 'water_hazard', 'lateral_water_hazard', 'pin', 'cartpath', 'cartpath_line'):   # and only its own golf features
             F[k] = [f for f in F[k] if cp.intersects(f.get('poly', f.get('pt', f.get('line'))))]
     # greens OSM has in the wrong place (course.GREEN_FIX: hole -> outline in local metres, traced off the aerial): the nearest green is replaced

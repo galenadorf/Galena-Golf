@@ -221,7 +221,9 @@ def main():
     allg = unary_union(old_g + rough) if (old_g or rough) else None
     parts = [g for g in getattr(allg, 'geoms', [allg]) if g is not None and g.geom_type == 'Polygon'] if allg is not None else []
     print('\n'.join(notes))
-    print(f'{key}: {len(new_r)} new trees removed (on file {len(old_r)}), {len(new_a)} new trees added (on file {len(old_a)}), rough areas on file after merge: {len(parts)}, deep rough areas {len(fparts)} ({sum(g.area for g in fparts):.0f} m2), forest areas {len(foparts)} ({sum(g.area for g in foparts):.0f} m2), conifer stands {len(cfparts)} ({sum(g.area for g in cfparts):.0f} m2), bunkers {len(buparts)}, fairways added {len(faparts)} ({sum(g.area for g in faparts):.0f} m2), OB lines {len(old_ob)}')
+    print(
+        f'{key}: {len(new_r)} new trees removed (on file {len(old_r)}), {len(new_a)} new trees added (on file {len(old_a)}), rough areas on file after merge: {len(parts)}, deep rough areas {len(fparts)} ({sum(g.area for g in fparts):.0f} m2), forest areas {len(foparts)} ({sum(g.area for g in foparts):.0f} m2), conifer stands {len(cfparts)} ({sum(g.area for g in cfparts):.0f} m2), bunkers {len(buparts)}, fairways added {len(faparts)} ({sum(g.area for g in faparts):.0f} m2), OB lines {len(old_ob)}'
+    )
     if not write:
         print('(report only: nothing written; add --write)')
         return

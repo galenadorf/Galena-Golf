@@ -1,7 +1,8 @@
 """Cart paths: the found paths (cartpaths_edit.py) corrected by the hand-painted out/cartpaths_mask.png (RED = a missing path, BLUE = remove what was found
 there; same pixels as out/cartpaths_edit.png). Each path is reduced to its middle line and drawn again 2.4 m wide, then its outline is smoothed. Writes
 out/cartpaths.json (polygons in local metres); build.py encodes them as feat.path (the game's 'Cart path' surface: asphalt, a hard bouncy lie). Without a
-mask the found paths are used as they are. `--full` with a mask whose red is the whole network (cartpaths_export.py writes one) starts from nothing. The thin network is traced into lines (a line per stretch between junctions and ends), each line is
+mask the found paths are used as they are. `--full` with a mask whose red is the whole network (cartpaths_export.py writes one) starts from nothing. The thin
+network is traced into lines (a line per stretch between junctions and ends), each line is
 smoothed along its length (every corner and curve rounded, junctions held), and only then given its width, so edges come out clean and light."""
 import json
 import os
@@ -214,7 +215,18 @@ def write_network(cen, fr):
         polys.append(g)
     json.dump(links, open(os.path.join(OUT, 'cartpaths_links.json'), 'w'))
     json.dump([mapping(p) for p in polys], open(os.path.join(OUT, 'cartpaths.json'), 'w'))
-    print(len(out), 'lines,', len(polys), 'path areas,', int(sum(p.area for p in polys)), 'm2 (about', int(sum(l.length for l in out)), 'm of path),', sum(len(p.exterior.coords) + sum(len(r.coords) for r in p.interiors) for p in polys), 'vertices')
+    print(
+        len(out),
+        'lines,',
+        len(polys),
+        'path areas,',
+        int(sum(p.area for p in polys)),
+        'm2 (about',
+        int(sum(l.length for l in out)),
+        'm of path),',
+        sum(len(p.exterior.coords) + sum(len(r.coords) for r in p.interiors) for p in polys),
+        'vertices',
+    )
 
 
 if __name__ == '__main__':

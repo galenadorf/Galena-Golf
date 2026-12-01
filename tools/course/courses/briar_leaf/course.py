@@ -1,4 +1,5 @@
-"""Briar Leaf Golf Club (closed in 2026; its hole lines are a best guess, see the end of this file), 3233 E State Road 39, La Porte IN (LaPorte County): everything the pipeline needs to know about this one course (an alpha build from OpenStreetMap).
+"""Briar Leaf Golf Club (closed in 2026; its hole lines are a best guess, see the end of this file), 3233 E State Road 39, La Porte IN (LaPorte County):
+everything the pipeline needs to know about this one course (an alpha build from OpenStreetMap).
 
 Each course is a folder under courses/ holding this file, its git-ignored downloads (.cache/) and its generated files (out/).
 common.py loads the course picked by --course <key> (or GALENA_COURSE; woodbine when neither is given).
@@ -49,7 +50,8 @@ KEEP_NEAR_HOLES = 60
 OUTLINE_BUFFER = 90
 # (no aerial fairway tracing: it found almost nothing along the guessed lines; briar_holes.py adds a mown corridor to each hole OSM has no fairway for)
 
-# cart paths: OSM draws two stretches as bridge=yes ways, which osm_cartpaths leaves out, so the network had two gaps. PATH_JOINS lay them back as plain path, the deck (CART_BRIDGES: e, n, bearing counter-clockwise from east, length m, hole) is the creek crossing.
+# cart paths: OSM draws two stretches as bridge=yes ways, which osm_cartpaths leaves out, so the network had two gaps. PATH_JOINS lay them back as plain path,
+# the deck (CART_BRIDGES: e, n, bearing counter-clockwise from east, length m, hole) is the creek crossing.
 PATH_JOINS = [
     [(-252.3, -25.8), (-249.0, -31.0)],                                              # a 6 m bridge way on the hole 9-10 path, no stream mapped under it
     [(41.7, -63.8), (78.3, -103.5)],                                                 # the spur beside hole 9's green, joined to the end of the main path (a guess: no path shows between them)

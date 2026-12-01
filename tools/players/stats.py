@@ -12,9 +12,11 @@ mostPutts, lips (lipped-out putts, from x.l), birdies, birdStreak, gir, girStrea
 Reads rounds/<id>/<year>.json (a player's rounds, one file per UTC year, each {course, at, strokes, toPar, hs}) and writes stats/<id>.json, the
 lifetime summary the game's Stats screen reads: per course the rounds played, the best round, and for each hole
 [rounds, strokes, putts, fairways hit, fairway chances, greens hit, green chances, penalties, best score, histogram of strokes 1..9 and 10+].
-A round with hs null counts as a round (and for the best round) but adds nothing to the per-hole totals. A flat rounds/<id>.json from before the year split is moved into the year files first. The workflow adds each new round to the same files
+A round with hs null counts as a round (and for the best round) but adds nothing to the per-hole totals. A flat rounds/<id>.json from before the year split is
+moved into the year files first. The workflow adds each new round to the same files
 (one line of arithmetic per hole), so this is only for repairing or checking them.
-The summary also has `aces`: [[course, hole, time ms], ...], one per 1-stroke hole (time from the round's `x.a` when it has it, else the round's own time), plus any entries of `aces_manual.json` (repo root: pid, course, hole, at) for aces in rounds that were never posted."""
+The summary also has `aces`: [[course, hole, time ms], ...], one per 1-stroke hole (time from the round's `x.a` when it has it, else the round's own time), plus
+any entries of `aces_manual.json` (repo root: pid, course, hole, at) for aces in rounds that were never posted."""
 import json
 import os
 import sys
