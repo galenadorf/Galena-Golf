@@ -1,0 +1,25 @@
+// browser.js: the shared start of every browser test: headless Chromium (swiftshader), the network blocked but localhost, the page's
+// errors collected (MQTT and blocked requests are expected), and the player name filled in so the game is past its first screen.
+const { chromium } = require('playwright');
+
+const BASE = 'http://localhost:8765/';
+const ignorable = t => /WebSocket|mqtt|ERR_|net::|Failed to load resource/i.test(t);
+
+async function open(page = 'index.html', o = {}) {
+  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
+  const p = await browser.newPage({ viewport: { width: 420, height: 860 } });
+  const errors = [];
+  p.on('pageerror', e => errors.push('pageerror: ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' ')));
+  p.on('console', m => { if (m.type() === 'error' && !ignorable(m.text())) errors.push('console: ' + m.text().slice(0, 300)); });
+  await p.route('**/*', r => (/^http:\/\/localhost:8765\//.test(r.request().url()) ? r.continue() : r.abort()));
+  await p.goto(BASE + page);
+  await p.waitForTimeout(o.wait || 3000);
+  if (o.play !== false) {
+    await p.fill('#nameIn', 'T').catch(() => {});
+    await p.click('#btnPlay').catch(() => {});
+    await p.waitForTimeout(500);
+  }
+  return { browser, p, errors };
+}
+
+module.exports = { open };

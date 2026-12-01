@@ -9398,7 +9398,8 @@ let AC = null;
 // only while the game is on screen and given back ('auto') the moment the page is hidden, so music in another app is never held up by the game.
 const audioSess = t => { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) { } };
 function audio() {
-  if (!settings.sound) { if (AC) dropAudio(); return null; }   // battery: no audio context at all with the sound off (it keeps the audio hardware awake)
+  // battery: no audio context at all with the sound off (it keeps the audio hardware awake); and none while watching someone play (MP.spec): silent
+  if (!settings.sound || MP.spec) { if (AC) dropAudio(); return null; }
   if (!AC || AC.state === 'closed') {
     audioSess('playback');
     try {
@@ -9531,7 +9532,7 @@ function songTick(now, force) {
   if (!SONG.armed && !SONG.on) return; if (!force && now - SONG.chk < 250) return; SONG.chk = now;
   const d = holeSong(SONG.hole);
   if (!d || G.state === 'title' || G.hole !== SONG.hole) { songStop(true); return; }
-  const want = SONG.armed && settings.sound && !document.hidden;
+  const want = SONG.armed && settings.sound && !MP.spec && !document.hidden;
   if (want && !SONG.on && now >= SONG.armAt && SONG.buf) songPlay(d); else if (!want && SONG.on) songPause(false);
 }
 // ---- the radio on the moving golf cart: sounds/cartmusic.mp3 (Around the World, mono) plays FROM the cart ----
@@ -9556,7 +9557,7 @@ function cartMusicTick() {
   const L = W.life, e = L && L.cartRide && L.C === G.C ? L.cartRide : null;
   if (e !== CARTM.e) { cartMusicStop(); CARTM.e = e; CARTM.pos = 0; if (!e) { CARTM.buf = null; return; } }
   if (!e) return;
-  const want = e.st !== 'wait' && G.state !== 'title' && settings.sound && !document.hidden && songLevel() > 0;
+  const want = e.st !== 'wait' && G.state !== 'title' && settings.sound && !MP.spec && !document.hidden && songLevel() > 0;
   if (!want) { if (CARTM.on) cartMusicStop(); return; }
   if (!CARTM.buf) { cartMusicLoad(); return; }
   acWake(); const a = AC; if (!a || a.state !== 'running') { if (CARTM.on) cartMusicStop(); return; }
@@ -9922,7 +9923,8 @@ function mpFollow(id) {
   if (MP.spec.title) titleOff();
   MP.follow = id; MP.rin = null; closeSheets(); mpSpecLoad(pr);
   document.body.classList.add('spec'); G.state = 'spec'; $('readout').classList.remove('on'); $('aimHint').classList.remove('on');
-  mpState(true); MP.panelT = 0; SFX.blip();
+  mpState(true); MP.panelT = 0;
+  dropAudio();   // watching is silent: every sound and loop stops now (audio() hands out no context while MP.spec), and comes back with the next sound once I am playing again
 }
 // another course's data, switched in without touching the round (unlike setCourse)
 function mpWorld(key) { if (COURSE.key === key || !COURSES[key]) return; COURSE = COURSES[key]; HOLE_DEFS = COURSE.defs; useRealData(key); }
@@ -12411,7 +12413,8 @@ function openBag() {
 }
 function changeClub(d) {
   if (G.state !== 'address' && G.state !== 'settle') return;
-  const n = clamp(G.club + d, 0, PUTTER); if (n === G.club) return;
+  const N = PUTTER + 1, n = (((G.club + d) % N) + N) % N;   // round the bag: back past the driver is the putter, on past the putter the driver
+  if (n === G.club) return;
   G.club = n; if (isPutt()) pickPuttRange(); SFX.blip(); G.carryKey = ''; updateAim(true);
   slopeShow(isPutt() && (G.surf === S.GREEN || G.surf === S.FRINGE));
   setFlags(!isPutt());
