@@ -3,7 +3,7 @@
     {
       "key": "woodbine",
       "name": "Woodbine Bend Golf Course",
-      "short": "Woodbine Bend", "place": "Stockton, IL", "tee": "Gold", "rating": 70.3, "slope": 121,
+      "logo": "img/woodbine.webp", "short": "Woodbine Bend", "place": "Stockton, IL", "tee": "Gold", "rating": 70.3, "slope": 121,
       "pars": [4, 3, 4, 5, 4, 4, 3, 4, 5, 4, 3, 4, 4, 4, 3, 5, 4, 5],
       "recFrom": "2026-10-27",
       "about": "Woodbine Bend Golf Course (Stockton, Illinois) is played from the gold tees. Hole lines, greens, tees, bunkers, ponds, buildings and the out-of-bounds line from © OpenStreetMap contributors (ODbL); fairways traced from USDA NAIP aerial imagery; trees from USGS 3DEP lidar; the ground from the USGS 3DEP 1 m elevation model.",
@@ -66,7 +66,7 @@
       "key": "legends",
       "name": "Legends at Memphis National Golf Club",
       "card": "Legends Course\nat Memphis National GC",
-      "short": "Legends", "place": "Collierville, TN", "tee": "White", "rating": 70.5, "slope": 126,
+      "logo": "img/legends.webp", "short": "Legends", "place": "Collierville, TN", "tee": "White", "rating": 70.5, "slope": 126,
       "pars": [5, 4, 4, 4, 3, 4, 3, 5, 4, 4, 3, 5, 4, 4, 3, 5, 4, 4],
       "recFrom": "2026-11-09",
       "about": "The Legends Course at Memphis National Golf Club (Collierville, Tennessee; Ed Seay and Arnold Palmer, 1971; par 72) is played from the white tees (6,274 yd); black, gold and green are the markers. Hole lines, greens, tees, bunkers, ponds and cart paths from \u00a9 OpenStreetMap contributors (ODbL); fairways traced from the 2023 USDA NAIP aerial; trees from the 2012 Shelby County lidar (USGS), checked against the aerial; the ground from the USGS 3DEP 1 m elevation model.",
@@ -122,7 +122,7 @@
     {
       "key": "stonehenge",
       "name": "Stonehenge Golf Club",
-      "short": "Stonehenge", "place": "Barrington, IL", "tee": "Blue", "rating": 70.5, "slope": 130,
+      "logo": "img/stonehenge.webp", "short": "Stonehenge", "place": "Barrington, IL", "tee": "Blue", "rating": 70.5, "slope": 130,
       "pars": [4, 4, 4, 5, 3, 4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5],
       "recFrom": "2026-10-30",
       "about": "Stonehenge Golf Club (Barrington, Illinois) is played from the blue tees. Hole lines, greens, tees, bunkers, fairways, ponds, streams and the out-of-bounds line from © OpenStreetMap contributors (ODbL), with the fairways, deep rough, woods, bunkers and trees corrected by hand over the 2023 aerial; trees from the 2007 Lake County lidar (USGS), all oaks; the ground from the USGS 3DEP 1 m elevation model.",
@@ -194,7 +194,7 @@
     {
       "key": "galena",
       "name": "Galena Golf Club",
-      "short": "Galena GC (beta)", "place": "Galena, IL", "tee": "White", "rating": 71.4, "slope": 122,
+      "logo": "img/galena.webp", "short": "Galena GC (beta)", "place": "Galena, IL", "tee": "White", "rating": 71.4, "slope": 122,
       "pars": [4, 4, 3, 5, 4, 4, 4, 3, 4, 5, 3, 4, 4, 3, 5, 4, 4, 5],
       "recFrom": "2026-11-10",
       "about": "Galena Golf Club (Galena, Illinois; par 72) is played from the white tees (6,368 yd); blue, gold and red are the markers. Alpha: built from OpenStreetMap alone. Hole lines, greens, bunkers, fairways, the pond and streams from \u00a9 OpenStreetMap contributors (ODbL); three tee boxes OSM lacks placed off the aerial; trees from the 2019 Jo Daviess lidar (USGS), checked against the 2023 USDA NAIP aerial; the ground from the USGS 3DEP 1 m elevation model.",
