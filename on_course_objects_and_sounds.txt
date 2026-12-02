@@ -601,7 +601,7 @@ SCENERY AND DATA
 #####################################################################################################
 LACOMA GOLF COURSE, BLUE (lacoma_blue)  "Lacoma Blue (alpha)"
 #####################################################################################################
-Also everything in GLOBAL. Alpha: built from OpenStreetMap alone, keeps no rounds. Dark green long rough. White tees 6,295 yd, par 71.
+Also everything in GLOBAL. Alpha: built from OpenStreetMap alone, keeps no rounds. Dark green long rough, but no deep rough or water until they are painted. White tees 6,295 yd, par 71.
 
 OBJECTS
 -------
@@ -616,8 +616,8 @@ SOUNDS
 SCENERY AND DATA
 ----------------
   - The Blue course is OSM's 18 holes with no course name (`HOLE_WAYS`); the club's Gold, Red and Par 3 nines share the land and are left out.
-  - Water: OSM ponds and streams. Fairways, greens, bunkers (30) and tees: OSM (some tees and greens of the neighbouring nines sit within 45 m of a Blue hole).
-  - Trees: about 8,900 from the 2019 Jo Daviess lidar, checked against the 2023 aerial. Buildings: the OSM buildings around the course, plain.
+  - Water: none (taken off 2026-12-01, to be painted afresh on the hole pictures). Deep rough: none until it is painted (`engine.paintedDeep`). Fairways, greens, bunkers (30) and tees: OSM (some tees and greens of the neighbouring nines sit within 45 m of a Blue hole).
+  - Trees: about 12,400: the 2019 Jo Daviess lidar checked against the 2023 aerial (about 1,000 felled since 2019 left out, `TREES_GONE`; canopy the lidar missed added). Buildings: the OSM buildings around the course, plain.
 
 
 #####################################################################################################

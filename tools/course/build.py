@@ -468,6 +468,8 @@ def link_fairways(fair, F, reach=18.0):
 
 def creek_pieces(hw=2.0, step=14.0):
     """creek.py's centre line as short ribbons (the game sets each piece's water level from its own banks, so the creek steps down)."""
+    if getattr(course, 'WATER_OFF', False):   # course.WATER_OFF: no water at all (to be painted afresh on the hole pictures)
+        return []
     pp = os.path.join(OUT, 'creek_painted.json')  # the hand-corrected creek (creek_paint.py), already in pieces
     if os.path.exists(pp):
         return [shape(g) for g in json.load(open(pp))]
@@ -762,6 +764,8 @@ def load_features():
     ba = os.path.join(OUT, 'bunkers_auto.json')  # bunkers the aerial shows but OSM lacks (bunkers_auto.py)
     if os.path.exists(ba):
         F['bunker'] += [dict(poly=shape(g), tags={'auto': 'yes'}) for g in json.load(open(ba))]
+    if getattr(course, 'WATER_OFF', False):   # course.WATER_OFF: no ponds, creek or streams (Lacoma Blue, 2026-12-01: its water is to be painted afresh)
+        F['water'], F['stream'] = [], []
     for k, name in (('green', 'greens_painted.json'), ('water', 'water_painted.json')):   # painted on the all-in-one map (all_read.py): replace OSM's
         pp = os.path.join(OUT, name)
         if os.path.exists(pp):

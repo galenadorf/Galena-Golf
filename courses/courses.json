@@ -26,7 +26,7 @@
     {
       "key": "eagle_south",
       "name": "The South Course at Eagle Ridge",
-      "short": "ER South", "place": "Galena, IL", "tee": "Gold", "rating": 71.8, "slope": 136,
+      "logo": "img/er_south.webp", "short": "ER South", "place": "Galena, IL", "tee": "Gold", "rating": 71.8, "slope": 136,
       "pars": [4, 5, 3, 4, 4, 5, 3, 4, 4, 4, 5, 4, 3, 4, 4, 5, 3, 4],
       "recFrom": "2026-10-30",
       "about": "The South Course at Eagle Ridge Resort & Spa (Galena, Illinois; Roger Packard, 1984) is played from the gold tees. Hole lines, greens, tees, bunkers, fairways, ponds, streams and the out-of-bounds line from © OpenStreetMap contributors (ODbL); trees from USGS 3DEP lidar; the ground from the USGS 3DEP 1 m elevation model.",
@@ -45,7 +45,7 @@
     {
       "key": "eagle_north",
       "name": "The North Course at Eagle Ridge",
-      "short": "ER North", "place": "Galena, IL", "tee": "Gold", "rating": 71.4, "slope": 131,
+      "logo": "img/er_north.webp", "short": "ER North", "place": "Galena, IL", "tee": "Gold", "rating": 71.4, "slope": 131,
       "pars": [4, 5, 4, 3, 5, 4, 4, 3, 4, 4, 5, 4, 3, 4, 5, 3, 4, 4],
       "recFrom": "2026-10-30",
       "about": "The North Course at Eagle Ridge Resort & Spa (Galena, Illinois; Roger Packard, 1977) is played from the gold tees. Hole lines, greens, tees, bunkers, fairways, ponds, streams and the out-of-bounds line from © OpenStreetMap contributors (ODbL); trees from USGS 3DEP lidar; the ground from the USGS 3DEP 1 m elevation model.",
@@ -136,7 +136,7 @@
     {
       "key": "eagle_general",
       "name": "The General at Eagle Ridge",
-      "short": "ER The General (beta)", "place": "Galena, IL", "tee": "3-Star", "rating": 70.6, "slope": 132,
+      "logo": "img/er_general.webp", "short": "ER The General (beta)", "place": "Galena, IL", "tee": "3-Star", "rating": 70.6, "slope": 132,
       "pars": [4, 3, 5, 4, 4, 3, 4, 4, 5, 4, 5, 3, 4, 4, 5, 3, 4, 4],
       "recFrom": "2026-11-01",
       "about": "The General Course at Eagle Ridge Resort & Spa (Galena, Illinois; Andy North and Roger Packard, 1997) is played from the 3-Star tees (6,245 yards). Hole lines, greens, tees, bunkers, fairways, ponds, streams and the out-of-bounds line from © OpenStreetMap contributors (ODbL); trees from USGS 3DEP lidar; the ground from the USGS 3DEP 1 m elevation model.",
@@ -238,7 +238,7 @@
       "about": "The Blue course at Lacoma Golf Club (East Dubuque, Illinois; par 71) is played from the white tees (6,295 yd); blue, gold and red are the markers. Alpha: built from OpenStreetMap alone. Hole lines, greens, tees, bunkers, fairways and water from © OpenStreetMap contributors (ODbL); trees from the 2019 Jo Daviess lidar (USGS), checked against the 2023 USDA NAIP aerial; the ground from the USGS 3DEP 1 m elevation model.",
       "trip": {"n":2,"years":[2010,2021],"win":[["Nick",[2010]],["Craig",[2021]]]},
       "blurb": "Gordon Cunningham’s rolling layout in the wooded hills of the Mississippi valley above East Dubuque, the toughest of the club’s three regulation courses, with sand on nearly every hole and a par 71 of about 6,300 yards from the white tees (70.7/120). Two visits, 2010 (the Dwarf house) and 2021 (Pandemic Galena!!! part 2), and Nick and Craig each took the jacket.",
-      "engine": { "alt": 212, "fescue": true, "longRough": true, "z0": 200, "gr": { "e0": -950, "n0": -900, "res": 2, "W": 950, "H": 900 } },
+      "engine": { "alt": 212, "fescue": true, "longRough": true, "paintedDeep": true, "z0": 200, "gr": { "e0": -950, "n0": -900, "res": 2, "W": 950, "H": 900 } },
       "scene": { "deer": 0.4, "squirrels": 3 }
     },
     {

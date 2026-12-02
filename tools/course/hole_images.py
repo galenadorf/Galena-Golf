@@ -3,6 +3,7 @@
 
   python3 hole_images.py woodbine [--holes 1,7] [--out "/mnt/k/- Share/hole_images"]
   python3 hole_images.py all
+  python3 hole_images.py bearslide --own --blank-turf   (a clean sheet to paint: no fairway, deep rough or rough drawn)
 
 Each hole: the aerial (NAIP) with translucent fills and solid outlines in the paint-mask colours, every object numbered
 (numbers run tee to green, restart each hole), a legend with the paint colours on the right, a 25 m grid, scale bar and
@@ -232,8 +233,9 @@ def edge(mask, w=2):
 
 # ---- the renderer -------------------------------------------------------------------------------------------------
 class Course:
-    def __init__(self, key):
+    def __init__(self, key, blank_turf=False):
         self.key = key
+        self.blank_turf = blank_turf
         self.rd, self.meta = load_course(key)
         rd = self.rd
         self.feat = {k: dec_polys(v) for k, v in rd['feat'].items()}
@@ -274,6 +276,10 @@ class Course:
             self.straw = m >= .5
         self.painted_deep = bool(self.meta['engine'].get('paintedDeep'))
         self.has_fescue = bool(self.feat.get('fescue'))
+        if blank_turf:   # fairway, deep rough and rough are to be painted afresh: none drawn, and no distance-rule deep rough
+            for k in ('fair', 'fescue', 'rough'):
+                self.feat.pop(k, None)
+            self.has_fescue, self.painted_deep = False, True
         self.naip = None
         for f in ('naip2023_025.tif', 'naip.tif'):
             p = os.path.join(HERE, 'courses', key, '.cache', f)
@@ -499,7 +505,7 @@ class Course:
         # first cut: 2.8 m beside fairways, none within 8 m of a green
         dfair = ndi.distance_transform_edt(~fair) / S
         dgreen = ndi.distance_transform_edt(~green) / S
-        fc = (dfair <= 2.8) & ~fair & (dgreen > 8) & ~green & ~tee & ~sand & inb
+        fc = fair.any() & (dfair <= 2.8) & ~fair & (dgreen > 8) & ~green & ~tee & ~sand & inb
         paint_mask(crop(fc), '#D8FF60', 70, '#B8E040', 1)
         ring = (dgreen <= 1.9) & ~green
         paint_mask(crop(ring), '#C8FFC8', 90, '#FFFFFF', 1)
@@ -679,7 +685,12 @@ class Course:
         # the colours hole_images_read.py reads: each swatch IS the colour to paint
         lg.append(('H', 'PAINT WITH EXACTLY THESE  (swatch = the colour)'))
         for col, title, sub in READ_COLS:
+            if self.blank_turf and col == '#FFFFFF':
+                continue
             lg.append(('E', col, f'{col}  {title}', sub, ''))
+        if not self.feat.get('water') and not self.feat.get('creek'):   # a course with its water taken off (Lacoma Blue): show the colours to paint it back with
+            lg.append(('E', PAINT['water'], f"{PAINT['water']}  pond / lake", 'a filled area (not read yet: tell me when painted)', ''))
+            lg.append(('E', PAINT['creek'], f"{PAINT['creek']}  creek", 'a line along its middle (not read yet)', ''))
         lg.append(('T', 'Other colours listed below are not read yet:'))
         lg.append(('T', 'if you paint one, tell me which holes.'))
         lg.append(('H', 'NUMBERED OBJECTS  (number -> what it is; swatch = how it is drawn)'))
@@ -693,7 +704,8 @@ class Course:
             lg.append(('E', col, f'{t}  x{len(by_cat[c])}', sub, rng(by_cat[c])))
         lg.append(('T', 'Only this hole\'s own features are drawn, but EVERY tree.' if own_only else 'Faded + captioned (H14 green...) = another hole\'s feature.'))
         lg.append(('H', 'SHADED BY THE GAME (computed from the above, not painted)'))
-        lg.append(('E', '#D8FF60', 'First cut (2.8 m beside fairways)', 'repaint the fairway to change it', ''))
+        if not self.blank_turf:
+            lg.append(('E', '#D8FF60', 'First cut (2.8 m beside fairways)', 'repaint the fairway to change it', ''))
         lg.append(('E', '#C8FFC8', 'Fringe 0.9 m + collar 1 m round greens', 'follows the green outline', ''))
         if self.straw is not None:
             lg.append(('E', '#B07838', 'Pine straw (brown shade)', 'from the straw mask (pines.py)', ''))
@@ -707,7 +719,10 @@ class Course:
             lg.append(('E', PAINT['bnd'], 'OB line for this hole (white stakes)', 'ticks point to the OB side', ''))
         lg.append(('E', '#FFFFFF', 'Hole line, tee to green (dashed)', 'from the hole data', ''))
         lg.append(('H', 'HOW TO CORRECT'))
-        for t in ['White #FFFFFF over deep rough = make it regular rough.',
+        first = 'White #FFFFFF over deep rough = make it regular rough.'
+        if self.blank_turf:
+            first = 'Paint fairway and deep rough: all else is ROUGH.'
+        for t in [first,
                   'Paint over this picture in the colours shown,',
                   'solid colour, hard edges. Do not resize or crop.',
                   'Unpainted/unchanged things are left as they are.',
@@ -791,12 +806,13 @@ def main():
         i = a.index('--out'); outroot = a[i + 1]; del a[i:i + 2]
     if '--holes' in a:
         i = a.index('--holes'); holes = [int(x) for x in a[i + 1].split(',')]; del a[i:i + 2]
-    a = [x for x in a if x != '--own']
+    blank = '--blank-turf' in a
+    a = [x for x in a if x not in ('--own', '--blank-turf')]
     keys = a
     if keys == ['all']:
         keys = [c['key'] for c in course_list() if not c.get('hidden')]
     for key in keys:
-        C = Course(key)
+        C = Course(key, blank)
         od = os.path.join(outroot, key)
         info = {}
         for hi in range(len(C.rd['holes'])):
