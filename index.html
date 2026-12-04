@@ -551,6 +551,11 @@ td:first-child,th:first-child{text-align:left;font:600 11px var(--cond);letter-s
 @media (prefers-reduced-motion:reduce){#eagleFx .fl{display:none}#eagleFx .et{opacity:1}}
 #confetti i{position:absolute;top:-14px;width:9px;height:14px;border-radius:3px;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+#confetti b.fe{position:absolute;top:-190px;animation:feFall linear forwards}
+#confetti b.fe svg{display:block;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25));animation:feSway ease-in-out infinite alternate}
+@keyframes feFall{to{transform:translateY(calc(100vh + 220px))}}
+@keyframes feSway{from{transform:translateX(-28px) rotate(-34deg)}to{transform:translateX(28px) rotate(26deg)}}
+@media (prefers-reduced-motion:reduce){#confetti b.fe{display:none}}
 @media (max-width:430px){.pb-n{display:none}}
 @media (max-width:370px){.hl1{font-size:13.5px}.hl2{font-size:12px}.sv{font-size:16px}.tb-seg{padding:0 7px}.pb-n{max-width:52px}.tb-map{width:40px}}
 @media (orientation:landscape){
@@ -9488,8 +9493,9 @@ let AC = null;
 // only while the game is on screen and given back ('auto') the moment the page is hidden, so music in another app is never held up by the game.
 const audioSess = t => { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) { } };
 function audio() {
-  // battery: no audio context at all with the sound off (it keeps the audio hardware awake); and none while watching someone play (MP.spec): silent
-  if (!settings.sound || MP.spec) { if (AC) dropAudio(); return null; }
+  // battery: no audio context at all with the sound off (it keeps the audio hardware awake); and none while watching someone play (MP.spec): silent.
+  // The home screens are silent too (G.state 'title': the title, play screen and every page opened from them): no taps, music or anything else
+  if (!settings.sound || MP.spec || G.state === 'title') { if (AC) dropAudio(); return null; }
   if (!AC || AC.state === 'closed') {
     audioSess('playback');
     try {
@@ -10510,6 +10516,34 @@ const SFX = {
   chime() {
     [523, 659, 784, 1047].forEach((f, i) => tone(f, .4, 'sine', .13, null, i * .09));
   },
+  // the confetti (a birdie or better): two party-popper pops, then the paper fluttering down for about 2.5 s (synthesised: a dense patter
+  // of tiny crinkles in filtered noise, thinning out as the pieces land; the buffer is made once per audio context)
+  confetti() {
+    if (!settings.sound) return;
+    const a = audio(); if (!a) return;
+    [0, .13].forEach((dl, i) => {
+      noiseBurst(.07, .32 - i * .08, 1800, .6, dl);
+      tone(140 - i * 20, .09, 'sine', .22 - i * .05, 60, dl);
+    });
+    if (!SFX.paperBuf || SFX.paperCtx !== a) {
+      const sr = a.sampleRate, D = 2.6, len = Math.floor(sr * D), buf = a.createBuffer(1, len, sr), ch = buf.getChannelData(0);
+      for (let k = 0; k < 900; k++) {
+        // crinkles crowd the first second and thin out after: start time drawn toward the front
+        const t0 = .06 + Math.pow(Math.random(), 1.7) * (D - .25),
+          dur = .004 + Math.random() * .014,
+          amp = (.25 + Math.random() * .75) * (1 - t0 / D * .65),
+          i0 = Math.floor(t0 * sr),
+          n = Math.floor(dur * sr);
+        for (let j = 0; j < n && i0 + j < len; j++) ch[i0 + j] += (Math.random() * 2 - 1) * amp * Math.exp(-j / (n * .35));
+      }
+      for (let i = 0; i < len; i++) ch[i] = Math.max(-1, Math.min(1, ch[i] * .6 + (Math.random() * 2 - 1) * .03 * (1 - i / len)));
+      SFX.paperBuf = buf; SFX.paperCtx = a;
+    }
+    const src = a.createBufferSource(), hp = a.createBiquadFilter(), bp = a.createBiquadFilter(), g = a.createGain();
+    src.buffer = SFX.paperBuf; hp.type = 'highpass'; hp.frequency.value = 1500; bp.type = 'peaking'; bp.frequency.value = 4200; bp.gain.value = 5; bp.Q.value = .8;
+    g.gain.value = .22;
+    src.connect(hp).connect(bp).connect(g).connect(a.destination); src.start(a.currentTime + .05);
+  },
   pin() {
     tone(1900, .05, 'triangle', .09);
     tone(2500, .035, 'sine', .04, null, .01);
@@ -10860,6 +10894,14 @@ function autoClubAndAim() {
   // a hole in the course's scene.teeAim (Augusta 13: its tee boxed in by a walled chute) starts the tee shot down the tee box's own line
   const ta = RDC.scene && RDC.scene.teeAim;
   if (G.teed && G.strokes === 0 && ta && ta.includes(G.hole + 1)) { const [fx, fz] = teeFacing(C, G.ball.x, G.ball.z); yaw = Math.atan2(fx - G.ball.x, -(fz - G.ball.z)); }
+  // a hole in the course's scene.teeShot ({hole: {club, at: [e, n]}}, course metres; Chalet Hills) starts the tee shot with that club aimed at that
+  // point: a line and club checked to stay dry, in bounds and clear of the woods on a pure strike and a slight miss (worked out off line, in a browser)
+  const tsh = RDC.scene && RDC.scene.teeShot && RDC.scene.teeShot[G.hole + 1];
+  if (G.teed && G.strokes === 0 && tsh && C.loc) {
+    const k = CLUBS.findIndex(c => c.id === tsh.club), [lx, lf] = C.loc(tsh.at[0], tsh.at[1]);
+    if (k >= 0 && k < PUTTER) pick = k;
+    yaw = Math.atan2(lx - G.ball.x, -(-lf - G.ball.z));
+  }
   G.club = pick; G.suggested = pick; G.yaw = yaw;
   G.carryKey = ''; updateAim(true);
 }
@@ -12611,7 +12653,7 @@ function quitToMain(save) {
   ['done', 'intro', 'readout', 'skipBtn'].forEach(id => $(id).classList.remove('on')); UI.readT = 0;
   if (save !== true && !prac) clearRound();
   blankCard();
-  showTitleHole(); $('title').classList.add('on'); showBest(); refreshResume(); MP.panelT = 0; SFX.blip();
+  showTitleHole(); $('title').classList.add('on'); showBest(); refreshResume(); MP.panelT = 0; dropAudio();   // (the home screens are silent: audio())
 }
 function totalToPar() { let s = 0, p = 0; G.scores.forEach((v, i) => { if (v != null) { s += v; p += HOLE_DEFS[i].par; } }); return { s, p, d: s - p }; }
 function fmtToPar(d) { return d === 0 ? 'E' : (d > 0 ? '+' + d : '' + d); }
@@ -12672,7 +12714,9 @@ function showDone(pickedUp) {
     `<div><b>${G.putts[h]}</b>Putts</div><div><b>${par >= 4 ? (G.fir[h] ? 'Yes' : 'No') : G.gir[h] ? 'Yes' : 'No'}</b>${par >= 4 ? 'Fairway' : 'Green'}</div><div><b>${G.practice ? 'Practice' : fmtToPar(tp.d)}</b>${G.practice ? 'Mode' : 'Round'}</div>`;
   $('dNext').textContent = G.practice ? 'Play again' : last ? 'Final scorecard' : 'Next hole'; $('dChange').style.display = G.practice ? '' : 'none';
   $('done').classList.add('on');
-  if (!pickedUp && d <= -1) burstConfetti();
+  // an eagle or albatross: feathers float down instead of the confetti (a hole in one keeps its confetti: it has its own card)
+  if (!pickedUp && d <= -2 && s !== 1) burstFeathers(d <= -3);
+  else if (!pickedUp && d <= -1) burstConfetti();
   if (!pickedUp && !G.practice && !MP.spec && s !== 1 && d <= -2) eagleShow(d <= -3);   // an eagle or better (a hole in one has its own card)
 }
 // an eagle (2 under) or an albatross (3 under): a public-domain bald eagle (img/eagle.webp; the albatross, img/albatross.webp) flashes in from the left and then the right
@@ -12701,6 +12745,25 @@ function burstConfetti() {
     box.appendChild(s);
   }
   confT = setTimeout(() => box.innerHTML = '', 3800);
+  try { SFX.confetti(); } catch (e) { }
+}
+// an eagle (bald eagle browns and white) or an albatross (white and grey, dark tips): feathers drift down the screen, swaying as they fall
+function burstFeathers(big) {
+  const box = $('confetti'); box.innerHTML = ''; clearTimeout(confT);
+  const cols = big ? ['#ffffff', '#f1f2f0', '#dfe3e6', '#ffffff', '#c9ced3', '#3b3f44'] : ['#5b3a1f', '#704826', '#f6f2e8', '#8b6337', '#4a2e18', '#ffffff'];
+  let h = '';
+  for (let i = 0; i < 30; i++) {
+    const c = cols[i % 6], w = 16 + Math.random() * 14, fall = 4.6 + Math.random() * 2.2, sway = 1 + Math.random() * .8;
+    const rib = c === '#3b3f44' || c.startsWith('#4') || c.startsWith('#5') || c.startsWith('#7') || c.startsWith('#8') ? 'rgba(255,255,255,.28)' : 'rgba(0,0,0,.16)';
+    h +=
+      `<b class="fe" style="left:${(Math.random() * 96).toFixed(1)}%;animation-duration:${fall.toFixed(2)}s;animation-delay:${(Math.random() * 1.8).toFixed(2)}s">` +
+      `<svg viewBox="0 0 20 60" width="${w.toFixed(0)}" height="${(w * 3).toFixed(0)}" style="animation-duration:${sway.toFixed(2)}s;` +
+      `animation-delay:-${(Math.random() * sway).toFixed(2)}s"><path d="M10 2C17 10 18.5 30 13.5 49L10 55L6.5 49C1.5 30 3 10 10 2Z" fill="${c}"/>` +
+      `<path d="M10 14L15 9M10 24L16.5 18M10 34L16 29M10 20L4 15M10 30L3.5 25M10 40L4.5 36" stroke="${rib}" stroke-width=".8" fill="none"/>` +
+      `<path d="M10 5L10 59" stroke="${rib}" stroke-width="1.1"/></svg></b>`;
+  }
+  box.innerHTML = h;
+  confT = setTimeout(() => box.innerHTML = '', 9000);
 }
 /* ---------- hole map (yardage book) ---------- */
 function planFit(cv, W2, H2, pad) {

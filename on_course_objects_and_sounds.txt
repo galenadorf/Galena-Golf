@@ -116,6 +116,11 @@ Practice areas
   - The practice green (four cups and flags, a close map) and the driving range (four flags, six hitting spots) are Woodbine Bend's whichever course is picked.
     They have all the GLOBAL sounds below and nothing course-specific; the practice green plays the cup sound on every holed putt.
 
+Confetti and feathers (every course, practice included)
+  - A birdie (1 under) or a hole in one: about 70 pieces of confetti fall from the top of the screen as the hole card opens, about 3 s, with the confetti sound (below).
+  - An eagle or albatross (not a hole in one, which keeps its confetti): 30 feathers drift down the screen instead, swaying side to side, about 5-8 s:
+    bald eagle browns and white for an eagle, white and pale grey with dark tips for an albatross. Silent (the eagle screech plays). Not shown under "reduce motion".
+
 Eagle and albatross (every golf course, real rounds only; not practice, not a hole in one, which has its own card; also on alpha courses)
   - When the hole card opens on a score of 2 under par (eagle) or 3 under (albatross): a public-domain photo of a bald eagle (img/eagle.webp, U.S. Fish and Wildlife Service,
     credit in img/CREDITS.txt) flashes across the screen from the left and then from the right with a white flash and "EAGLE!" in big gold letters, about 2.5 s.
@@ -127,7 +132,8 @@ Putting
 C. SOUNDS ON EVERY COURSE
 -------------------------
 All of them are silenced by the Sound switch (Settings). Hole songs and the golf cart radio are also scaled by Song volume (Off / Low .125 / Med .35 / High 1).
-Nothing plays on the title screen except the interface blip.
+Nothing at all plays on the home screens (the title, the play screen and every page opened from them: no blips, music, crowd or anything else);
+the audio is let go when the title screen opens, and sound starts again with the first round or practice.
 
 Shot sounds (a golf course)
   - Club strike, every full shot, at impact, with a short phone vibration. A recording per club type:
@@ -152,10 +158,12 @@ Hitting things
     ("In the chains!" on a disc course; no cup recording there, the chain shower is the sound). If the shot is skipped the cup sound still plays.
   - Putting green practice: the cup sound on every holed putt (no chime).
   - Record cards (New personal / world record, Record beaten): the same four-note chime with confetti.
+  - Confetti (a birdie, a hole in one, a record card): two party-popper pops, then about 2.5 s of paper fluttering down (synthesised: a patter of tiny crinkles
+    in filtered noise, thinning out as the pieces land). Every time the confetti flies (but silent on the home screens: a Record beaten card there); none with the feathers.
   - A ball that hits an animal, the plane or a cart: see each course (rustle for deer and birds, a yelp for a coyote, a moo for a cow, gobble for a turkey, squeak for a gopher, squirrel or the
     hot dog, thunk for the plane, the paraglider and a golf cart).
 Interface
-  - A short 700 Hz blip on button presses: Play, Practice, Settings, opening a sheet, changing club or aim range, changing course, the Play Hole tap that ends
+  - A short 700 Hz blip on button presses in a round or practice (never on the home screens): Practice, opening a sheet, changing club or aim range, changing course, the Play Hole tap that ends
     the fly-over, the mulligan ask and the mulligan, skipping a shot's replay, and the next-hole button.
 Ambient
   - Birdsong (5 recordings, sounds/bird1-5.mp3, 7-11 s each, picked at random, never the same twice running): on every hole that has no song of its own

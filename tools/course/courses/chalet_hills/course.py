@@ -55,6 +55,7 @@ PAINT_RES = .25     # all_edit.py: the review map on the 0.25 m aerial (4 px per
 PAINT_SHEET = True  # all_edit.py: one sheet for the whole course, with its colour key and hole numbers (all_read.py crops the key off)
 TREES_OFF_TEES_GREENS = True
 TREES_OFF_FAIRWAYS = True
+TREES_OFF_TEE_FRONT = {12: (60, 5)}   # build.py: hole 12's tee chute (open on the aerial, from the white tee up to the forward tee's clearing) was filled by lidar crowns
 SMOOTH_MORE = True
 FINAL_ROUND = dict(fair=(3, 3), water=(2.5, 0), fescue=(3, 1.5), bound=(3, 3))
 SMOOTH_PAINTED = True
