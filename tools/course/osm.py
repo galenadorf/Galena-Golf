@@ -64,7 +64,7 @@ def load():
         elif 'highway' in t:
             c = coords(w)
             if len(c) >= 2:
-                F['road'].append(dict(line=LineString(c), tags=t))
+                F['road'].append(dict(line=LineString(c), tags=t, id=w.get('id')))
         elif t.get('landuse'):
             p = area(w)
             if p is not None:

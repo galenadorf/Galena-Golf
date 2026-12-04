@@ -25,7 +25,7 @@ DEM_PROJECT = 'IL_4_County_QL1_LiDAR_2016_B16'   # its McHenry block was flown i
 LIDAR_EPT = None
 CHM_SOURCE = 'pc'   # no McHenry survey is on the public AWS point-cloud copy: lidar.py takes Planetary Computer's 2 m height above ground (the 2018 McHenry flight)
 
-HIGHWAY = None
+HIGHWAY = dict(ids=[21922934])   # Rawson Bridge Road along the south edge, with Stonehenge's traffic (no 'fast': no slower stretch)
 SIDE_ROADS = []
 ROUND_ROADS = True
 ALL_ROADS = True

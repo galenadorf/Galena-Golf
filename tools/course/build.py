@@ -534,8 +534,12 @@ def highway(area=course.ROAD_AREA):
     els = json.load(open(cache('osm.json')))['elements']
     nodes = {e['id']: to_local(e['lon'], e['lat']) for e in els if e['type'] == 'node'}
     H = course.HIGHWAY
-    ways = {e['id']: e for e in els if e['type'] == 'way' and e.get('tags', {}).get('ref') == H['ref']}
-    assert len(ways) == H['ways'], ways.keys()
+    if H.get('ids'):   # a road with no ref in OSM (Chalet Hills' Rawson Bridge Road): named by its way ids
+        ways = {e['id']: e for e in els if e['type'] == 'way' and e['id'] in H['ids']}
+        assert len(ways) == len(H['ids']), ways.keys()
+    else:
+        ways = {e['id']: e for e in els if e['type'] == 'way' and e.get('tags', {}).get('ref') == H['ref']}
+        assert len(ways) == H['ways'], ways.keys()
     line = linemerge([LineString([nodes[i] for i in w['nodes']]) for w in ways.values()])
     assert line.geom_type == 'LineString'
     if line.coords[0][0] > line.coords[-1][0]:
@@ -626,7 +630,8 @@ def side_roads(F, hw, area=course.ROAD_AREA):
     if getattr(course, 'ALL_ROADS', False):   # Eagle Ridge: every public road, drive and service road near a hole (the game draws only what is in view)
         ok = ('residential', 'service', 'unclassified', 'tertiary', 'secondary', 'primary', 'living_street')
         near = unary_union([h['line'] for h in F['hole']]).buffer(ROADS_NEAR).intersection(box(*area))
-        merged = linemerge([r['line'] for r in F['road'] if r['tags'].get('highway') in ok and not r['tags'].get('golf')])
+        hwids = (getattr(course, 'HIGHWAY', None) or {}).get('ids', [])   # the highway with traffic is drawn as the highway, not again as a side road
+        merged = linemerge([r['line'] for r in F['road'] if r['tags'].get('highway') in ok and not r['tags'].get('golf') and r.get('id') not in hwids])
         for line in getattr(merged, 'geoms', [merged]):
             c = line.intersection(near)
             for g in getattr(c, 'geoms', [c]):

@@ -37,7 +37,7 @@ A. WHICH COURSE HAS WHAT
   Prairie dog colony (holes 8 and 16 only)      -    -    -    -    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -
   Cows in the woods (hole 3 only)               -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
   Squirrels (3 on every hole)                   -    -    -    Y    -    -    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    -    -    -
-  Highway with an 18-wheeler and 4 cars         Y    -    -    -    -    -    Y    -    -    -    Y    Y    -    -    -    -    -    -    -
+  Highway with an 18-wheeler and 4 cars         Y    -    -    -    -    -    Y    Y    -    -    Y    Y    -    -    -    -    -    -    -
   Cars (Subaru and Hyundai only) on side roads  -    Y    Y    Y*   Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -     (* Legends: Frank Road only, steady)
   Dancing hot dog (hole 10)                     Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
   Fountain (hole 1)                             Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
@@ -439,16 +439,18 @@ Clubhouse (`scene.clubhouse.style` 'chalet', `scenes/chalet_hills.js`), after th
 
 Houses (`scene.houses.style` 'prairie'): every other building over 100 m2 (the subdivision's houses and condos inside the course, the neighbourhood to the west; the cart barn by the car park stays a plain building, `keep`) is a northern Illinois Prairie School house: a long, low hipped roof with deep eaves and a light fascia, a roman-brick lower storey on a limestone sill band (all brick on about a quarter), stucco above between dark wood bands, ribbon windows under the eaves, a broad low chimney, a one-storey garage wing under its own low hip, a square-piered entry porch; the back, with patio doors, faces the course. Colours, sizes and details seeded per house. 188 buildings: Overture Maps footprints, plus 8 roofs found on the aerial that Overture lacks.
 
+Highway and traffic (Rawson Bridge Road, OSM way 21922934, along the south edge by the clubhouse; `HIGHWAY` in course.py, `ids`): the same traffic as at Stonehenge and Woodbine's US 20 (one 18-wheeler, two Subarus, two Hyundais, same timings, per trip direction random, keep right), at 55 mph all along, no slower stretch. Out of bounds; trees kept clear. It is drawn as the highway, not again as a side road.
+
 Early fall colour: as every trip course (GLOBAL B), although the trip has not played here.
 
-Side roads (out of bounds, looks only, no traffic): every OSM street near the course (`ALL_ROADS`), among them Rawson Bridge Road along the south edge and the subdivision's streets between the holes.
+Side roads (out of bounds, looks only, no traffic): every OSM street near the course (`ALL_ROADS`), the subdivision's streets between the holes (Rawson Bridge Road along the south edge is the highway above, not a side road).
 
-NOT here: highway traffic, turkeys, gopher, banner plane, side-road cars, cart-path bridges, parked carts, moving cart, hot dog, fountain, signs, songs.
+NOT here: turkeys, gopher, banner plane, side-road cars, cart-path bridges, parked carts, moving cart, hot dog, fountain, signs, songs.
 
 SOUNDS
 ------
   - Ball hits: rustle (a deer), squeak (a squirrel). The animals themselves are silent.
-  - NO truck, banner plane drone, cart radio or hole song. Plus all of GLOBAL, including birdsong on every hole.
+  - NO truck horn or engine rumble: the truck on Rawson Bridge Road drives silently (only Woodbine has them), and no banner plane drone, cart radio or hole song. Plus all of GLOBAL, including birdsong on every hole.
 
 SCENERY AND DATA
 ----------------
