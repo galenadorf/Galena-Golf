@@ -7,7 +7,7 @@ watching a full round.
 
 HOW THIS FILE IS ORGANISED
   GLOBAL        what every course has (objects, then sounds), after a table of which course has what.
-  then one section per course, in the order of the course picker: Woodbine Bend, Eagle Ridge South, Eagle Ridge North, Legends at Memphis National, Maxwelton Braes, Stonehenge,
+  then one section per course, in the order of the course picker: Woodbine Bend, Eagle Ridge South, Eagle Ridge North, Legends at Memphis National, Maxwelton Braes, Stonehenge, Chalet Hills,
   Eagle Ridge The General, Fossil Trace, Thunderhawk, Bear Slide, Galena Golf Club, Elbel Park, Pebble Brook North, Lacoma Blue, Briar Leaf, Augusta National, Chestnut Mountain Disc Golf, Adler Park Disc Golf.
   Each course section has OBJECTS (what only that course has, with how often and when) then SOUNDS (the same), then SCENERY AND DATA (trees,
   water, buildings, roads, paths). A line "also everything in GLOBAL" is always true; "NOT here" lists what a reader might expect and will not find.
@@ -21,53 +21,53 @@ GLOBAL
 
 A. WHICH COURSE HAS WHAT
 ------------------------
-  Y = yes, - = no. WB Woodbine Bend, ERS Eagle Ridge South, ERN Eagle Ridge North, LG Legends, ERG Eagle Ridge The General, FT Fossil Trace, SH Stonehenge, TH Thunderhawk,
+  Y = yes, - = no. WB Woodbine Bend, ERS Eagle Ridge South, ERN Eagle Ridge North, LG Legends, ERG Eagle Ridge The General, FT Fossil Trace, SH Stonehenge, CH Chalet Hills, TH Thunderhawk,
   BS Bear Slide, GA Galena GC (beta), MX Maxwelton Braes, EP Elbel Park (alpha: keeps no rounds), PB Pebble Brook North (alpha), LB Lacoma Blue (alpha), BL Briar Leaf (alpha), AU Augusta National, CM Chestnut Mountain (disc), AD Adler Park (disc). Details are in each course's section.
 
-  OBJECTS                                       WB   ERS  ERN  LG   ERG  FT   SH   TH   BS   GA   MX   EP   PB   LB   BL   AU   CM   AD
-  Weather, rainbow                              Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y     (GLOBAL)
-  Bird flocks                                   Y    Y    Y    Y    Y    -    Y    Y    Y    Y    Y    Y    Y    Y    Y    -    Y    Y     (GLOBAL; off at Fossil Trace: `scene.flocks` false)
-  Hot air balloon                               Y    Y    Y    -    Y    -    Y    Y    Y    Y    Y    Y    Y    Y    Y    -    Y    Y     (GLOBAL; off at Fossil Trace and Legends: `scene.balloon` false)
-  Wild turkeys                                  Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -
-  Gopher (groundhog)                            Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -
-  Banner plane                                  Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -
-  White-tailed deer                             -    -    Y    Y    -    -    Y    Y    Y    Y    Y    Y    Y    Y    Y    -    -    -
-  Coyote (gray and white)                       -    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -
-  Elk herd (holes 5 and 12 only)                -    -    -    -    -    Y    -    -    -    -    -    -    -    -    -    -    -    -
-  Prairie dog colony (holes 8 and 16 only)      -    -    -    -    -    Y    -    -    -    -    -    -    -    -    -    -    -    -
-  Cows in the woods (hole 3 only)               -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
-  Squirrels (3 on every hole)                   -    -    -    Y    -    -    Y    Y    Y    Y    Y    Y    Y    Y    Y    -    -    -
-  Highway with an 18-wheeler and 4 cars         Y    -    -    -    -    -    Y    -    -    Y    Y    -    -    -    -    -    -    -
-  Cars (Subaru and Hyundai only) on side roads  -    Y    Y    Y*   Y    -    -    -    -    -    -    -    -    -    -    -    -    -     (* Legends: Frank Road only, steady)
-  Dancing hot dog (hole 10)                     Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
-  Fountain (hole 1)                             Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
-  Moving golf cart with two men (rare)          Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
-  Black bear crossing the fairway (rare)        -    -    -    -    -    Y    -    -    -    -    -    -    -    -    -    -    -    -
+  OBJECTS                                       WB   ERS  ERN  LG   ERG  FT   SH   CH   TH   BS   GA   MX   EP   PB   LB   BL   AU   CM   AD
+  Weather, rainbow                              Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y     (GLOBAL)
+  Bird flocks                                   Y    Y    Y    Y    Y    -    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    -    Y    Y     (GLOBAL; off at Fossil Trace: `scene.flocks` false)
+  Hot air balloon                               Y    Y    Y    -    Y    -    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    -    Y    Y     (GLOBAL; off at Fossil Trace and Legends: `scene.balloon` false)
+  Wild turkeys                                  Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -
+  Gopher (groundhog)                            Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -
+  Banner plane                                  Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -
+  White-tailed deer                             -    -    Y    Y    -    -    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    -    -    -
+  Coyote (gray and white)                       -    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -
+  Elk herd (holes 5 and 12 only)                -    -    -    -    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -
+  Prairie dog colony (holes 8 and 16 only)      -    -    -    -    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -
+  Cows in the woods (hole 3 only)               -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
+  Squirrels (3 on every hole)                   -    -    -    Y    -    -    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    -    -    -
+  Highway with an 18-wheeler and 4 cars         Y    -    -    -    -    -    Y    -    -    -    Y    Y    -    -    -    -    -    -    -
+  Cars (Subaru and Hyundai only) on side roads  -    Y    Y    Y*   Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -     (* Legends: Frank Road only, steady)
+  Dancing hot dog (hole 10)                     Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
+  Fountain (hole 1)                             Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
+  Moving golf cart with two men (rare)          Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
+  Black bear crossing the fairway (rare)        -    -    -    -    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -
   Parked golf carts, clubhouse model, washroom,
     porta-potties, parking lot, pump house,
-    entrance sign, hole 7 sign                  Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
-  Washroom, parking lot with cars (no other)    Y    -    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -
-  Cart paths                                    Y    Y    Y    Y    Y    Y    -    -    -    Y    Y    Y    Y    -    Y    Y    -    -
-  Cart-path bridges                             -    10   6    4    -    -    -    -    -    3    -    -    -    -    -    -    -    -
-  Roads drawn (out of bounds, for looks)        2    all* all* all* all* 1    3    5+   all* all* all* all* all* all* all* all* 1    2     (* every OSM road near a hole)
-  Pool, water slide, playground                 -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y
-  Disc, basket, tee pad (no ball, cup, tee peg) -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y    Y
-  Long rough (dark green) instead of fescue     -    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    -    -    -     (Woodbine: golden fescue)
-  Pine straw, azaleas, stone bridges            -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y    -    -
-  Swirling wind (holes 11-13)                   -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y    -    -
-  Masters dressing, patrons                  -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y    -    -
+    entrance sign, hole 7 sign                  Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
+  Washroom, parking lot with cars (no other)    Y    -    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
+  Cart paths                                    Y    Y    Y    Y    Y    Y    -    Y    -    -    Y    Y    Y    Y    -    Y    Y    -    -
+  Cart-path bridges                             -    10   6    4    -    -    -    -    -    -    3    -    -    -    -    -    -    -    -
+  Roads drawn (out of bounds, for looks)        2    all* all* all* all* 1    3    all* 5+   all* all* all* all* all* all* all* all* 1    2     (* every OSM road near a hole)
+  Pool, water slide, playground                 -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y
+  Disc, basket, tee pad (no ball, cup, tee peg) -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y    Y
+  Long rough (dark green) instead of fescue     -    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    -    -    -     (Woodbine: golden fescue)
+  Pine straw, azaleas, stone bridges            -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y    -    -
+  Swirling wind (holes 11-13)                   -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y    -    -
+  Masters dressing, patrons                     -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y    -    -
 
-  SOUNDS                                        WB   ERS  ERN  LG   ERG  FT   SH   TH   BS   GA   MX   EP   PB   LB   BL   AU   CM   AD
+  SOUNDS                                        WB   ERS  ERN  LG   ERG  FT   SH   CH   TH   BS   GA   MX   EP   PB   LB   BL   AU   CM   AD
   Club strikes, landing, trees, water, cup,
     chimes, interface blips, birdsong, rainbow
-    jingle, the rare unseen sound               Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y*   Y*   Y*    (GLOBAL; * AU: its own four birdsong clips and no rare unseen sound; * disc: release whoosh and chains instead of strikes and cup)
-  Banner plane engine drone                     Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -
+    jingle, the rare unseen sound               Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y*   Y*   Y*    (GLOBAL; * AU: its own four birdsong clips and no rare unseen sound; * disc: release whoosh and chains instead of strikes and cup)
+  Banner plane engine drone                     Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -
   Truck air horn / engine rumble (`scene.truckHorn`)
-                                                Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
-  Hole song (`scene.songs`)                     Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y    -    -     (WB hole 7, AU hole 1; no birdsong on that hole)
-  Golf cart radio ("Around the World")          Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
+                                                Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
+  Hole song (`scene.songs`)                     Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y    -    -     (WB hole 7, AU hole 1; no birdsong on that hole)
+  Golf cart radio ("Around the World")          Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
   Gobble / squeak / rustle / thunk when the
-    ball hits an animal, plane or cart             per animal on that -    course (see its section)
+    ball hits an animal, plane or cart             per animal on that course (see its section)
 
 B. OBJECTS ON EVERY COURSE
 --------------------------
@@ -420,6 +420,34 @@ SCENERY AND DATA
   - Trees: about 4,400: the 2007 Lake County lidar's trees checked against the August 2023 aerial (felled ones taken out, crowns widened, missing trees added).
   - Buildings: the OSM buildings on and beside the course (the clubhouse among them), plain.
   - Practice: Woodbine's green and range (the course's own range is not built).
+
+
+#####################################################################################################
+CHALET HILLS (chalet_hills)
+#####################################################################################################
+A full course since 2026-12-03. Also everything in GLOBAL. Dark green long rough, only where it is painted (`engine.paintedDeep`): the user painted it on the whole-course review picture (the woods, the marsh east of holes 4-7 and the course's edges); everywhere else is plain rough. OpenStreetMap maps only the course's outline: the greens, tees, fairways, bunkers, ponds and cart paths were found on the 2023 aerial and corrected by hand on the review pictures; the hole routing follows the club's scorecard map and caddy book. Holes 9 and 18 share one kidney-shaped green, each hole's pins on its own half (`lobe` in the hole data). Every tee box is an oval (`TEE_OVAL`). The finished fairways, deep rough, ponds and out-of-bounds line get a last rounding pass (`FINAL_ROUND`) and the fairways, deep rough and bunkers a last smoothing (`FINAL_SMOOTH`). White tees 6,001 yd, par 73 (Ken Killian, 1995).
+
+OBJECTS
+-------
+White-tailed deer (`scene.deer` = .25) and squirrels (`scene.squirrels` = 3 per hole): the same animals and behaviour as at Stonehenge.
+
+Side roads (out of bounds, looks only, no traffic): every OSM street near the course (`ALL_ROADS`), among them Rawson Bridge Road along the south edge and the subdivision's streets between the holes.
+
+NOT here: highway traffic, turkeys, gopher, banner plane, side-road cars, cart-path bridges, clubhouse model, parked carts, moving cart, hot dog, fountain, signs, songs.
+
+SOUNDS
+------
+  - Ball hits: rustle (a deer), squeak (a squirrel). The animals themselves are silent.
+  - NO truck, banner plane drone, cart radio or hole song. Plus all of GLOBAL, including birdsong on every hole.
+
+SCENERY AND DATA
+----------------
+  - Water: 14 hand-painted ponds and lakes, the big lake in the middle (17's peninsula green, 18 along its west side, 9 down its east side).
+  - Trees: about 11,800, all broadleaf: crowns found on the 2023 aerial (leafy texture and colour, checked against the 2018 McHenry County lidar), split into single trees, then trees added and removed by hand. None stands on a green, tee, bunker or fairway.
+  - Cart paths: found on the aerial and painted in by hand, about 10 km.
+  - Buildings: the OSM buildings on and beside the course (the clubhouse and the subdivision's houses), plain.
+  - Terrain: the USGS 1 m DEM (IL 4 County QL1 lidar, McHenry block flown 2018).
+  - Practice: Woodbine's green and range.
 
 
 #####################################################################################################

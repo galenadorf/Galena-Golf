@@ -2944,14 +2944,16 @@ function rcCup(C, M, idx, H0, pin) {
   C.green = { cx: G1.cx, cz: G1.cz, R: G1.R, level: G1.h0 }; C.greenCenter = { x: G1.cx, z: G1.cz };
   // the pin: at least 3.5 m inside the green, a seeded step away from its middle
   let cup = { x: G1.cx, z: G1.cz };
+  // a green two holes share (data H0.lobe, Chalet Hills 9 and 18): this hole's pins go round its own lobe, the end of its line, not the whole green
+  const PC = H0.lobe ? { cx: gX, cz: gZ, R: H0.lobe } : G1;
   if (G1.win) {
     const { i0, j0, ww, hh, sd } = G1.win; let mn = 0;
     for (let k = 0; k < ww * hh; k++) mn = Math.min(mn, sd[k]);
     // four pin positions: front, back, right, left of the green as seen on the way in (0-3; index 2 is the right side, 3 the left); the round picks one
     const L2 = H0.line, pa = L2.length > 2 ? loc(L2[L2.length - 2][0], L2[L2.length - 2][1]) : [0, 0];
-    let ax = G1.cx - pa[0], az = G1.cz + pa[1]; const al = Math.hypot(ax, az) || 1; ax /= al; az /= al;
+    let ax = PC.cx - pa[0], az = PC.cz + pa[1]; const al = Math.hypot(ax, az) || 1; ax /= al; az /= al;
     const off = [[-.45, 0], [.45, 0], [0, .42], [0, -.42]][((pin | 0) % 4 + 4) % 4];
-    let thr = Math.max(mn * .6, -3.5), tx = G1.cx + (ax * off[0] - az * off[1]) * G1.R, tz = G1.cz + (az * off[0] + ax * off[1]) * G1.R;
+    let thr = Math.max(mn * .6, -3.5), tx = PC.cx + (ax * off[0] - az * off[1]) * PC.R, tz = PC.cz + (az * off[0] + ax * off[1]) * PC.R;
     // a course with the club's own hole locations (H0.pins: per round [share of the green's depth from the front, place between the left and right edges], Augusta's
     // four daily sheets, masters_pins.py): the hole goes there, on this green's own outline, as close as 2.3 m (2.5 yd) to the edge
     const ps = H0.pins && H0.pins[((pin | 0) % 4 + 4) % 4];

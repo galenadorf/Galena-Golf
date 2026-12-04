@@ -52,6 +52,7 @@ const CORE = [
   'img/er_south.webp',
   'img/woodbine.webp',
   'img/stonehenge.webp',
+  'img/chalet_hills.webp',
   'img/galena.webp',
   'img/legends.webp',
   'img/maxwelton.webp',

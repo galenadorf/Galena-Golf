@@ -2,7 +2,7 @@
 #
 # HOW THE FILE WORKS
 #   - Each course starts with a line like  [woodbine] Woodbine Bend Golf Course
-Bob Lohmann’s links-style layout (2002) rolls through the driftless farmland outside Stockton: a par 72 of about 6,200 yards from the gold tees (70.3/121) with mounds, tall native fescue, 31 bunkers, a creek and two ponds to keep us honest. Nineteen rounds in, Nick's nose becomes a faucet every year, Joe broke a club once, Kevin had diarrhea multiple times in the outhouse by #14, Craig always gets mad, and Andy aced #7 in 2026 and has told everyone. Our Galena!!! golfing home away from home.
+#     Do not change the [key] part: the key picks the course. The name after it is only a label for you.
 #   - The description is the line(s) right under the [key] line, up to the next blank line. It can wrap over several lines; they are joined into one paragraph.
 #   - Lines starting with # are notes and are ignored. That includes the "shown under it" and "trip champs" notes below each description.
 #   - Straight quotes, curly quotes and apostrophes are all fine.
@@ -53,6 +53,10 @@ Jim Engh’s 2003 design on a former clay mine at the foot of the Rockies, in Go
 [stonehenge] Stonehenge Golf Club
 A 1972 Charles Maddox design along IL 22 in Barrington, par 72 and nearly 6,850 yards from the tips (6,350 from the blue tees we play, 70.5/130). Close enough to Chicago for a Portillo’s or Lou Malnati’s Champions Dinner, which is honestly the whole pitch. This was Kalle's northern home course, and has been played by all the pals at various times. Nate got hit in the head by a shank on #2 once, sorry, Nate.
 # shown under it: (nothing: the crew has not played it yet; "Trip champs: none yet" is shown)
+
+[chalet_hills] Chalet Hills Golf Club
+Ken Killian's 1995 layout winds through woods, wetlands and backyards in Cary, around a big lake: an island green at 17, and 9 and 18 sharing one kidney-shaped green. A par 73 of 6,898 yards from the tips (73.8/140). Galena!!! was conceived here. Brian, Nick, Andy and Kalle were late to the tee because Brian had explosive diarrhea in the clubhouse, then he refused every cigar all round and wouldn't say why. He proposed to Jenny that night and told us the next day. The trip has been annual ever since.
+# shown under it: (nothing: noTrip, the description only)
 
 [thunderhawk] Thunderhawk Golf Club
 A Robert Trent Jones Jr. design (1999), the Lake County Forest Preserves’ flagship on 243 acres of old farmland with oak and hickory groves and more than 7,000 yards from the tips (about 6,350 from the bronze tees we play, slope 134). Called “the benchmark” of Chicago public golf. Close to Wisconsin, so the cheese is always to blame. Andy, Kalle, Brian, Kevin, and Craig have all played it. Including one infamous round for Andy's birthday where it was 45 degrees and rainy with a strong wind.

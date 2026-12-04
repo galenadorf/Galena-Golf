@@ -33,7 +33,13 @@ from common import OUT, course
 from preview import E0, N1, load_rgb
 
 PAD = 60.0   # m of aerial round the course outline
-RES = .5     # m per pixel
+RES = getattr(course, 'PAINT_RES', .5)   # m per pixel (course.PAINT_RES = .25: the 0.25 m aerial, for a map to review the whole course on)
+# course.PAINT_SHEET = True: one sheet to review and correct the whole course on (Chalet Hills, Countryside): the colour key in a panel to the right of
+# the map (all_edit.json 'key_w'; all_read.py crops it off) and each hole's number by its tee and green, drawn in two exact colours MARK that
+# all_read.py fills from the paint round them (so a marker never leaves a hole in a fairway)
+SHEET = bool(getattr(course, 'PAINT_SHEET', False))
+MARK = ((24, 24, 24), (250, 250, 250))   # the hole markers' box and lettering (no palette colour is near either)
+KEY_W = 1500
 # name: (colour, what it is, how to paint it). Every colour is one the aerial never comes within 40 of in any channel (checked on the course's NAIP).
 PALETTE = {
     'fairway':  ((0, 255, 0), 'fairway', 'area'),
@@ -103,12 +109,63 @@ def current():
     return L, F
 
 
+def sheet(start, fr, F, layers):
+    """PAINT_SHEET: the hole numbers on the map (MARK colours, no anti-aliasing) and the colour key in a panel to its right."""
+    im = Image.fromarray(start)
+    d = ImageDraw.Draw(im); d.fontmode = '1'
+    fb = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 30)
+    px = lambda e, n: ((e - fr['e0']) / RES, (fr['n1'] - n) / RES)
+    for h in F['hole']:
+        ln = h['line']
+        for lab, at_green in ((f"{h['ref']}", False), (f"{h['ref']}G", True)):
+            # the tee's label 16 m behind the tee, the green's 22 m past the green's middle, both along the hole line
+            if at_green:
+                (x1, y1), (x0, y0) = ln.coords[-1], ln.coords[-2]
+                L = max(1e-6, ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** .5)
+                e, n = x1 + (x1 - x0) / L * 22, y1 + (y1 - y0) / L * 22
+            else:
+                (x1, y1), (x0, y0) = ln.coords[0], ln.coords[1]
+                L = max(1e-6, ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** .5)
+                e, n = x1 + (x1 - x0) / L * 16, y1 + (y1 - y0) / L * 16
+            x, y = px(e, n)
+            w = d.textlength(lab, font=fb)
+            d.rectangle([x - w / 2 - 7, y - 20, x + w / 2 + 7, y + 20], fill=MARK[0])
+            d.text((x, y), lab, fill=MARK[1], font=fb, anchor='mm')
+    W, H = im.size
+    out = Image.new('RGB', (W + KEY_W, H), (34, 34, 34))
+    out.paste(im, (0, 0))
+    d = ImageDraw.Draw(out)
+    f1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 34)
+    f2 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 26)
+    x0, y = W + 40, 40
+    for line in (f'{course.NAME}', f'{RES} m per pixel ({int(round(1 / RES))} px per metre)', '',
+                 'Paint corrections over the map in these exact colours,', 'with hard edges (the Pencil tool, no anti-aliasing).',
+                 'Unpainted ground = normal rough.', 'Save as out/all_mask.png at this exact size', '(do not resize or crop; this panel is ignored).', ''):
+        d.text((x0, y), line, fill=(255, 255, 255), font=f1 if y == 40 else f2); y += 44 if y == 40 else 36
+    for name, (c, what, how) in layers.items():
+        d.rectangle([x0, y, x0 + 90, y + 50], fill=c)
+        d.text((x0 + 110, y + 2), '#%02X%02X%02X  %s' % (c + (name,)), fill=(255, 255, 255), font=f1)
+        for i, part in enumerate([what[k:k + 62] for k in range(0, len(what), 62)][:2] + [f'({how})'][:1]):
+            d.text((x0 + 110, y + 46 + 30 * i), part, fill=(210, 210, 210), font=f2)
+        y += 160
+    d.rectangle([x0, y, x0 + 90, y + 50], fill=MARK[0]); d.text((x0 + 45, y + 25), '7', fill=MARK[1], font=f1, anchor='mm')
+    d.text((x0 + 110, y + 2), 'hole number: "7" by the tee, "7G" past the green', fill=(255, 255, 255), font=f2)
+    d.text((x0 + 110, y + 36), '(leave or paint over: the reader ignores them)', fill=(210, 210, 210), font=f2)
+    return np.asarray(out)
+
+
 def main():
     fr = frame()
     tr = Affine(RES, 0, fr['e0'], 0, -RES, fr['n1'])
     rgb, res = load_rgb()
+    a0, b0 = E0, N1
+    fine = os.path.join(os.path.dirname(OUT), '.cache', 'naip2023_025.tif')
+    if RES < .5 and os.path.exists(fine):   # the 0.25 m aerial (trees_aerial.py's) for a finer map
+        import rasterio
+        with rasterio.open(fine) as src:
+            rgb = src.read([1, 2, 3]).transpose(1, 2, 0).astype(np.float32); res = src.transform.a; a0, b0 = src.transform.c, src.transform.f
     lo, hi = np.percentile(rgb, 1), np.percentile(rgb, 99.5)
-    c0, r0 = int(round((fr['e0'] - E0) / res)), int(round((N1 - fr['n1']) / res))
+    c0, r0 = int(round((fr['e0'] - a0) / res)), int(round((b0 - fr['n1']) / res))
     a = np.clip((rgb - lo) / (hi - lo) * 255, 0, 255).astype(np.uint8)
     base = np.zeros((fr['h'], fr['w'], 3), np.uint8)
     sub = a[max(r0, 0):r0 + fr['h'], max(c0, 0):c0 + fr['w']]
@@ -125,6 +182,8 @@ def main():
         ring = L['boundary'].exterior.buffer(.9)   # a 1.8 m (3-4 px) line
         start[features.rasterize([(ring, 1)], out_shape=(fr['h'], fr['w']), transform=tr, dtype='uint8') > 0] = PALETTE['boundary'][0]
     sp = os.path.join(OUT, 'all_start.png')
+    if SHEET:
+        start = sheet(start, fr, F, LAYERS)
     Image.fromarray(start).save(sp)
 
     g = Image.fromarray(base).convert('RGBA')
@@ -168,6 +227,8 @@ def main():
         d.text((105, y + 7), '#%02X%02X%02X' % c, fill=(255, 255, 255), font=f1)
         d.text((235, y + 8), f'{what}  ({how})', fill=(220, 220, 220), font=f2)
     k.save(os.path.join(OUT, 'all_key.png'))
+    if SHEET:
+        fr['key_w'] = KEY_W
     json.dump(fr, open(os.path.join(OUT, 'all_edit.json'), 'w'))
     print('all_start.png', (fr['w'], fr['h']), 'px at', RES, 'm/px; all_guide.png, all_key.png, all_edit.json')
     if os.path.exists(os.path.join(OUT, 'all_mask.png')):

@@ -1,0 +1,5 @@
+# The play page's description for Chalet Hills, ready for course_descriptions.txt. Paste it there only once the course is in courses/courses.json:
+# tools/course_text.py stops the deploy on an unknown course key.
+
+[chalet_hills] Chalet Hills Golf Club
+Ken Killian's 1995 layout winds through woods, wetlands and backyards in Cary, around a big lake: an island green at 17, and 9 and 18 sharing one kidney-shaped green. A par 73 of 6,898 yards from the tips (73.8/140). Galena!!! was conceived here. Brian, Nick, Andy and Kalle were late to the tee because Brian had explosive diarrhea in the clubhouse, then he refused every cigar all round and wouldn't say why. He proposed to Jenny that night and told us the next day. The trip has been annual ever since.

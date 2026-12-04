@@ -6,7 +6,7 @@ from collections import defaultdict
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union, polygonize
 
-from common import COURSE_DIR, cache, course, to_local
+from common import COURSE_DIR, OUT, cache, course, to_local
 
 
 def load():
@@ -129,6 +129,11 @@ def load():
             near = outline
             for k in ('green', 'tee', 'fairway', 'rough', 'pin'):   # (the greens, tees and fairways there are the other course's: only bunkers, ponds and paths are kept)
                 F[k] = [f for f in F[k] if f['tags'].get('extra')]
+        elif getattr(course, 'OUTLINE_FROM_OSM', False):   # the outline is OSM_WAY's own (Chalet Hills: OSM maps the outline and nothing else)
+            c = [c for c in F['course'] if c['id'] == course.OSM_WAY]
+            assert len(c) == 1, f'OSM way {course.OSM_WAY} (course.OSM_WAY) is not a leisure=golf_course in osm.json'
+            outline = c[0]['poly']
+            near = outline.buffer(30)
         else:
             hu = unary_union([h['line'] for h in F['hole']])
             near = hu.buffer(getattr(course, 'KEEP_NEAR_HOLES', 120))
@@ -154,6 +159,20 @@ def load():
             if pn['pt'].distance(end) < 1:
                 pn['pt'] = poly.centroid
         h['line'] = LineString(list(h['line'].coords)[:-1] + [poly.centroid.coords[0]])
+    # tee boxes and greens numbered on the review sheet (review_read.py: out/tee_holes.json {hole: {tees: [[e, n]], green: [e, n] or null}}): the hole's
+    # line starts at its numbered box farthest from its green and ends on its numbered green; the bends between are kept
+    thp = os.path.join(OUT, 'tee_holes.json')
+    if os.path.exists(thp):
+        for ref, v in json.load(open(thp)).items():
+            h = next((h for h in F['hole'] if str(h['ref']) == ref), None)
+            if h is None:
+                continue
+            cs = list(h['line'].coords)
+            if v.get('green'):
+                cs[-1] = tuple(v['green'])
+            if v.get('tees'):
+                cs[0] = max((tuple(t) for t in v['tees']), key=lambda t: (t[0] - cs[-1][0]) ** 2 + (t[1] - cs[-1][1]) ** 2)
+            h['line'] = LineString(cs)
     # ponds tagged only as golf=water_hazard / lateral_water_hazard (Eagle Ridge) are water too, unless natural=water already covers them
     for f in F['water_hazard'] + F['lateral_water_hazard']:
         if not any(w['poly'].intersection(f['poly']).area > .5 * f['poly'].area for w in F['water']):

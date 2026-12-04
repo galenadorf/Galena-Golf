@@ -283,6 +283,8 @@ if os.path.exists(_pj):
     PIN_SHEETS = json.load(open(_pj))   # courses/<key>/pins.json beside course.py: four hole-location sheets (Augusta)
 
 
+GREEN_LOBES = getattr(course, 'GREEN_LOBES', {})   # {hole: (e, n)}: holes that share a green (Chalet Hills 9 and 18): each ends on, and pins round, its own lobe
+LOBE_R = 11.0   # m: a lobe's reach (the game's pins go .42-.45 of it from the line's end)
 OB_LINES = {}
 if os.path.exists(os.path.join(OUT, 'ob_lines.json')):
     for _o in json.load(open(os.path.join(OUT, 'ob_lines.json'))):
@@ -308,6 +310,9 @@ def build_holes(F, demZ1):
         L = hh['line']
         g = min(F['green'], key=lambda q: q['poly'].distance(Point(L.coords[-1])))['poly']
         gc = g.centroid
+        lobe = GREEN_LOBES.get(hh['ref'])
+        if lobe:   # a green two holes share (course.GREEN_LOBES): this hole ends on its own lobe
+            gc = Point(lobe)
         # the line ends at the green centre
         c = list(L.coords)
         c[-1] = (gc.x, gc.y)
@@ -363,6 +368,8 @@ def build_holes(F, demZ1):
                 a_, b_ = min(zip(P, P[1:]), key=lambda ab: LineString(ab).distance(mid))
                 side = 1 if (b_[0] - a_[0]) * (mid.y - a_[1]) - (b_[1] - a_[1]) * (mid.x - a_[0]) > 0 else -1   # +1: the hole lies left of the line
                 h['obl'].append(dict(p=[[round(x, 2), round(y, 2)] for x, y in P], s=-side))   # s: the OB side (+1 left, -1 right, walking the line)
+        if lobe:
+            h['lobe'] = LOBE_R   # (the game sets this hole's pins round its line's end, this far across, instead of round the whole green)
         h['_green_poly'] = g
         out.append(h)
     return out
@@ -386,6 +393,24 @@ def tee_target(L, at, fu, green):
             return (q.x, q.y)
     g = green if green is not None else Point(L.coords[-1])
     return (g.x, g.y)
+
+
+def oval_tees(F):
+    """course.TEE_OVAL (Chalet Hills): every tee box made an oval, after face_tees has turned it: the ellipse along its smallest rotated
+    rectangle, as long and wide in the same proportion and of the same area (each axis 2/sqrt(pi) of the rectangle's half side)."""
+    for t in F['tee']:
+        P = t['poly']
+        r = P.minimum_rotated_rectangle
+        if r.geom_type != 'Polygon':
+            continue
+        rc = list(r.exterior.coords)
+        a = math.hypot(rc[1][0] - rc[0][0], rc[1][1] - rc[0][1]); b = math.hypot(rc[2][0] - rc[1][0], rc[2][1] - rc[1][1])
+        ang = math.degrees(math.atan2(rc[1][1] - rc[0][1], rc[1][0] - rc[0][0]))
+        k = math.sqrt(P.area / (math.pi * a * b / 4)) if a * b > 0 else 1   # (the ellipse in the rectangle holds pi/4 of it: grown to the box's own area)
+        c = r.centroid
+        e = affinity.scale(Point(0, 0).buffer(1, quad_segs=16), a / 2 * k, b / 2 * k)
+        t['poly'] = affinity.translate(affinity.rotate(e, ang, origin=(0, 0)), c.x, c.y)
+    print(f'{len(F["tee"])} tee boxes made ovals (course.TEE_OVAL)')
 
 
 KEEP_TEES = {}   # hole ref -> {tee set: (e, n)}: face_tees keeps each tee set in the box it stood in, turned with it (build_holes snaps it there)
@@ -608,12 +633,27 @@ def side_roads(F, hw, area=course.ROAD_AREA):
                 if g.geom_type == 'LineString' and g.length >= 12:
                     pts = list((LineString(round_line(g.coords)) if getattr(course, 'ROUND_ROADS', False) else g).simplify(.4).coords)
                     out.append(LineString(pts[::-1] if pts[0][0] + pts[0][1] > pts[-1][0] + pts[-1][1] else pts))
-        return out
+        return road_edits(out)
     for names in course.SIDE_ROADS or []:
         merged = linemerge([r['line'] for r in F['road'] if r['tags'].get('name') in names])
         for line in getattr(merged, 'geoms', [merged]):
             out += side_road(line, hw, area)
-    return out
+    return road_edits(out)
+
+
+def road_edits(lines):
+    """out/roads_edit.json (review_read.py, Chalet Hills): {cut: [polygons], add: [lines]}: stretches X'd out on the review sheet are cut from the
+    roads (a piece left under 12 m goes), and roads painted on it are added. No file: the roads as they are."""
+    p = os.path.join(OUT, 'roads_edit.json')
+    if not os.path.exists(p):
+        return lines
+    ed = json.load(open(p))
+    cut = unary_union([shape(g) for g in ed.get('cut', [])]) if ed.get('cut') else None
+    out = []
+    for ln in lines:
+        rest = ln.difference(cut) if cut is not None else ln
+        out += [g for g in getattr(rest, 'geoms', [rest]) if g.geom_type == 'LineString' and g.length >= 12]
+    return out + [LineString(round_line(shape(g).coords)) for g in ed.get('add', [])]
 
 
 def side_road(line, hw, area):
@@ -747,7 +787,7 @@ def load_features():
                   for g in getattr(q, 'geoms', [q]) if g.geom_type == 'Polygon' and g.area > 20]
     for hh in F['hole']:   # a green OSM tags as a tee (Bear Slide 16): where a hole line ends on no green but on a large tee polygon, that polygon is the green
         e = Point(hh['line'].coords[-1])
-        if min(g['poly'].distance(e) for g in F['green']) > 25:
+        if min((g['poly'].distance(e) for g in F['green']), default=1e9) > 25:   # (Chalet Hills: OSM maps no greens)
             t = [t for t in F['tee'] if t['poly'].distance(e) < 10 and t['poly'].area > 150]
             if t:
                 t = max(t, key=lambda t: t['poly'].area)
@@ -914,6 +954,8 @@ def ground_and_holes(F, fair):
     relief = build_relief(demZ, course_poly.buffer(40).bounds, course_poly.buffer(30), water)
     # (a first pass finds which box each hole's tees stand in; the real pass places them in the turned boxes)
     face_tees(F, fair, [{'mk': h['mk'], 'sets': dict(zip('wybr', [card.MARKERS[m][0] for m in 'wybr']))} for h in build_holes(F, demZ1)])
+    if getattr(course, 'TEE_OVAL', False):
+        oval_tees(F)
     holes = build_holes(F, demZ1)
     alti = {i: green_alti(h.pop('_green_poly')) for i, h in enumerate(holes)}
     return paths, course_poly, dem, relief, holes, alti

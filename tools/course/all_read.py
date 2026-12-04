@@ -34,7 +34,7 @@ import osm
 import paint_read
 import site_paint
 import trees_paint
-from all_edit import LAYERS, SURFACES
+from all_edit import LAYERS, MARK, SURFACES
 from common import OUT
 
 TOL = 40   # a pixel is a palette colour when every channel is within this of it
@@ -63,6 +63,8 @@ def clumps_from(m, fr, tr):
 def main():
     fr = json.load(open(os.path.join(OUT, 'all_edit.json')))
     a = np.array(Image.open(os.path.join(OUT, 'all_mask.png')).convert('RGB')).astype(int)
+    if fr.get('key_w') and a.shape[1] == fr['w'] + fr['key_w']:   # a PAINT_SHEET map: the colour key panel on the right is not paint
+        a = a[:, :fr['w']]
     assert a.shape[1] == fr['w'] and a.shape[0] == fr['h'], f"the mask must be the map's size, {fr['w']} x {fr['h']} px (not resized or cropped)"
     M = {k: np.abs(a - np.array(c)).max(2) <= TOL for k, (c, _, _) in LAYERS.items()}
     print('painted (m2):', {k: int(m.sum() * fr['res'] ** 2) for k, m in M.items() if m.any()})
@@ -72,6 +74,8 @@ def main():
         if k in M:
             lab[M[k]] = i
     over = np.zeros(a.shape[:2], bool)
+    for c in MARK:   # the hole-number markers of a PAINT_SHEET map: filled from the paint round them
+        over |= (a == np.array(c)).all(2)
     for k in M:
         if k not in SURFACES:
             over |= M[k]
