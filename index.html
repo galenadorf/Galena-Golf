@@ -10525,8 +10525,8 @@ const SFX = {
     if (!settings.sound) return;
     const a = audio(); if (!a) return;
     [0, .13].forEach((dl, i) => {
-      noiseBurst(.07, .32 - i * .08, 1800, .6, dl);
-      tone(140 - i * 20, .09, 'sine', .22 - i * .05, 60, dl);
+      noiseBurst(.07, (.32 - i * .08) * .75, 1800, .6, dl);
+      tone(140 - i * 20, .09, 'sine', (.22 - i * .05) * .75, 60, dl);
     });
     if (!SFX.paperBuf || SFX.paperCtx !== a) {
       const sr = a.sampleRate, D = 2.6, len = Math.floor(sr * D), buf = a.createBuffer(1, len, sr), ch = buf.getChannelData(0);
@@ -10544,7 +10544,7 @@ const SFX = {
     }
     const src = a.createBufferSource(), hp = a.createBiquadFilter(), bp = a.createBiquadFilter(), g = a.createGain();
     src.buffer = SFX.paperBuf; hp.type = 'highpass'; hp.frequency.value = 1500; bp.type = 'peaking'; bp.frequency.value = 4200; bp.gain.value = 5; bp.Q.value = .8;
-    g.gain.value = .22;
+    g.gain.value = .165;
     src.connect(hp).connect(bp).connect(g).connect(a.destination); src.start(a.currentTime + .05);
   },
   pin() {
@@ -13082,7 +13082,7 @@ function nextRecord() {
   el.className = ''; void el.offsetWidth; const th = q.theme || ['#ffe85a', '#ffab1f', '#ff5d3a', '#2b1200']; const op = q.opt || {};
   ['--c1', '--c2', '--c3', '--ink'].forEach((k, i) => el.style.setProperty(k, th[i]));
   el.innerHTML = `<div class="rc-k">${q.kicker}</div><div class="rc-t">${q.title}</div>${op.img || `<div class="rc-v" style="font-size:${String(q.big).length > 9 ? 40 : String(q.big).length > 6 ? 54 : 74}px">${q.big}</div>`}${q.sub ? `<div class="rc-s">${q.sub}</div>` : ''}`;
-  if (op.cls) el.classList.add(op.cls); el.classList.add('on'); try { SFX.chime(); buzz([30, 40, 30, 40, 60]); } catch (e) { } burstConfetti();
+  if (op.cls) el.classList.add(op.cls); el.classList.add('on'); try { SFX.chime(); buzz([30, 40, 30, 40, 60]); } catch (e) { } if (!op.noConfetti) burstConfetti();
   setTimeout(() => { el.className = ''; setTimeout(nextRecord, 250); }, 3600);
 }
 // PALS Rules, the gimme: a ball at rest on the green or fringe inside 24 inches of the edge of the drawn hole (the cup is drawn ~2.6x real size, so measuring
@@ -13156,7 +13156,7 @@ function maxCard(score, par) {
   recordCard('Max score', "Max'd out!", '', score + ' strokes on a par ' + par + ' \u00b7 picked up', ['#c8966a', '#8a5a34', '#4e2f17', '#2a170a'], { img: sadFace(), cls: 'gimme' });
 }
 function gimmeCard(d) {
-  recordCard('Gimme', 'Inside the rope!', '', Math.max(1, Math.round((d - CUP_RIM) / .0254)) + ' in from the cup \u00b7 one stroke added', ['#c8966a', '#8a5a34', '#4e2f17', '#2a170a'], { img: gimmeRope(), cls: 'gimme' });
+  recordCard('Gimme', 'Inside the rope!', '', Math.max(1, Math.round((d - CUP_RIM) / .0254)) + ' in from the cup \u00b7 one stroke added', ['#c8966a', '#8a5a34', '#4e2f17', '#2a170a'], { img: gimmeRope(), cls: 'gimme', noConfetti: true });
 }
 // every finished shot (call once from finishShot)
 function statsShot(sh, r) {

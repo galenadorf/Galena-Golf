@@ -159,7 +159,7 @@ Hitting things
   - Putting green practice: the cup sound on every holed putt (no chime).
   - Record cards (New personal / world record, Record beaten): the same four-note chime with confetti.
   - Confetti (a birdie, a hole in one, a record card): two party-popper pops, then about 2.5 s of paper fluttering down (synthesised: a patter of tiny crinkles
-    in filtered noise, thinning out as the pieces land). Every time the confetti flies (but silent on the home screens: a Record beaten card there); none with the feathers.
+    in filtered noise, thinning out as the pieces land). Every time the confetti flies (but silent on the home screens: a Record beaten card there); none with the feathers. The gimme card has no confetti.
   - A ball that hits an animal, the plane or a cart: see each course (rustle for deer and birds, a yelp for a coyote, a moo for a cow, gobble for a turkey, squeak for a gopher, squirrel or the
     hot dog, thunk for the plane, the paraglider and a golf cart).
 Interface
