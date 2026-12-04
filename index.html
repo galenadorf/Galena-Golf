@@ -9272,9 +9272,12 @@ function buildLife(C, grp) {
   } catch (e) { console.error('life', e); W.life = null; }
 }
 // animals, the plane and the paraglider fade in when they appear and out when they leave
+// (the first frame of a fade-in stays hidden: a car or animal that has just set off or spawned (turkeys, deer, coyote, squirrels, traffic) is
+// moved to its spot only on its next update, and was drawn for one frame where it was last left: at the hole's origin, the tee, a faint car or
+// squirrel flicking there)
 function lifeFade(e, dt) {
-  const on = e.st !== 'gone' && e.st !== 'wait'; e.alpha = clamp((e.alpha == null ? 0 : e.alpha) + (on ? dt / .9 : -dt / 1.1), 0, 1);
-  e.mat.opacity = e.alpha; if (e.lmat) e.lmat.opacity = e.alpha; e.g.visible = e.alpha > .02;
+  const on = e.st !== 'gone' && e.st !== 'wait', a0 = e.alpha == null ? 0 : e.alpha; e.alpha = clamp(a0 + (on ? dt / .9 : -dt / 1.1), 0, 1);
+  e.mat.opacity = e.alpha; if (e.lmat) e.lmat.opacity = e.alpha; e.g.visible = e.alpha > .02 && a0 > 0;
 }
 function updateLife(dt, now) {
   const L = W.life; if (!L || L.C !== G.C) return; dt = Math.min(dt, .1); L.t += dt; LIFE_T.value = now;
