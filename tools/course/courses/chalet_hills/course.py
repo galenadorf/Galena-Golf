@@ -46,6 +46,7 @@ WATER_OFF = True   # build.py: no OSM ponds or streams; the user paints the wate
 NOT_WATER = [(-141, -565)]   # seg/to_course.py: the clubhouse car park, taken for a pond
 OUTLINE_FROM_OSM = True
 GREEN_LOBES = {9: (-74.5, -274.3), 18: (-110.1, -274.2)}   # build.py: 9 and 18 share one kidney-shaped green; each hole ends on, and pins round, its own lobe
+TEE_BOXES = {6: {'white': (170.74, -179.43)}}   # build.py: hole 6's white markers 3 yd back from the box's front edge, away from the pond (2026-12-04, for now)
 TEE_OVAL = True   # build.py: every tee box an oval (the club's boxes are round or oval), after face_tees has turned it to its hole   # osm.py: the out-of-bounds outline is OSM_WAY's, not the hole lines buffered
 ALT = {}
 RELIEF_OFF_WATER = True

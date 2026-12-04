@@ -34,6 +34,7 @@ LAYERS = [   # (key in feat or own, name, colour)
 ]
 TREE_COL = (0, 255, 255)
 KEY_W = 1500
+MK_COL = dict(w=(255, 255, 255), y=(255, 230, 0), b=(30, 90, 255), r=(255, 40, 40), k=(20, 20, 20), g=(255, 215, 0))   # tee marker colours
 
 
 def polys(rings_list):
@@ -86,6 +87,9 @@ def main():
         line = [px(*p) for p in h['line']]
         d.line(line, fill=(255, 255, 255), width=4)
         tag(*line[0], f"{i + 1}  par {h['par']}", fill=(60, 20, 90))
+        for m, (me, mn) in (h.get('mk') or {}).items():   # the tee markers: one dot per tee set, in its colour
+            x, y = px(me, mn); r = 14
+            d.ellipse([x - r, y - r, x + r, y + r], fill=MK_COL.get(m, (200, 200, 200)), outline=(0, 0, 0), width=3)
         tag(*line[-1], f'{i + 1}G')
     out = Image.new('RGB', (W + KEY_W, H), (34, 34, 34))
     out.paste(im, (0, 0))
@@ -94,7 +98,7 @@ def main():
     x0, y = W + 40, 40
     d.text((x0, y), course.NAME, fill=(255, 255, 255), font=f1); y += 80
     for text in ('The course as the game has it now (courses/%s.js), every layer half see-through over the aerial (%s m a pixel).' % (KEY, res),
-                 'White lines: the hole lines; purple tags at the back tee, dark tags at the green.'):
+                 'White lines: the hole lines; purple tags at the back tee, dark tags at the green; round dots: the tee markers (white, yellow, blue, red sets), where the game starts each tee set.'):
         line = ''
         for w in text.split():
             if line and d.textlength(line + ' ' + w, font=f2) > KEY_W - 80:
