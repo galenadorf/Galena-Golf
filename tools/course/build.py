@@ -815,6 +815,10 @@ def load_features():
         pp = os.path.join(OUT, name)
         if os.path.exists(pp):
             F[k] = [dict(poly=shape(g), tags={'painted': 'yes'}) for g in json.load(open(pp))]
+    wap = os.path.join(OUT, 'water_added.json')   # ponds painted on a review picture (Legends' overview, 2026-12-04): join the others, OSM's or painted
+    if os.path.exists(wap):
+        F['water'] += [dict(poly=shape(g), tags={'painted': 'yes'}) for g in json.load(open(wap))]
+        print(len(json.load(open(wap))), 'ponds added by water_added.json')
     bdp = os.path.join(OUT, 'buildings_painted.json')   # buildings painted on the all-in-one map join OSM's (an OSM one mostly under a painted one gives way)
     bdd = os.path.join(OUT, 'buildings_detected.json')   # roofs found on the aerial that no footprint covers (buildings_detect.py)
     if os.path.exists(bdp) or os.path.exists(bdd):
