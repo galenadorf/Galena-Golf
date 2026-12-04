@@ -56,6 +56,7 @@ A. WHICH COURSE HAS WHAT
   Pine straw, azaleas, stone bridges            -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y    -    -
   Swirling wind (holes 11-13)                   -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y    -    -
   Masters dressing, patrons                     -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y    -    -
+  Early fall colour (every trip course)         Y    Y    Y    -    Y    -    -    Y    -    Y    Y    -    Y    Y    Y    Y    -    Y    -     (`scene.fall`; see B)
 
   SOUNDS                                        WB   ERS  ERN  LG   ERG  FT   SH   CH   TH   BS   GA   MX   EP   PB   LB   BL   AU   CM   AD
   Club strikes, landing, trees, water, cup,
@@ -76,6 +77,9 @@ Bird flocks (2, high up, crossing the sky) (not at Fossil Trace)
   - 8 sparrows: first pass about 28-42 s into a hole.
   - Each returns 25-75 s after it passes, from a new direction. Most holes show at least one if you wait.
   - Can be hit in principle ("Birdie... literally!"), but they fly high. A hit bird plays the leaf-rustle sound (below).
+
+Early fall colour (`scene.fall` = .3, on every course the friends' trip has played: Woodbine, ER South, ER North, ER The General, Chalet Hills, Bear Slide, Galena GC, Elbel Park, Pebble Brook North, Lacoma Blue, Briar Leaf, Chestnut Mountain; not elsewhere)
+  - About 30 % of the broadleaf trees have begun to turn: each one's green blended a fifth to under half of the way to yellow-green or gold, some to orange, now and then a red maple. Seeded per tree, the same every visit. Conifers stay green. The practice green and range (Woodbine's) have it too.
 
 Hot air balloon (brown, red, orange and white stripes, wicker basket, burner flame; about 18 m across) (not at Fossil Trace or Legends)
   - Drifts slowly downwind across the sky at 38-60 m up, taking about 80-130 s to cross, bobbing and turning gently.
@@ -435,7 +439,7 @@ Clubhouse (`scene.clubhouse.style` 'chalet', `scenes/chalet_hills.js`), after th
 
 Houses (`scene.houses.style` 'prairie'): every other building over 100 m2 (the subdivision's houses and condos inside the course, the neighbourhood to the west; the cart barn by the car park stays a plain building, `keep`) is a northern Illinois Prairie School house: a long, low hipped roof with deep eaves and a light fascia, a roman-brick lower storey on a limestone sill band (all brick on about a quarter), stucco above between dark wood bands, ribbon windows under the eaves, a broad low chimney, a one-storey garage wing under its own low hip, a square-piered entry porch; the back, with patio doors, faces the course. Colours, sizes and details seeded per house. 188 buildings: Overture Maps footprints, plus 8 roofs found on the aerial that Overture lacks.
 
-Early fall colour (`scene.fall` = .3): about 30 % of the broadleaf trees have begun to turn: each one's green blended a fifth to under half of the way to yellow-green or gold, some to orange, now and then a red maple. Seeded per tree, the same every visit.
+Early fall colour: as every trip course (GLOBAL B), although the trip has not played here.
 
 Side roads (out of bounds, looks only, no traffic): every OSM street near the course (`ALL_ROADS`), among them Rawson Bridge Road along the south edge and the subdivision's streets between the holes.
 

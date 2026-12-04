@@ -11,6 +11,7 @@
       "trip": {"n":19,"years":[2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2023,2025,2026],"win":[["Andy",[2009,2012,2014,2019]],["Kalle",[2008,2015,2017]],["Nick",[2010,2011,2026]],["Nate",[2016,2018,2020]],["Joe",[2013,2025]],["Kevin",[2023]]]},
       "engine": { "alt": 250, "fescue": true, "z0": 200, "gr": { "e0": -1000, "n0": -1000, "res": 2, "W": 1000, "H": 1000 } },
       "scene": {
+        "fall": 0.3,
         "clubhouse": { "minArea": 800, "front": [100, -175], "sign": ["WOODBINE", "B E N D", "GOLF COURSE & RESTAURANT"] },
         "parkedCarts": [[63.4, -160.2, 143], [65.8, -162.0, 143]],
         "turkeys": 0.4,
@@ -34,6 +35,7 @@
       "trip": {"n":5,"years":[2007,2008,2014,2018,2023],"win":[["Brian",[2007]],["Kalle",[2008]],["Andy",[2014]],["Nate",[2018]],["Kevin",[2023]]]},
       "engine": { "alt": 260, "fescue": true, "longRough": true, "allRoads": true, "paintedDeep": true, "z0": 200, "gr": { "e0": -1000, "n0": -1000, "res": 2, "W": 1000, "H": 1000 } },
       "scene": {
+        "fall": 0.3,
         "turkeys": 0.4,
         "bannerPlane": true,
         "groundhog": true,
@@ -53,6 +55,7 @@
       "trip": {"n":3,"years":[2009,2017,2019],"win":[["Andy",[2009,2019]],["Kalle",[2017]]]},
       "engine": { "alt": 255, "fescue": true, "longRough": true, "allRoads": true, "z0": 200, "gr": { "e0": -1150, "n0": -850, "res": 2, "W": 1150, "H": 850 } },
       "scene": {
+        "fall": 0.3,
         "turkeys": 0.4,
         "bannerPlane": true,
         "groundhog": true,
@@ -140,7 +143,6 @@
       "logo": "img/chalet_hills.webp", "short": "Chalet Hills", "place": "Cary, IL", "tee": "White", "rating": 69.6, "slope": 130,
       "pars": [4, 4, 5, 3, 4, 3, 5, 4, 4, 4, 5, 4, 3, 4, 5, 4, 3, 5],
       "recFrom": "2026-12-03",
-      "noTrip": true,
       "about": "Chalet Hills Golf Club (Cary, Illinois) is played from the white tees. The course outline from © OpenStreetMap contributors (ODbL); greens, tees, fairways, bunkers, water, cart paths, deep rough and trees drawn over the 2023 aerial and corrected by hand, the hole routing from the club’s scorecard map and caddy book; buildings from Overture Maps (ODbL, CDLA Permissive 2.0); the ground from the USGS 3DEP 1 m elevation model (McHenry County lidar, 2018).",
       "blurb": "Ken Killian's 1995 layout winds through woods, wetlands and backyards in Cary, around a big lake: an island green at 17, and 9 and 18 sharing one kidney-shaped green. A par 73 of 6,898 yards from the tips (73.8/140). Galena!!! was conceived here. Brian, Nick, Andy and Kalle were late to the tee because Brian had explosive diarrhea in the clubhouse, then he refused every cigar all round and wouldn't say why. He proposed to Jenny that night and told us the next day. The trip has been annual ever since.",
       "code": true,
@@ -164,6 +166,7 @@
       "trip": {"n":1,"years":[2011],"win":[["Nick",[2011]]]},
       "engine": { "alt": 300, "fescue": true, "longRough": true, "allRoads": true, "z0": 200, "gr": { "e0": -1150, "n0": -700, "res": 2, "W": 1150, "H": 700 } },
       "scene": {
+        "fall": 0.3,
         "turkeys": 0.4,
         "bannerPlane": true,
         "groundhog": true,
@@ -209,7 +212,7 @@
       "blurb": "Dean Refram’s design north of Indianapolis has a Scottish links-style front nine, a traditional back nine and a creek wandering through it, a par 71 of nearly 7,000 yards from the tips (about 5,950 from the white tees we play, 69.4/122), ranked the 14th best course in America by Golf Advisor in 2018. We played it on our one trip to Indiana (2024), and experienced a house bathroom with a car stereo and a day off for our knees.",
       "trip": {"n":1,"years":[2024],"win":[["Joe",[2024]]]},
       "engine": { "alt": 255, "fescue": true, "longRough": true, "z0": 200, "gr": { "e0": -1250, "n0": -650, "res": 2, "W": 1250, "H": 650 } },
-      "scene": { "deer": 0.5, "squirrels": 3 }
+      "scene": { "fall": 0.3, "deer": 0.5, "squirrels": 3 }
     },
     {
       "key": "galena",
@@ -221,7 +224,7 @@
       "blurb": "Just off US 20 outside Galena, a hilly, tree-lined layout that began as nine holes long ago and got its second nine in 1994: a par 72 of about 6,400 yards from the white tees (71.4/122), with plenty of long par 4s and passing trucks for spectators. Five rounds have been played here. Those years included a wiffle ball in the road, a keg of Coors Light, and 2021, when Woodbine had a tournament and we landed here.",
       "trip": {"n":5,"years":[2012,2013,2015,2016,2021],"win":[["Andy",[2012]],["Joe",[2013]],["Kalle",[2015]],["Nate",[2016]],["Craig",[2021]]]},
       "engine": { "alt": 252, "fescue": true, "longRough": true, "z0": 200, "gr": { "e0": -900, "n0": -700, "res": 2, "W": 900, "H": 700 } },
-      "scene": { "deer": 0.4, "squirrels": 3 }
+      "scene": { "fall": 0.3, "deer": 0.4, "squirrels": 3 }
     },
     {
       "key": "elbel_park",
@@ -233,7 +236,7 @@
       "trip": {"n":1,"years":[2022],"win":[["Nick",[2022]]]},
       "blurb": "A city-run 1963 Toth & Toth design built around Mud Lake in South Bend, with water in play on 13 holes and nearly 6,900 yards of par 72 from the back tees (about 6,450 from the Sand Hill tees we play, 70.5/121). Our 2022 visit came with a garage hot tub, a bags tournament and a Friday-night head start, and Nick walked away with the Brown Jacket.",
       "engine": { "alt": 235, "fescue": true, "longRough": true, "z0": 200, "gr": { "e0": -950, "n0": -550, "res": 2, "W": 950, "H": 550 } },
-      "scene": { "deer": 0.4, "squirrels": 3 }
+      "scene": { "fall": 0.3, "deer": 0.4, "squirrels": 3 }
     },
     {
       "key": "pebble_brook_north",
@@ -246,7 +249,7 @@
       "trip": {"n":1,"years":[2024],"win":[["Joe",[2024]]]},
       "blurb": "A Kern-family design (Ron and Gary Kern) in Noblesville with links-style touches, a par 70 of about 6,450 yards from the tips (5,975 from the white tees we play, 69.7/122) and a recent bunker remodel to dodge. We squeezed it in on a Saturday in 2024 after a Friday pontoon-boat day off, and Joe took the jacket.",
       "engine": { "alt": 257, "fescue": true, "longRough": true, "z0": 200, "gr": { "e0": -900, "n0": -1150, "res": 2, "W": 900, "H": 1150 } },
-      "scene": { "deer": 0.4, "squirrels": 3 }
+      "scene": { "fall": 0.3, "deer": 0.4, "squirrels": 3 }
     },
     {
       "key": "lacoma_blue",
@@ -259,7 +262,7 @@
       "trip": {"n":2,"years":[2010,2021],"win":[["Nick",[2010]],["Craig",[2021]]]},
       "blurb": "Gordon Cunningham’s rolling layout in the wooded hills of the Mississippi valley above East Dubuque, the toughest of the club’s three regulation courses, with sand on nearly every hole and a par 71 of about 6,300 yards from the white tees (70.7/120). Two visits, 2010 (the Dwarf house) and 2021 (Pandemic Galena!!! part 2), and Nick and Craig each took the jacket.",
       "engine": { "alt": 212, "fescue": true, "longRough": true, "paintedDeep": true, "z0": 200, "gr": { "e0": -950, "n0": -900, "res": 2, "W": 950, "H": 900 } },
-      "scene": { "deer": 0.4, "squirrels": 3 }
+      "scene": { "fall": 0.3, "deer": 0.4, "squirrels": 3 }
     },
     {
       "key": "briar_leaf",
@@ -271,7 +274,7 @@
       "trip": {"n":1,"years":[2022],"win":[["Nick",[2022]]]},
       "blurb": "A 1973 layout in La Porte, Indiana, with water on eight holes, an island green, rolling hills, plenty of sand and a par 72 of about 6,600 yards from the tips (6,217 from the silver tees, 70.4/128). We played it in 2022 on the Buffalena!!! weekend, where the food was plentiful and Nick took the jacket. The course closed in 2026 for housing, so the game is now the way back.",
       "engine": { "alt": 258, "fescue": true, "longRough": true, "z0": 200, "gr": { "e0": -750, "n0": -500, "res": 2, "W": 750, "H": 500 } },
-      "scene": { "deer": 0.4, "squirrels": 3 }
+      "scene": { "fall": 0.3, "deer": 0.4, "squirrels": 3 }
     },
     {
       "key": "cmdg", "hidden": true,
@@ -284,7 +287,7 @@
       "blurb": "Chestnut Mountain’s disc course: nine baskets with two tees each, up and down a wooded bluff above the Mississippi, played twice to make eighteen. We tried it once in 2026 with mini golf for dessert. The scenery gets 4.8 stars; our form, fewer.",
       "trip": {"n":1,"years":[2026],"win":[]},
       "engine": { "alt": 270, "disc": true, "z0": 200, "gr": { "e0": -600, "n0": -600, "res": 2, "W": 600, "H": 600 } },
-      "scene": {}
+      "scene": { "fall": 0.3 }
     },
     {
       "key": "adgc", "hidden": true,
