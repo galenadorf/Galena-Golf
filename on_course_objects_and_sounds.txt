@@ -96,7 +96,7 @@ Sky and weather
 Ground-level scenery
   - Grass blades and tufts around the camera; in the deep rough, tan and amber fescue (Woodbine only) or dark green long rough (every other golf course).
   - Wildflowers: small daisies in drifts (white, yellow, pink, lilac, orange, pale blue).
-  - Tall reeds round ponds, creeks and ditches.
+  - Short, sparse reeds round ponds, creeks and ditches (clumps 0.9-1.7 m tall, one rough cell in 7 beside a pond and one in 12 beside a creek).
   - Trees from the lidar data; they block the ball. Broadleaf: the bigger half oaks (broad, deep green), the smaller half maples (compact, livelier
     green). Conifer: the bigger half northern pines (tall bare trunk, tufted crown), the smaller half blue Norwegian spruces (blue-green cones).
     Shrubs under 4 m.
