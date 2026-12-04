@@ -3497,7 +3497,7 @@ function buildRealTrees(C, grp) {
       let Rh = clamp(t.d / 2, 1.2, 8);
       if (!t.fill) { const dt = C.fieldAt(C.F.tee, t.X, t.Z), dg = C.fieldAt(C.F.green, t.X, t.Z); if (dt < -.3 || dg < -.3) return; Rh = Math.max(1, Math.min(Rh, Math.min(dt + 1, dg + 2))); }
       col.setHex(hv < .78 ? REAL_TREE_COLS[(hv / .78 * REAL_TREE_COLS.length) | 0] : LEAF_COLS[((hv - .78) / .22 * LEAF_COLS.length) | 0]);
-      if (RDC.dry) col.offsetHSL(-.032, -.07, .03);
+      if (RDC.dry) col.offsetHSL(-.032, -.07, .03); else fallTint(col, i);
       const ts = .34 + .05 * Rh;
       put(tr, t.X, y - .2, t.Z, ts, base + hh * .5, ts, tcol, ry);
       put(bl, t.X, cy, t.Z, Rh, hh, Rh, col, ry);
@@ -3645,7 +3645,8 @@ function buildRealTrees(C, grp) {
     );
     if (t.sp === 'oak') col.offsetHSL(-.01, -.03, -.05); else if (t.sp === 'maple') col.offsetHSL(.012, .06, .04); // oak: deeper green; maple: livelier, a touch yellower
     if (RDC.dry) col.offsetHSL(-.032, -.07, .03); // links: duller, slightly yellower foliage
-    else if (RDC.lush && t.kind !== 5 && t.kind !== 9 && t.kind !== 10 && t.kind !== 11) col.offsetHSL(.012, -.02, -.07); // Augusta: deep southern greens (oaks, magnolias)
+    else if (t.kind === 0 || t.kind === 8) fallTint(col, i);
+    if (RDC.lush && t.kind !== 5 && t.kind !== 9 && t.kind !== 10 && t.kind !== 11) col.offsetHSL(.012, -.02, -.07); // Augusta: deep southern greens (oaks, magnolias)
     const BL = BLOOM_COLS[t.kind], lf = BL ? col.clone() : null;   // a tree in flower: the whole crown takes the bloom's colour, the new leaves showing through
     if (BL) col.setHex(BL[(hv * 3) | 0]);
     const ts = t.kind ? .55 : .75 + R * .09, cy = y + th + .9 * R;
@@ -5266,6 +5267,7 @@ function clubSignTexture(lines) {
 }
 function buildClubhouse(C, grp, b, ch) {
   if (ch.style === 'memphis') return buildClubhouseMN(C, grp, b, ch);
+  if (CLUB_STYLES[ch.style]) return CLUB_STYLES[ch.style](C, grp, b, ch);   // a style a course's own file registers (scenes/chalet_hills.js: 'chalet')
   if (SC.clubhouse(C, grp, b, ch)) return;   // a style the course's own code draws (scenes/augusta.js: 'augusta')
   // (the fitted rectangle may come out either way round in this hole's frame: the long side is always the model's x)
   const long = b.w >= b.d, W = long ? b.w : b.d, D = long ? b.d : b.w, yb = b.lo - .8, Hw = 4.3, over = .6, parts = [];
@@ -5348,7 +5350,7 @@ function realBuildingMeshes(C, grp) {
   for (const b of realBuildings(C)) {
     if (ch && (ch.at ? near(b, ch.at, 15) : b.area > ch.minArea)) { buildClubhouse(C, grp, b, ch); continue; }
     if (SC.building(C, grp, b, near)) continue;   // one the course's own code draws (scenes/augusta.js: the cabins, and every smaller building a white cottage)
-    if (b.house) { houseParts(C, b, hp); continue; }
+    if (b.house) { (b.house.prairie ? prairieParts : houseParts)(C, b, hp); continue; }
     const g = new THREE.Group(), base = b.lo - .8, top = b.hi + b.h, wall = b.big ? wallA : wallB;
     const body = new THREE.Mesh(unitBox, wall); body.scale.set(b.w, top - base, b.d); body.position.y = (top + base) / 2; g.add(body);
     // the ridge runs along the long side
@@ -5382,6 +5384,7 @@ const HOUSE_ROOF = [0x3b3a38, 0x46413b, 0x2f3033, 0x4a4540, 0x3f3b36, 0x353536];
 const HOUSE_BRICK = [0x8e4a3a, 0x9a5641, 0x7f4536, 0xa0634c, 0x8a5a48, 0x95604f];
 const HOUSE_DOOR = [0x2f3a2c, 0x4a2a20, 0x1f2a36, 0x5a3a26, 0x23262a, 0x6b2a24];
 function houseSpec(b) {
+  if (RDC.scene.houses.style === 'prairie') return prairieSpec(b);
   const R = mulberry32(b.i * 7919 + 131), swap = b.w < b.d, W = swap ? b.d : b.w, D = swap ? b.w : b.d;
   const two = b.area > 200 && R() < .62, He = two ? 5.7 : 3.1, hip = R() < .68, pitch = .62 + R() * .22;
   const garage = W > 15 && D > 7 ? (R() < .72 ? 'side' : 'front') : null, gl = garage ? Math.min(7.6, W * .34) : 0, gEnd = R() < .5 ? -1 : 1;
@@ -5454,6 +5457,74 @@ function houseParts(C, b, out) {
   box(2.4, 2.2, .05, px, y0 + 1.1, -D / 2 - .03, trim); box(2.2, 2.0, .07, px, y0 + 1.05, -D / 2 - .05, glass);
   // brick chimney on the end away from the garage, through the eave, above the ridge
   if (H.chim) { const cx = mx - gEnd * (mW / 2 + .35), top = y0 + He + rise + .9; box(1.6, top - base, 1.0, cx, (top + base) / 2, -D * .1, H.brick); box(1.8, .2, 1.2, cx, top, -D * .1, 0x6a5a50); }
+}
+// ---- Prairie houses (scene.houses.style 'prairie': Chalet Hills). Northern Illinois Prairie School homes: long and low, a low-pitched hipped
+// roof with deep eaves and a light fascia, a roman-brick lower storey on a limestone sill band, stucco above it between dark wood bands,
+// ribbon windows in groups under the eaves, a broad low chimney through the ridge, a one-storey wing (garage) under its own low hip and a
+// square-piered entry porch. The back (patio doors, a wider ribbon) faces the course. Seeded by the building, as houseSpec.
+const PRAIRIE_STUCCO = [0xe6dbbd, 0xd9c99f, 0xcbbb92, 0xbdb48e, 0xd8cfb4, 0xc4a878, 0xe0d0aa, 0xb3ad8c];
+const PRAIRIE_BRICK = [0xa8784f, 0x8e5a3c, 0xb88a5a, 0x7a4a34, 0x9c6a48, 0xc09868];
+const PRAIRIE_ROOF = [0x4a4a44, 0x3e3a33, 0x55604f, 0x5a4535, 0x44494a, 0x6a4a3a];
+const PRAIRIE_TRIM = [0x3e2f22, 0x4a3a28, 0x5a4632, 0x34382c];
+function prairieSpec(b) {
+  const R = mulberry32(b.i * 7919 + 977), swap = b.w < b.d, W = swap ? b.d : b.w, D = swap ? b.w : b.d;
+  const two = b.area > 170 && R() < .72, He = two ? 5.9 : 3.3;
+  const gl = W > 14 && D > 7 ? Math.min(7.4, W * .33) : 0, gEnd = R() < .5 ? -1 : 1, mW = W - gl;
+  const pick = a => a[(R() * a.length) | 0];
+  return { prairie: true, swap, W, D, He, two, gl, gEnd, mW, rise: Math.min(2.3, (D / 2 + 1.1) * .3), over: 1.05 + R() * .3, sideLoad: R() < .6,
+    stucco: pick(PRAIRIE_STUCCO), brick: pick(PRAIRIE_BRICK), roof: pick(PRAIRIE_ROOF), trim: pick(PRAIRIE_TRIM), door: pick(HOUSE_DOOR),
+    porchOff: (R() - .5) * .3, chim: R() < .8, allBrick: R() < .25 };
+}
+function prairieParts(C, b, out) {
+  const H = b.house, { W, D, He, gl, gEnd, mW, rise, over } = H, base = b.lo - .8, y0 = b.hi + .05, sill = 0xd9d0b8, fascia = 0xece5d3, glass = 0x34424a;
+  const a = -b.rot * DEG + (H.swap ? Math.PI / 2 : 0), ca = Math.cos(a), sa = Math.sin(a);
+  const side = sg => polyQ(C.center, b.x + sa * sg * (D / 2 + 6), b.z + ca * sg * (D / 2 + 6), 600).d;
+  const rot = a + (side(1) < side(-1) ? Math.PI : 0);   // local +z is the front (the street side), the back faces the course
+  const T = new THREE.Matrix4().makeRotationY(rot).setPosition(b.x, 0, b.z);
+  const add = p => { p.m = T.clone().multiply(p.m || new THREE.Matrix4()); out.push(p); };
+  const box = (w, h, d, x, y, z, c) => add(lbx(w, h, d, x, y, z, c));
+  // a low hip with deep eaves, the eave edge picked out by a light fascia all round
+  const hip = (w, d, x, y, z, r, o) => {
+    add({ g: hipRoofGeo(w, d, r, o), c: H.roof, m: new THREE.Matrix4().makeTranslation(x, y, z) });
+    for (const sz of [-1, 1]) box(w + 2 * o + .1, .26, .14, x, y - .05, z + sz * (d / 2 + o), fascia);
+    for (const sx of [-1, 1]) box(.14, .26, d + 2 * o + .1, x + sx * (w / 2 + o), y - .05, z, fascia);
+  };
+  // one block: brick to the first-floor band (all of it on some houses), stucco above, a sill band, a dark band under the eaves
+  const block = (w, d, x, z, h) => {
+    const bt = H.allBrick ? y0 + h : Math.min(y0 + h - .4, y0 + (h > 4 ? 2.9 : 1.0));
+    box(w, bt - base, d, x, (base + bt) / 2, z, H.brick);
+    if (bt < y0 + h) box(w - .02, y0 + h - bt, d - .02, x, (bt + y0 + h) / 2, z, H.stucco);
+    box(w + .14, .18, d + .14, x, y0 + .8, z, sill);
+    if (h > 4) box(w + .1, .22, d + .1, x, y0 + 2.9, z, H.trim);
+    box(w + .08, .32, d + .08, x, y0 + h - .17, z, H.trim);
+  };
+  const mx = gl ? -gEnd * gl / 2 : 0, gx = gEnd * (W / 2 - gl / 2);
+  block(mW, D, mx, 0, He); hip(mW, D, mx, y0 + He, 0, rise, over);
+  // the wing: one storey, set back a little, its own low hip; the garage doors on its end or front, stained wood
+  if (gl) {
+    block(gl, D - 1.2, gx, -.6, 3.1); hip(gl, D - 1.2, gx, y0 + 3.1, -.6, Math.min(rise * .8, 1.6), over * .85);
+    if (H.sideLoad) { const ex = gx + gEnd * (gl / 2 + .03); for (const k of [-1, 1]) box(.07, 2.2, 2.6, ex, y0 + 1.1, -.6 + k * 1.55, 0x7a5a3a); }
+    else for (const k of [-1, 1]) box(2.6, 2.2, .07, gx + k * gl * .24, y0 + 1.1, D / 2 - 1.2 + .04, 0x7a5a3a);
+  }
+  // ribbon windows: a band of casements under the eaves (a dark mullion every 0.9 m), and grouped ones below
+  const ribbon = (x, y, z, w, h, sz) => {
+    box(w + .2, h + .2, .05, x, y, z, H.trim); box(w, h, .07, x, y, z + sz * .01, glass);
+    for (let k = 1, n = Math.max(2, Math.round(w / .9)); k < n; k++) box(.08, h, .1, x - w / 2 + k * w / n, y, z + sz * .02, H.trim);
+    box(w + .5, .12, .3, x, y - h / 2 - .14, z + sz * .1, sill);
+  };
+  const fz = D / 2 + .03, bz = -D / 2 - .03, top = y0 + He - .95, px = mx + H.porchOff * mW;
+  if (H.two) { ribbon(mx, top, fz, mW * .66, 1.2, 1); ribbon(mx, top, bz, mW * .72, 1.2, -1); }
+  else { ribbon(mx, y0 + 1.9, bz, mW * .6, 1.4, -1); }
+  for (const sx of [-1, 1]) { const x = px + sx * (mW * .22 + 1.2); if (Math.abs(x - mx) < mW / 2 - 1.6) ribbon(x, y0 + 1.75, fz, Math.min(3.6, mW * .2), 1.4, 1); }
+  if (H.two) ribbon(mx - mW * .2, y0 + 1.75, bz, mW * .3, 1.4, -1);
+  box(3.0, 2.2, .07, mx + mW * .18, y0 + 1.1, bz - .01, glass); box(3.2, 2.35, .05, mx + mW * .18, y0 + 1.15, bz, H.trim);   // the patio doors
+  // the entry porch: a slab, two square brick piers with limestone caps, a low hipped roof; the door behind
+  box(4.8, .2, 2.6, px, y0 + .05, D / 2 + 1.3, sill);
+  for (const sx of [-1, 1]) { box(.75, 2.5, .75, px + sx * 2.0, y0 + 1.25, D / 2 + 2.1, H.brick); box(.95, .2, .95, px + sx * 2.0, y0 + 2.6, D / 2 + 2.1, sill); }
+  hip(4.8, 2.6, px, y0 + 2.75, D / 2 + 1.3, .55, .55);
+  box(1.4, 2.5, .05, px, y0 + 1.25, fz, H.trim); box(1.0, 2.2, .07, px, y0 + 1.12, fz + .01, H.door);
+  // a broad, low chimney through the ridge with a stone cap
+  if (H.chim) { const cx = mx - gEnd * mW * .18, ct = y0 + He + rise + .7; box(2.4, ct - base, 1.1, cx, (ct + base) / 2, -D * .05, H.brick); box(2.8, .22, 1.5, cx, ct, -D * .05, sill); }
 }
 // the Vosges, the Black Forest and the Jura on the horizon, as the club describes the views from the Geissberg
 function realRanges(C, grp) {
@@ -5529,6 +5600,9 @@ function courseList(reg) {
    the scoreboards' real field and the crowd), loaded with the course's data and cached by sw.js like it. It fills in these hooks, which do nothing until
    then. Every hook checks for itself that its course is the one in play (RDC.scene, W.gallery, crowdOn), so code loaded for a course played earlier costs
    nothing on the next one. --- */
+// clubhouse styles registered by the courses' own files (scenes/<key>.js): style -> (C, grp, b, ch) => void. A registry, not a hook, so two course
+// files loaded in one session never overwrite each other
+const CLUB_STYLES = {};
 const SC = {
   buildScene(C, grp) { },                  // buildRealHole, after the props and buildings: the course's own scenery round the hole
   clubhouse(C, grp, b, ch) { return false; },   // buildClubhouse: true if the course drew this clubhouse style itself
@@ -5662,6 +5736,15 @@ const PAL = {
 const BEACH = rgbToHsl(...hexToRgb(0xecdcb4));
 const WHITE_SAND = [0xfbfaf5, 0xf2f1ec, 0xffffff];   // engine.whiteSand (Augusta): the bright white feldspar sand of its bunkers, in place of PAL's tan, on the ground, the yardage map and the splash
 const PAL_HSL = {}; for (const k in PAL) { const c = hexToRgb(PAL[k]); PAL_HSL[k] = rgbToHsl(c[0], c[1], c[2]); }
+// early fall (scene.fall: the share of broadleaves that have begun to turn, Chalet Hills): each chosen crown's green is blended a fifth to
+// under half of the way to a turning colour, mostly yellow-green and gold, some orange, now and then a red maple; seeded by the tree
+const FALL_COLS = [0xbdbb52, 0xd2b646, 0xe0a83e, 0xe0913c, 0xd8713e, 0xcc5640], _fallC = new THREE.Color();
+function fallTint(col, i) {
+  const f = RDC.scene.fall;
+  if (!f || hash2(i, 7, 3) >= f) return;
+  const h = hash2(i, 11, 5);
+  col.lerp(_fallC.setHex(FALL_COLS[(h * h * FALL_COLS.length) | 0]), .18 + .27 * hash2(i, 13, 2));
+}
 const LEAF_COLS = [0x7dbb5e, 0x8cc76a, 0x6fae57, 0x9acb6e, 0x79b86a];
 const W = { scene: null, cam: null, ren: null, sun: null, holeGroup: null, trees: [] };
 

@@ -431,9 +431,15 @@ OBJECTS
 -------
 White-tailed deer (`scene.deer` = .25) and squirrels (`scene.squirrels` = 3 per hole): the same animals and behaviour as at Stonehenge.
 
+Clubhouse (`scene.clubhouse.style` 'chalet', `scenes/chalet_hills.js`), after the user's photographs: a lodge in taupe board-and-batten siding on fieldstone under dark shingles. Front, toward the drive: a fieldstone wainscot, an entry porch on fieldstone piers with dark posts and its own gable carrying the club's logo, double doors, a paver walk, two dormers, and an octagonal turret of tall windows under an eight-sided spire. Back, toward 18's green and 1's tee: a fieldstone walk-out storey with windows under a timber deck the length of the building, fieldstone piers up to a black railing, tan umbrellas over the tables, a great-room gable that is glass to its peak, a smaller gable and a tall fieldstone chimney. Solid, as every building. Sizes are guesses from the photographs.
+
+Houses (`scene.houses.style` 'prairie'): every other building over 100 m2 (the subdivision's houses and condos inside the course, the neighbourhood to the west; the cart barn by the car park stays a plain building, `keep`) is a northern Illinois Prairie School house: a long, low hipped roof with deep eaves and a light fascia, a roman-brick lower storey on a limestone sill band (all brick on about a quarter), stucco above between dark wood bands, ribbon windows under the eaves, a broad low chimney, a one-storey garage wing under its own low hip, a square-piered entry porch; the back, with patio doors, faces the course. Colours, sizes and details seeded per house. 188 buildings: Overture Maps footprints, plus 8 roofs found on the aerial that Overture lacks.
+
+Early fall colour (`scene.fall` = .3): about 30 % of the broadleaf trees have begun to turn: each one's green blended a fifth to under half of the way to yellow-green or gold, some to orange, now and then a red maple. Seeded per tree, the same every visit.
+
 Side roads (out of bounds, looks only, no traffic): every OSM street near the course (`ALL_ROADS`), among them Rawson Bridge Road along the south edge and the subdivision's streets between the holes.
 
-NOT here: highway traffic, turkeys, gopher, banner plane, side-road cars, cart-path bridges, clubhouse model, parked carts, moving cart, hot dog, fountain, signs, songs.
+NOT here: highway traffic, turkeys, gopher, banner plane, side-road cars, cart-path bridges, parked carts, moving cart, hot dog, fountain, signs, songs.
 
 SOUNDS
 ------
@@ -443,9 +449,9 @@ SOUNDS
 SCENERY AND DATA
 ----------------
   - Water: 14 hand-painted ponds and lakes, the big lake in the middle (17's peninsula green, 18 along its west side, 9 down its east side).
-  - Trees: about 11,800, all broadleaf: crowns found on the 2023 aerial (leafy texture and colour, checked against the 2018 McHenry County lidar), split into single trees, then trees added and removed by hand. None stands on a green, tee, bunker or fairway.
+  - Trees: about 11,500, all broadleaf: crowns found on the 2023 aerial (leafy texture and colour, checked against the 2018 McHenry County lidar), split into single trees, then trees added and removed by hand. None stands on a green, tee, bunker or fairway.
   - Cart paths: found on the aerial and painted in by hand, about 10 km.
-  - Buildings: the OSM buildings on and beside the course (the clubhouse and the subdivision's houses), plain.
+  - Buildings: see the clubhouse and houses above. No tree stands in a house (287 detected trees on roofs were taken out).
   - Terrain: the USGS 1 m DEM (IL 4 County QL1 lidar, McHenry block flown 2018).
   - Practice: Woodbine's green and range.
 

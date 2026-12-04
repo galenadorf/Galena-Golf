@@ -4,8 +4,7 @@ Built on 2026-12-03 from scratch with the image-segmentation pass in tools/cours
 open water on the aerial; the generated greens, tees, fairways, bunkers and ponds are written as painted files). OpenStreetMap has only the course's outline
 (relation 15353142, unnamed): no holes, greens, tees or fairways, so its hole routing is A BEST GUESS from the aerial and the card (extra.json, written by
 chalet_holes.py), since checked against the club's scorecard route map and caddy book. Every layer was then corrected by hand on the per-layer review
-pictures (review_edit.py, review_read.py), the deep rough painted there too, and on 2026-12-03 it became a full course in courses/courses.json (the user's
-decision to publish it). The segmentation model's raw output stays on this machine (out/, ~/golfseg/).
+pictures (review_edit.py, review_read.py), the deep rough painted there too, and on 2026-12-03 it became a full course in courses/courses.json.
 
 (The first build under this key, earlier on 2026-12-03, was by mistake Foxford Hills Golf Course, the next course south; it was replaced entirely.
 Its files are kept in ~/golfseg/foxford_hills_backup/.)
@@ -59,4 +58,8 @@ SMOOTH_MORE = True
 FINAL_ROUND = dict(fair=(3, 3), water=(2.5, 0), fescue=(3, 1.5), bound=(3, 3))
 SMOOTH_PAINTED = True
 FINAL_SMOOTH = dict(fair=2.0, fescue=(2.5, 1.5), sand=1.0)   # build.py: a last area-keeping smoothing of the finished fairways, deep rough and bunkers (sigma m), as Woodbine, ER South and Stonehenge
+# houses along the holes: Overture Maps footprints (buildings_overture.py), every one the holes can see (the game draws buildings up to 240 m round a hole)
+OVERTURE_REACH = 300
+OVERTURE_MIN_M2 = 40
+ROOF_TRAIN = (-520, -400, 100, 470)   # buildings_detect.py: the subdivision inside the course, where Overture has every house: what the roof finder learns from
 MARKERS = {'w': ('white', 0xeeeeee), 'y': ('blue', 0x2f6fd0), 'b': ('black', 0x26282b), 'r': ('gold', 0xd9b23a)}
