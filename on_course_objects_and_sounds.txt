@@ -452,7 +452,7 @@ SOUNDS
 
 SCENERY AND DATA
 ----------------
-  - Water: 14 hand-painted ponds and lakes, the big lake in the middle (17's peninsula green, 18 along its west side, 9 down its east side).
+  - Water: 14 hand-painted ponds and lakes, the big lake in the middle (17's peninsula green, 18 along its west side, 9 down its east side). Their water sits 0.3 m lower under the banks (`waterDrop`), so the shores meet the painted outlines. No reeds on 6's pond in front of the tee (`noReeds`).
   - Trees: about 11,500, all broadleaf: crowns found on the 2023 aerial (leafy texture and colour, checked against the 2018 McHenry County lidar), split into single trees, then trees added and removed by hand. None stands on a green, tee, bunker or fairway.
   - Cart paths: found on the aerial and painted in by hand, about 10 km.
   - Buildings: see the clubhouse and houses above. No tree stands in a house (287 detected trees on roofs were taken out).

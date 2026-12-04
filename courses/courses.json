@@ -146,7 +146,7 @@
       "about": "Chalet Hills Golf Club (Cary, Illinois) is played from the white tees. The course outline from © OpenStreetMap contributors (ODbL); greens, tees, fairways, bunkers, water, cart paths, deep rough and trees drawn over the 2023 aerial and corrected by hand, the hole routing from the club’s scorecard map and caddy book; buildings from Overture Maps (ODbL, CDLA Permissive 2.0); the ground from the USGS 3DEP 1 m elevation model (McHenry County lidar, 2018).",
       "blurb": "Ken Killian's 1995 layout winds through woods, wetlands and backyards in Cary, around a big lake: an island green at 17, and 9 and 18 sharing one kidney-shaped green. A par 73 of 6,898 yards from the tips (73.8/140). Galena!!! was conceived here. Brian, Nick, Andy and Kalle were late to the tee because Brian had explosive diarrhea in the clubhouse, then he refused every cigar all round and wouldn't say why. He proposed to Jenny that night and told us the next day. The trip has been annual ever since.",
       "code": true,
-      "engine": { "alt": 232, "waterDrop": 0.3, "fescue": true, "longRough": true, "paintedDeep": true, "z0": 200, "gr": { "e0": -900, "n0": -800, "res": 2, "W": 900, "H": 800 } },
+      "engine": { "alt": 232, "waterDrop": 0.3, "noReeds": [{ "hole": 6, "e": 168, "n": -181, "r": 22 }], "fescue": true, "longRough": true, "paintedDeep": true, "z0": 200, "gr": { "e0": -900, "n0": -800, "res": 2, "W": 900, "H": 800 } },
       "scene": {
         "clubhouse": { "style": "chalet", "at": [-26, -481], "front": [-30, -520] },
         "houses": { "style": "prairie", "minArea": 100, "keep": [[-80, -548]] },

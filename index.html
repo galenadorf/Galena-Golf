@@ -4251,7 +4251,8 @@ function buildRealDecor(C, grp) {
       cr = new THREE.Color(),
       Sr = new THREE.Vector3(),
       RC = RDC.dry ? [0xb3a85f, 0xa39a52, 0x93a05a, 0xc2b36d] : [0x7f9e4c, 0x8eae5a, 0x6c8c44, 0xa5b96c],
-      FGr = C.fg;
+      FGr = C.fg,
+      clear = RDC.noReeds;
     for (const p of C.ponds) {
       const { i0, j0, ww, hh, sd } = p.win,
         pr = RDC.lush ? 0 : p.creek ? .16 : .3; // Augusta: neatly mown banks, no reeds
@@ -4268,8 +4269,10 @@ function buildRealDecor(C, grp) {
           Mr.makeRotationY(r() * TAU);
           Mr.scale(Sr.set(ws, hs, ws));
           Mr.setPosition(x, Math.max(C.h(x, z), p.lv) - .05, z);
-          reeds.setMatrixAt(reeds.count, Mr);
           cr.setHex(RC[(r() * RC.length) | 0]);
+          // engine.noReeds [{hole, e, n, r}]: no reeds within r m of that course point on that hole (after the dice, so the rest do not move)
+          if (clear && clear.some(q => q.hole === C.idx + 1 && Math.hypot(C.enu(x, z)[0] - q.e, C.enu(x, z)[1] - q.n) < q.r)) continue;
+          reeds.setMatrixAt(reeds.count, Mr);
           reeds.setColorAt(reeds.count, cr);
           reeds.count++;
         }
@@ -4277,6 +4280,7 @@ function buildRealDecor(C, grp) {
     reeds.instanceMatrix.needsUpdate = true;
     reeds.instanceColor.needsUpdate = true;
     reeds.castShadow = false;
+    reeds.name = 'reeds';
     grp.add(reeds);
   }
   buildAzaleas(C, grp);
