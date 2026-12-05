@@ -9487,6 +9487,10 @@ function acTrack(a) {
   a.createBufferSource = wrap(a.createBufferSource); a.createOscillator = wrap(a.createOscillator);
 }
 function acIdle(now) {
+  // never while a shot is being played (the swing, the flight and roll, the walk to the next spot): a ball can roll for longer than ACT_IDLE in
+  // silence, and a sleeping context wakes slowly (100-500 ms on iOS, more over Bluetooth), which made the cup drop or splash play late. Sleep is
+  // counted from when the shot is over.
+  if (G.state === 'flight' || G.state === 'settle' || SW.phase === 'back' || SW.phase === 'down') { ACT.until = Math.max(ACT.until, now); return; }
   const a = AC; if (!a || ACT.sleep || a.state !== 'running' || ACT.loops.size || SONG.on || CARTM.on || now < ACT.until + ACT_IDLE) return;
   ACT.sleep = true; try { const p = a.suspend(); if (p && p.catch) p.catch(() => { }); } catch (e) { }
 }
