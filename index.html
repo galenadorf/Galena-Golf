@@ -10669,7 +10669,7 @@ function resumeRound(course) {
     const q = mid.shot, L = q.L;
     placeBall(q.x, q.z, q.teed); if (mid.club != null) G.club = mid.club; if (mid.yaw != null) G.yaw = mid.yaw;
     const res = simulateShot(G.C, { x: G.ball.x, y: G.ball.y + (G.teed ? .03 : 0), z: G.ball.z, v: L.v, w: L.w, bs: L.biteSpin, disc: L.disc, wind: L.putt ? null : G.wind, putt: !!L.putt, flag: !L.putt });
-    G.lastShot = { C: G.C, hole: G.hole, x: G.ball.x, z: G.ball.z, teed: G.teed, L, res }; SW.last = L; SW.phase = 'done';
+    G.lastShot = { C: G.C, hole: G.hole, x: G.ball.x, z: G.ball.z, teed: G.teed, yaw: G.yaw, L, res }; SW.last = L; SW.phase = 'done';
     const t = Math.min(q.playT, Math.max(0, res.duration - .05)); let ei = 0; while (ei < res.events.length && res.events[ei].t <= t) ei++;
     G.shot = { L, res, ei, finished: false, summary: q.summary || '' };
     const cp = new THREE.Vector3(), lk = new THREE.Vector3(), v = L.v; addressCamFor(cp, lk, G.ball.x, G.ball.y, G.ball.z, Math.atan2(v[0], -v[2]), !!L.putt, G.teed);
@@ -11199,7 +11199,7 @@ function impact(tImp) {
   G.prev = { x: G.ball.x, z: G.ball.z, teed: G.teed };
   const res = simulateShot(G.C, { x: G.ball.x, y: G.ball.y + (G.teed ? .03 : 0), z: G.ball.z, v: L.v, w: L.w, bs: L.biteSpin, disc: L.disc, wind: L.putt ? null : G.wind, putt: !!L.putt, flag: !L.putt });
   if (G.teed && !L.putt && W.life && W.life.plane) W.life.plane.maybeSpawn(res);
-  G.lastShot = { C: G.C, hole: G.hole, x: G.ball.x, z: G.ball.z, teed: G.teed, L, res };
+  G.lastShot = { C: G.C, hole: G.hole, x: G.ball.x, z: G.ball.z, teed: G.teed, yaw: G.yaw, L, res };
   G.shot = {
     L,
     res,
@@ -11434,8 +11434,10 @@ function replayLast() {
   document.body.classList.remove('swing'); document.body.classList.add('flight', 'replay'); $('done').classList.remove('on'); $('readout').classList.remove('on');
   G.shot = { L: R.L, res: R.res, ei: 0, finished: true, replay: true, summary: '' };
   if (G.rig) { G.rig.arr = null; G.rig.launch = null; }
-  // the address view of the shot, held for two seconds before the ball is struck
-  const v = R.L.v, yaw = Math.atan2(v[0] != null ? v[0] : v.x, -(v[2] != null ? v[2] : v.z)), a = new THREE.Vector3(), lk = new THREE.Vector3();
+  // the address view of the shot, held for two seconds before the ball is struck; the follow camera (aimDir) then chases the ball
+  // down the line the shot was aimed on, as it did when it was hit, not the aim from where the ball lies now
+  const v = R.L.v, yaw = R.yaw != null ? R.yaw : Math.atan2(v[0] != null ? v[0] : v.x, -(v[2] != null ? v[2] : v.z)), a = new THREE.Vector3(), lk = new THREE.Vector3();
+  G.yaw = yaw;
   addressCamFor(a, lk, G.ball.x, G.ball.y, G.ball.z, yaw, !!R.L.putt, R.teed);
   W.cam.position.copy(a); G.camLook.copy(lk); W.cam.lookAt(lk); camSnap();
   W.tracerT0 = performance.now(); resetTrail(); W.tracer.visible = true; W.tracer.material.opacity = .8;
