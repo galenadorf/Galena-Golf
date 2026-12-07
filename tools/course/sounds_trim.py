@@ -26,6 +26,9 @@ Cow_01..03.m4a -> sounds/cow1..3.mp3: the cows in the woods at Eagle Ridge South
 Ball_hitting_scoreboard.m4a -> sounds/clang.mp3: a ball striking a steel scoreboard (`SFX.clang`, every leader board and scoreboard prop). The 2 s of room noise before
 the strike is cut so the file starts 2 ms before the hit (the game plays it the moment the ball meets the board); the ring is kept to where it falls 40 dB under the
 peak, with a 0.6 s fade into it; stereo mixed to mono, 32 kHz, 80 kbps, peak -3 dBFS (the game scales the level and length by how hard the ball hits).
+Confetti.m4a -> sounds/confetti.mp3: the confetti (a birdie or better, `SFX.confetti`): a party popper's pop, then the paper fluttering down for about 3 s. Trimmed like
+the strikes, but it starts 1 ms before the pop (so it sounds the moment the confetti flies), stereo mixed to mono, 96 kbps, peak -3 dBFS (the game plays it at CONFETTI_VOL).
+Splash.m4a -> sounds/splash.mp3: a ball landing in water (`SFX.splash`, every course), made the same way (it starts 1 ms before the splash), played at SPLASH_VOL.
 Rerun after replacing a recording; commit sounds/ (the game loads it, sw.js caches it)."""
 import os
 import sys
@@ -276,6 +279,24 @@ def scoreboard():
     print(f'Ball_hitting_scoreboard -> sounds/clang.mp3  kept {a / SR:.3f}-{b / SR:.2f} s  ({len(y) / sr:.2f} s, {os.path.getsize(d) / 1024:.1f} KB)')
 
 
+def onset(name, dst):
+    """sounds_raw/<name>.m4a -> sounds/<dst>.mp3, played the moment its event happens: it starts 1 ms before the hit (the first sample over -40 dB of
+    the peak, not trim's 12 ms) and ends as trim's does; mono, 96 kbps, peak -3 dBFS"""
+    p = os.path.join(SOUNDS_RAW, name + '.m4a')
+    if not os.path.exists(p):
+        print('missing', p); return
+    x = load(p); _, _, b = trim(x)
+    a = max(0, int(np.nonzero(np.abs(x) > np.abs(x).max() * 10 ** (-40 / 20))[0][0]) - int(.001 * SR))
+    y = x[a:int(b * SR)].copy(); f = int(.02 * SR); y[-f:] *= np.linspace(1, 0, f) ** 2; y[:int(.001 * SR)] *= np.linspace(0, 1, int(.001 * SR))
+    y = y / np.abs(y).max() * 10 ** (-3 / 20)
+    d = os.path.join(DEST, dst + '.mp3'); write(y, d)
+    print(f'{name} -> sounds/{dst}.mp3  kept {a / SR:.2f}-{b:.2f} s  ({len(y) / SR:.1f} s, {os.path.getsize(d) / 1024:.1f} KB)')
+
+
+def onset_sounds():
+    onset('Confetti', 'confetti')
+    onset('Splash', 'splash')
+
 def main():
     music()
     cartmusic()
@@ -288,6 +309,7 @@ def main():
     trucks()
     cows()
     scoreboard()
+    onset_sounds()
     os.makedirs(DEST, exist_ok=True)
     for src, dst in MAP.items():
         p = os.path.join(SOUNDS_RAW, src + '.m4a')

@@ -152,14 +152,14 @@ Hitting things
   - Tree branches the ball passes through: a leaf rustle, "Through the branches".
   - A tree trunk: a dull thunk, "Off the trunk!".
   - A tree crown or building wall: a short crack, "Timber! Clipped the trees" (or the building's own note).
-  - Water: a splash (noise burst), each time the ball enters water; with a random splash note ("Fed the fish!" etc.).
+  - Water: a splash (a recording, sounds/splash.mp3, about 1.5 s), each time the ball enters water; with a random splash note ("Fed the fish!" etc.).
   - Flagstick: a short metallic ping, "Off the flagstick!" / "...and in!". Cup rim and lip-out: no sound (a lip-out only shows "Lip out · too firm").
   - Holed on a golf course: the recorded cup sound (sounds/cup.mp3) as the ball drops, then the "In the hole!" card (no chime)
     ("In the chains!" on a disc course; no cup recording there, the chain shower is the sound). If the shot is skipped the cup sound still plays.
   - Putting green practice: the cup sound on every holed putt (no chime).
   - Record cards (New personal / world record, Record beaten): the same four-note chime with confetti.
-  - Confetti (a birdie, a hole in one, a record card): two party-popper pops, then about 2.5 s of paper fluttering down (synthesised: a patter of tiny crinkles
-    in filtered noise, thinning out as the pieces land). Every time the confetti flies (but silent on the home screens: a Record beaten card there); none with the feathers. The gimme card has no confetti.
+  - Confetti (a birdie, a hole in one, a record card): a recording (sounds/confetti.mp3): a party popper's pop the moment the confetti flies, then about 3 s
+    of paper fluttering down (silent until the file has loaded). Every time the confetti flies (but silent on the home screens: a Record beaten card there); none with the feathers. The gimme card has no confetti.
   - A ball that hits an animal, the plane or a cart: see each course (rustle for deer and birds, a yelp for a coyote, a moo for a cow, gobble for a turkey, squeak for a gopher, squirrel or the
     hot dog, thunk for the plane, the paraglider and a golf cart).
 Interface

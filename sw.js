@@ -34,6 +34,8 @@ const CORE = [
   'sounds/putter.mp3',
   'sounds/cup.mp3',
   'sounds/clang.mp3',
+  'sounds/confetti.mp3',
+  'sounds/splash.mp3',
   'sounds/strike_fallback.mp3',
   'sounds/cup_fallback.mp3',
   'img/club_wood.webp',

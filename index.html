@@ -1425,7 +1425,11 @@ function simulateShot(C, o) {
     } else {
       // rolling
       const surf = C.surf(x, z);
-      if (surf === S.WATER) { res.water = true; y = C.wl ? C.wl(x, z) : y; ev.push({ t, type: 'splash', x, y, z, s: Math.hypot(vx, vz) }); fr.push(t, x, y, z, 2); break; }
+      if (surf === S.WATER) {
+        // (beyond the hole's lattice the class map's water has no level, C.wl -1e9: the ball stays where it lies)
+        res.water = true; const wl = C.wl ? C.wl(x, z) : -1e9; if (wl > -1e8) y = wl;
+        ev.push({ t, type: 'splash', x, y, z, s: Math.hypot(vx, vz) }); fr.push(t, x, y, z, 2); break;
+      }
       const sfr = SURF_WX[surf];
       C.grad(x, z, _g2);
       // engine.steepRoll (Augusta): firm turf holds a ball on a steep hillside, which a fixed rolling friction cannot: past STEEP_FROM the friction grows with the grade
@@ -1783,7 +1787,7 @@ function simulateDisc(C, o) {
   const fr = [0, x, y, z, 0], att = [phi], ev = [], res = { holed: false, water: false, ob: false }, sx = x, sz = z, y0 = y;
   let t = 0, step = 0, mode = 0, apex = y, land = null, lastDry = [x, z], lastTree = -1, lastTreeT = -9, cageT = -9;
   const cup = C.cup && !C.noCup ? C.cup : null;
-  const splash = () => { res.water = true; y = C.wl(x, z); ev.push({ t, type: 'splash', x, y, z, s: Math.hypot(vx, vy, vz) }); fr.push(t, x, y, z, 2); att.push(phi); };
+  const splash = () => { res.water = true; const wl = C.wl(x, z); if (wl > -1e8) y = wl; ev.push({ t, type: 'splash', x, y, z, s: Math.hypot(vx, vy, vz) }); fr.push(t, x, y, z, 2); att.push(phi); };
   while (t < maxT) {
     if (mode === 0) {
       const gy = C.h(x, z), ws = clamp((y - gy) / 10, .3, 1.15);
@@ -2065,7 +2069,8 @@ function edtSq(mask, W, H) {
 const GC = { ready: false };
 // a 2 m class map of the whole course: colours the terrain beyond the hole's own fields and answers surface queries there
 const GCL = { OUT: 0, ROUGH: 1, FAIR: 2, GREEN: 3, TEE: 4, SAND: 5, WATER: 6, PATH: 7, WOOD: 8, RANGE: 9, FESCUE: 10 };
-const GCL_S = [S.DEEP, S.ROUGH, S.FAIR, S.GREEN, S.TEE, S.SAND, S.DEEP, S.PATH, S.DEEP, S.FIRST, S.DEEP];
+// (water beyond a hole's lattice is drawn as water by the class map, farColor, so it plays as water too: before 2026-12-06 it was deep rough)
+const GCL_S = [S.DEEP, S.ROUGH, S.FAIR, S.GREEN, S.TEE, S.SAND, S.WATER, S.PATH, S.DEEP, S.FIRST, S.DEEP];
 const HW_STEP = 3; // m between the highway's resampled points
 const GR = { e0: -1300, n0: -760, res: 2, W: 1300, H: 760 };
 function realPrep() {
@@ -9461,7 +9466,9 @@ function poolNext(P, now) {
 }
 const poolReady = P => P.k && SND['s_' + P.k] ? 's_' + P.k : null;
 function poolUsed(P) { delete SND['s_' + P.k]; P.last = P.k; P.k = null; poolNext(P, performance.now()); }   // (a sound that is playing keeps its own hold on the buffer)
-const SND_FILES = ['driver', 'wood', 'iron', 'wedge', 'putter', 'cup', 'plane', 'eagle', 'clang'];
+const CONFETTI_VOL = .55;   // the confetti recording (peak -3 dBFS): its pop about as loud as the old synthesised one's was
+const SPLASH_VOL = .6;   // the splash recording (peak -3 dBFS)
+const SND_FILES = ['driver', 'wood', 'iron', 'wedge', 'putter', 'cup', 'plane', 'eagle', 'clang', 'confetti', 'splash'];
 function play(name, rate, vol, lp, delay) {
   if (!settings.sound || !SND[name]) return false; const a = audio(); if (!a) return false;
   const s = a.createBufferSource(); s.buffer = SND[name]; s.playbackRate.value = rate || 1; const g = a.createGain(); g.gain.value = vol == null ? 1 : vol; let n = s;
@@ -10362,8 +10369,10 @@ const SFX = {
     [0, .07, .12].forEach((d, i) => tone(1500 - i * 220, .045, 'square', .05, null, d));
     tone(230, .28, 'sine', .3, 130, .17);
   },
+  // a ball landing in water: the recording (sounds/splash.mp3, the user's own, from tools/course/sounds_trim.py; it starts 1 ms before the splash),
+  // at SPLASH_VOL. Silent until the file has loaded.
   splash() {
-    noiseBurst(.55, .3, 650, .5);
+    play('s_splash', 1, SPLASH_VOL);
   },
   // the truck's recorded sound (sounds/truckhorn.mp3 or truckrumble.mp3, one picked at random); k = loudness 0..1
   honk(k) {
@@ -10523,33 +10532,10 @@ const SFX = {
   chime() {
     [523, 659, 784, 1047].forEach((f, i) => tone(f, .4, 'sine', .13, null, i * .09));
   },
-  // the confetti (a birdie or better): two party-popper pops, then the paper fluttering down for about 2.5 s (synthesised: a dense patter
-  // of tiny crinkles in filtered noise, thinning out as the pieces land; the buffer is made once per audio context)
+  // the confetti (a birdie or better): the recording (sounds/confetti.mp3, the user's own, from tools/course/sounds_trim.py: a party popper's pop,
+  // then the paper fluttering down for about 3 s; it starts 1 ms before the pop), at CONFETTI_VOL. Silent until the file has loaded.
   confetti() {
-    if (!settings.sound) return;
-    const a = audio(); if (!a) return;
-    [0, .13].forEach((dl, i) => {
-      noiseBurst(.07, (.32 - i * .08) * .75, 1800, .6, dl);
-      tone(140 - i * 20, .09, 'sine', (.22 - i * .05) * .75, 60, dl);
-    });
-    if (!SFX.paperBuf || SFX.paperCtx !== a) {
-      const sr = a.sampleRate, D = 2.6, len = Math.floor(sr * D), buf = a.createBuffer(1, len, sr), ch = buf.getChannelData(0);
-      for (let k = 0; k < 900; k++) {
-        // crinkles crowd the first second and thin out after: start time drawn toward the front
-        const t0 = .06 + Math.pow(Math.random(), 1.7) * (D - .25),
-          dur = .004 + Math.random() * .014,
-          amp = (.25 + Math.random() * .75) * (1 - t0 / D * .65),
-          i0 = Math.floor(t0 * sr),
-          n = Math.floor(dur * sr);
-        for (let j = 0; j < n && i0 + j < len; j++) ch[i0 + j] += (Math.random() * 2 - 1) * amp * Math.exp(-j / (n * .35));
-      }
-      for (let i = 0; i < len; i++) ch[i] = Math.max(-1, Math.min(1, ch[i] * .6 + (Math.random() * 2 - 1) * .03 * (1 - i / len)));
-      SFX.paperBuf = buf; SFX.paperCtx = a;
-    }
-    const src = a.createBufferSource(), hp = a.createBiquadFilter(), bp = a.createBiquadFilter(), g = a.createGain();
-    src.buffer = SFX.paperBuf; hp.type = 'highpass'; hp.frequency.value = 1500; bp.type = 'peaking'; bp.frequency.value = 4200; bp.gain.value = 5; bp.Q.value = .8;
-    g.gain.value = .165;
-    src.connect(hp).connect(bp).connect(g).connect(a.destination); src.start(a.currentTime + .05);
+    play('s_confetti', 1, CONFETTI_VOL);
   },
   pin() {
     tone(1900, .05, 'triangle', .09);
