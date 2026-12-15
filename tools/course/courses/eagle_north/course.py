@@ -43,6 +43,9 @@ RELIEF_OFF_WATER = True   # build.py leaves the lidar relief off the ponds, cree
 # The rough, deep rough (no fescue: the game makes it from the distance to play), trees, water, cart paths, boundary and props are
 # left as OSM and the lidar give them.
 PAINT = ('fairway', 'green', 'tee', 'bunker', 'tee_dot')
+# fairways join their greens by a 6 m closing, not the convex hull: the hull ran straight lines past the greenside bunkers (2026-12-15);
+# the real approaches are painted lime on the pair pictures (hole_pairs.py)
+FAIRWAY_LINK_CLOSE = 6
 # the game's four tee-marker slots: w is the set played, y/b/r the others (tee set, marker colour)
 TREES_OFF_TEES_GREENS = True   # build.py takes any tree out of a tee box or off a green (17th green, 18th tees, 11th white tee)
 

@@ -132,6 +132,8 @@ def main():
             cforest += parts
             notes.append(f'hole {hn}: conifer stand painted -> {len(parts)} area(s), {sum(g.area for g in parts):.0f} m2')
         for col, amin in (((255, 0, 255), 20), ((0, 128, 0), 150)):
+            if col == (0, 128, 0) and os.environ.get('GREEN_IS_TREE'):   # hole_pairs.py on a course with no painted deep rough: green is always a tree
+                continue
             k = ch & (np.abs(a_ - np.array(col)).sum(2) <= 30)
             if k.sum() < 50:
                 continue

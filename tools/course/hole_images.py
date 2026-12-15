@@ -298,7 +298,9 @@ class Course:
         return Image.fromarray(np.moveaxis(a, 0, -1).astype('uint8'), 'RGB').convert('RGBA')
 
     # -- hole
-    def render(self, hi, outdir, own_only=False):
+    def render(self, hi, outdir, own_only=False, box=None, scale=None, bare=False):
+        """box (e0, n0, e1, n1) and scale (px per m) override the frame worked out from the hole; bare leaves out the numbers, captions,
+        north arrow, E/N labels and scale bar (hole_pairs.py turns the map and draws its own, upright)."""
         rd = self.rd
         h = rd['holes'][hi]
         line = [tuple(p) for p in h['line']]
@@ -312,6 +314,10 @@ class Course:
         if n1 - n0 < 220:
             c = (n0 + n1) / 2; n0, n1 = c - 110, c + 110
         sc = min(3.5, 2000 / max(e1 - e0, n1 - n0))
+        if box:
+            e0, n0, e1, n1 = box
+        if scale:
+            sc = scale
         F = Frame((e0, n0, e1, n1), sc)
         EXT = 40
         FX = Frame((e0 - EXT, n0 - EXT, e1 + EXT, n1 + EXT), sc)   # extended frame for the rule-based rasters
@@ -652,19 +658,21 @@ class Course:
         fills = Image.merge('RGBA', (r_, g_, b_, a_.point(lambda v: int(v * FILL_K))))   # fills more transparent, outlines stay solid
         img.alpha_composite(fills)
         img.alpha_composite(lines)
-        img.alpha_composite(labels)
+        if not bare:
+            img.alpha_composite(labels)
         # north arrow + scale bar on the map
-        d = ImageDraw.Draw(img)
-        d.polygon([(F.W - 40, 22), (F.W - 28, 58), (F.W - 40, 50), (F.W - 52, 58)], fill=(255, 255, 255, 255), outline=(0, 0, 0, 255))
-        d.text((F.W - 40, 70), 'N', font=font(18, True), fill=(255, 255, 255, 255), anchor='mm', stroke_width=2, stroke_fill=(0, 0, 0, 255))
-        for e in np.arange(gx0, F.e1, 50):
-            d.text(((e - F.e0) * S + 3, F.H - 16), f'E{int(e)}', font=font(11), fill=(255, 255, 255, 230), stroke_width=1, stroke_fill=(0, 0, 0, 255))
-        for n in np.arange(math.ceil(F.n0 / 50) * 50, F.n1, 50):
-            d.text((3, (F.n1 - n) * S - 14), f'N{int(n)}', font=font(11), fill=(255, 255, 255, 230), stroke_width=1, stroke_fill=(0, 0, 0, 255))
-        bx, by = 20, F.H - 40
-        d.rectangle([bx - 6, by - 26, bx + 50 * S + 6, by + 8], fill=(0, 0, 0, 150))
-        d.line([(bx, by), (bx + 50 * S, by)], fill=(255, 255, 255, 255), width=4)
-        d.text((bx + 25 * S, by - 12), '50 m', font=font(14, True), fill=(255, 255, 255, 255), anchor='mm')
+        if not bare:
+            d = ImageDraw.Draw(img)
+            d.polygon([(F.W - 40, 22), (F.W - 28, 58), (F.W - 40, 50), (F.W - 52, 58)], fill=(255, 255, 255, 255), outline=(0, 0, 0, 255))
+            d.text((F.W - 40, 70), 'N', font=font(18, True), fill=(255, 255, 255, 255), anchor='mm', stroke_width=2, stroke_fill=(0, 0, 0, 255))
+            for e in np.arange(gx0, F.e1, 50):
+                d.text(((e - F.e0) * S + 3, F.H - 16), f'E{int(e)}', font=font(11), fill=(255, 255, 255, 230), stroke_width=1, stroke_fill=(0, 0, 0, 255))
+            for n in np.arange(math.ceil(F.n0 / 50) * 50, F.n1, 50):
+                d.text((3, (F.n1 - n) * S - 14), f'N{int(n)}', font=font(11), fill=(255, 255, 255, 230), stroke_width=1, stroke_fill=(0, 0, 0, 255))
+            bx, by = 20, F.H - 40
+            d.rectangle([bx - 6, by - 26, bx + 50 * S + 6, by + 8], fill=(0, 0, 0, 150))
+            d.line([(bx, by), (bx + 50 * S, by)], fill=(255, 255, 255, 255), width=4)
+            d.text((bx + 25 * S, by - 12), '50 m', font=font(14, True), fill=(255, 255, 255, 255), anchor='mm')
 
         # ---- legend
         H0 = 64
