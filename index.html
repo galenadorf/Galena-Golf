@@ -9879,7 +9879,7 @@ function mpInput() {
   if (G.state === 'address' && SW.phase !== 'done') { const d = dotScreen(); dot = [(d.x - UI.faceCX) / f.hw, (d.y - UI.faceCY) / f.hh]; }
   else if (SW.mark) dot = [(SW.mark.x - UI.faceCX) / f.hw, (SW.mark.y - UI.faceCY) / f.hh];
   const L = SW.last, r3 = v => Math.round(v * 1000) / 1000;
-  const d = { ph: SW.phase, p: r3(SW.p || 0), pm: r3(SW.pMax || 0), el: SW.phase === 'back' ? Math.round(now - SW.t0) : 0, tb: Math.round((SW.tTop || 0) - (SW.t0 || 0)), td: SW.phase === 'down' ? Math.round(now - SW.tTop) : 0,
+  const d = { ph: SW.phase, p: r3(SW.p || 0), pm: r3(SW.pMax || 0), el: SW.phase === 'back' ? Math.round(now - SW.t0) : 0, tb: Math.round((SW.tTop || 0) - (SW.t0 || 0)), td: SW.phase === 'down' ? Math.round(now - downFrom()) : 0,
     club: G.club, st: G.state, dot: dot && dot.map(r3), rt: Math.round(now - (SW.resultT || 0)), chip: G.chip ? [r3(G.chip.p), Math.round(G.chip.d)] : null, pr: G.puttRange,
     last: L ? { loc: L.loc, shape: L.shape, q: L.qualityLevel, ratio: L.ratio, smash: L.smash, tg: L.tempoGrade, putt: !!L.putt, bs: L.ballSpeed } : null };
   try { c.publish(mpT('i/' + MP.id), JSON.stringify(d)); } catch (e) { }
@@ -9893,7 +9893,7 @@ function mpDrawRemote(now) {
   try {
     if (fresh) {
       SW.map = null; SW.phase = R.ph; SW.p = R.p; SW.pMax = R.pm; SW.id = R.ph === 'back' || R.ph === 'down' ? 1 : null; SW.path = null; SW.trail = []; SW.thumb = false; SW.sid = null;
-      if (R.ph === 'back') SW.t0 = now - R.el; else if (R.ph === 'down') { SW.tTop = now - R.td; SW.t0 = SW.tTop - R.tb; }
+      if (R.ph === 'back') SW.t0 = now - R.el; else if (R.ph === 'down') { SW.tTop = now - R.td; SW.hold = 0; SW.t0 = SW.tTop - R.tb; }
       SW.resultT = now - R.rt;
       SW.last = R.last ? { loc: R.last.loc, shape: R.last.shape, qualityLevel: R.last.q, ratio: R.last.ratio, smash: R.last.smash, tempoGrade: R.last.tg, putt: R.last.putt, ballSpeed: R.last.bs } : null;
       if (CLUBS[R.club]) G.club = R.club; G.chip = R.chip ? { p: R.chip[0], d: R.chip[1] } : null; if (R.pr) G.puttRange = R.pr;
@@ -10557,7 +10557,7 @@ const G = {
 const SW = {
   phase: 'idle', p: 0, pMax: 0, t0: 0, tTop: 0, startY: 0, lastY: 0, lastT: 0, vel: 0, speedN: 0, id: null, sid: null,
   tx: 0, ty: 0, thumb: false, mouseR: false, relT: -1e9, dH: 0, dV: 0, jH: 0, jV: 0, tau: 0, seed: 1, kb: false,
-  mark: null, last: null, resultT: 0, fullPx: 220, trail: [], impactT: 0
+  mark: null, last: null, resultT: 0, fullPx: 220, trail: [], impactT: 0, hold: 0, left: false, adopt: () => { }
 };
 
 /* ---------- the round in progress, kept on this device ---------- */
@@ -11067,6 +11067,8 @@ function swingBegin(x, y, t, kb) {
     lastT: t,
     t0: 0,
     tTop: 0,
+    hold: 0,
+    left: false,
     vel: 0,
     speedN: 0,
     dH: 0,
@@ -11094,6 +11096,18 @@ function pathAngle() {
   for (let i = SW.topI + 1; i < P.length; i++) { const dy = y0 - P[i][1]; if (dy < 18) continue; sa += Math.atan2(P[i][0] - x0, dy) * dy; sw += dy; }
   return sw ? clamp(-sa / sw / DEG * PATH_GAIN, -PATH_MAX, PATH_MAX) : 0;
 }
+// A pause at the top is not part of the downswing: what passes between the peak and the thumb's start back up, past TOP_FREE, is left out of
+// its time (SW.hold, ms). The thumb has left the top once it is TOP_LEAVE of the bar above the peak; a still thumb sends no events, so a long
+// gap just before counts as pause.
+const TOP_FREE = 50, TOP_LEAVE = .02;
+const downFrom = () => SW.tTop + (SW.hold || 0);
+// A touch that rolls a few pixels down the bar and back is not a swing (a putt can be that short, so putts are left alone).
+const SWING_MIN = .08;
+const swingTooShort = () => SW.pMax < SWING_MIN && CLUBS[G.club].type !== 'putter' && !isPutt();
+function swingAbort() {
+  if (SW.phase !== 'ready' && SW.phase !== 'back' && SW.phase !== 'down') return;
+  SW.phase = 'idle'; SW.p = 0; document.body.classList.remove('swing');
+}
 function swingMove(y, t, x) {
   if (SW.phase === 'idle' || SW.phase === 'done') return;
   const dtm = Math.max(.001, (t - SW.lastT) / 1000), p = (y - SW.startY) / SW.fullPx;
@@ -11105,12 +11119,18 @@ function swingMove(y, t, x) {
     const H = SW.hist; H.push(p); if (H.length > 3) H.shift();
     const pa = H.reduce((a, b) => a + b, 0) / H.length;
     if (pa > SW.pMax) {
-      const l0 = SW.pMax; SW.pMax = pa; SW.tTop = t;
+      const l0 = SW.pMax; SW.pMax = pa; SW.tTop = t; SW.left = false; SW.hold = 0;
       const ch = G.chip, ls = ch && SW.map.k ? powerToTrack(ch.p, SW.map) : 0; // a buzz as the swing reaches the chip line
       if (ls > 0 && l0 < ls && pa >= ls) buzz(8);
     }
+    if (!SW.left && SW.pMax - p > Math.min(TOP_LEAVE, SW.pMax * .06)) { SW.left = true; SW.hold = Math.max(0, Math.max(SW.lastT, t - 20) - SW.tTop - TOP_FREE); }
     // the turnaround needs a drop of a quarter of the swing (5% at most, 5 px at least), so short swings register
     if (SW.pMax - p > clamp(SW.pMax * .25, 5 / SW.fullPx, .05) && SW.pMax > .035) { SW.phase = 'down'; SW.topI = Math.max(0, SW.path.length - 1); }
+  }
+  // a hitch on the way back, not the top: the thumb went on past the old peak, so the backswing goes on
+  if (SW.phase === 'down' && p > SW.pMax + .01) { SW.phase = 'back'; SW.hist = [p]; SW.pMax = p; SW.tTop = t; SW.left = false; SW.hold = 0; }
+  if (SW.phase === 'down' && p <= 0 && swingTooShort()) {
+    SW.phase = 'ready'; SW.pMax = 0; SW.hist = []; SW.path = []; SW.topI = 0; document.body.classList.remove('swing');
   }
   if (SW.phase === 'down' && p <= 0) {
     const pPrev = (SW.lastY - SW.startY) / SW.fullPx, u = pPrev > 0 ? pPrev / (pPrev - p) : 1;
@@ -11121,8 +11141,9 @@ function swingMove(y, t, x) {
   SW.p = clamp(p, -.2, 1.12); SW.lastY = y; SW.lastT = t;
 }
 function swingEnd(t) {
-  if (SW.phase === 'down' && SW.p < SW.pMax * .7) { impact(t); return; }
-  if (SW.phase !== 'done') { SW.phase = 'idle'; SW.p = 0; document.body.classList.remove('swing'); }
+  // (a thumb that stopped short of the line and was lifted later struck the ball when it stopped)
+  if (SW.phase === 'down' && SW.p < SW.pMax * .7 && !swingTooShort()) { impact(Math.min(t, SW.lastT + 30)); return; }
+  swingAbort();
 }
 // The strike dot's wobble runs on frame time only (advanceDrift from the loop, never from touch events: a device that sends touches faster than the
 // frame rate used to advance it several times a frame, and the dot jumped about wildly just before impact).
@@ -11176,7 +11197,7 @@ function impact(tImp) {
   if (!G.practice && !G.pg) G.snap = { h: G.hole, strokes: G.strokes, putts: G.putts[G.hole], pens: G.pens[G.hole], fir: G.fir[G.hole], gir: G.gir[G.hole], xr: JSON.parse(JSON.stringify(G.xr || {})),
     st: { shots: ST.shots, dist: ST.dist, water: ST.water, ob: ST.ob, lost: ST.lost, trees: ST.trees, holedShots: ST.holedShots, chipins: ST.chipins, aces: ST.aces },
     ball: { x: G.ball.x, z: G.ball.z, teed: !!G.teed }, prev: G.prev, club: G.club, yaw: G.yaw, target: G.target, pr: G.puttRange, sug: G.suggested }; // what a mulligan goes back to
-  const Tb = Math.max(.05, (SW.tTop - SW.t0) / 1000), Td = Math.max(.03, (tImp - SW.tTop) / 1000);
+  const Tb = Math.max(.05, (SW.tTop - SW.t0) / 1000), Td = Math.max(.03, (tImp - downFrom()) / 1000);
   const st = strikeNow();
   SW.phase = 'done'; SW.mark = { x: st.x, y: st.y }; SW.resultT = performance.now(); SW.impactT = performance.now();
   document.body.classList.remove('swing'); document.body.classList.add('flight');
@@ -11791,6 +11812,7 @@ function enterAddress() {
   slopeShow(isPutt() && (G.surf === S.GREEN || G.surf === S.FRINGE));
   if (!settings.aimed) $('aimHint').classList.add('on');
   updateHUD();
+  SW.adopt();
 }
 
 /* ================= UI ================= */
@@ -11938,7 +11960,7 @@ function drawTempo(now) {
   }
   // downswing timing ring at the strike line: closes when 3:1 is reached
   if (SW.phase === 'down') {
-    const tb = (SW.tTop - SW.t0) / 1000, ideal = tb / (putt ? 2 : 3), el = (now - SW.tTop) / 1000, f = clamp(1 - el / ideal, 0, 1);
+    const tb = (SW.tTop - SW.t0) / 1000, ideal = tb / (putt ? 2 : 3), el = (now - downFrom()) / 1000, f = clamp(1 - el / ideal, 0, 1);
     x.strokeStyle = f > 0 ? 'rgba(226,57,47,.85)' : 'rgba(226,57,47,.35)'; x.lineWidth = 3; x.beginPath(); x.arc(tx, top, 15 + 30 * f, 0, TAU); x.stroke();
   }
   // idle hint: animated hand showing the down-slow / up-fast rhythm
@@ -11974,7 +11996,7 @@ function drawTempo(now) {
   let t1, t2, cls = '';
   if (SW.phase === 'back' || SW.phase === 'down') {
     const tb = ((SW.phase === 'back' ? now : SW.tTop) - SW.t0) / 1000;
-    t1 = 'Back ' + tb.toFixed(2) + ' s'; t2 = SW.phase === 'down' ? 'Down ' + ((now - SW.tTop) / 1000).toFixed(2) + ' s' : 'Target ' + R + ':1';
+    t1 = 'Back ' + tb.toFixed(2) + ' s'; t2 = SW.phase === 'down' ? 'Down ' + ((now - downFrom()) / 1000).toFixed(2) + ' s' : 'Target ' + R + ':1';
   } else if (SW.last && (G.state === 'flight' || G.state === 'settle' || G.state === 'holed' || (G.state === 'address' && now - SW.resultT < 9000))) {
     const L = SW.last; cls = L.tempoGrade;
     t1 = 'Your tempo: ' + L.ratio.toFixed(1) + ':1'; t2 = L.putt ? 'Speed: ' + L.ballSpeed.toFixed(1) + ' m/s' : L.disc ? 'Release speed: ' + toMph(L.ballSpeed) + ' mph' : 'Smash factor: ' + L.smash.toFixed(2);
@@ -14152,12 +14174,36 @@ function initInput() {
     const r = $('strike').getBoundingClientRect();
     return r.height ? r.top : zoneY();
   };
+  // thumbs put down while the camera is still settling: taken up the moment the shot is ready (SW.adopt, from enterAddress). The swing thumb only
+  // if it has not moved since: a swing already under way would start from the wrong place.
+  const early = new Map();
+  SW.adopt = () => {
+    if (!canSwing() || !early.size) return;
+    measureFace();
+    for (const [id, q] of early) {
+      if (swingSide(q.x0)) {
+        if (q.y0 > zoneY() && !q.moved && SW.id == null && (SW.phase === 'idle' || SW.phase === 'done')) {
+          SW.id = id;
+          swingBegin(q.x, q.y, performance.now());
+        }
+      } else if (q.y0 > strikeTop() && SW.sid == null) {
+        SW.sid = id;
+        SW.tx = q.x;
+        SW.ty = Math.max(q.y, strikeTop());
+        SW.thumb = true;
+      }
+    }
+    early.clear();
+  };
   document.addEventListener(
     'pointerdown',
     e => {
       const tg = e.target;
       if (tg && tg.closest && tg.closest('button, .sheet, .layer.on, #scrim, #mpPanel, #specBar')) return;
-      if (!canSwing()) return;
+      if (!canSwing()) {
+        if (G.state === 'settle' || G.state === 'flight') early.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false });
+        return;
+      }
       audio();
       measureFace();
       const x = e.clientX,
@@ -14201,6 +14247,13 @@ function initInput() {
           SW.thumb = true;
         }
       }
+      const q = early.get(e.pointerId);
+      if (q) {
+        q.x = e.clientX;
+        q.y = e.clientY;
+        if (Math.hypot(q.x - q.x0, q.y - q.y0) > 10) q.moved = true;
+        return;
+      }
       if (e.pointerId === SW.id) {
         swingMove(e.clientY, e.timeStamp, e.clientX);
         e.preventDefault();
@@ -14227,9 +14280,11 @@ function initInput() {
     { passive: false }
   );
   const up = e => {
+    early.delete(e.pointerId);
     if (e.pointerId === SW.id) {
       SW.id = null;
-      swingEnd(e.timeStamp);
+      if (e.type === 'pointercancel') swingAbort(); // the system took the touch away: no stroke
+      else swingEnd(e.timeStamp);
     }
     // lifting the right thumb lets the dot go loose (after a short grace, so lifting both thumbs at impact still counts)
     if (e.pointerId === SW.sid) {
@@ -14243,9 +14298,15 @@ function initInput() {
   };
   document.addEventListener('pointerup', up);
   document.addEventListener('pointercancel', up);
-  // a release the browser never reported (system gesture, notification pull, app switch) must not leave the strike thumb or the aim finger held
+  // a release the browser never reported (system gesture, notification pull, app switch) must not leave a thumb or the aim finger held (a held swing thumb would refuse every later swing)
   const lost = e => {
     if (!e || !e.touches || !e.touches.length) {
+      early.clear();
+      if (SW.id != null) {
+        SW.id = null;
+        if (e && e.type === 'touchend') swingEnd(e.timeStamp);
+        else swingAbort();
+      }
       if (SW.sid != null) {
         SW.sid = null;
         SW.relT = performance.now();
