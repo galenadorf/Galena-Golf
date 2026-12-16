@@ -54,7 +54,7 @@
       "blurb": "Roger Packard’s 1977 woodland layout was the first course at Eagle Ridge Resort: a par 72 of about 6,400 yards from the gold tees (71.4/131) with big greens that break more than they look, and an 8th tee towering high above the green that needs a shot clipping the corner of Lake Galena. Three visits, three excuses: Brian’s 9:00 a.m. departure policy, Craig and Kevin flaming out early, and a skunk in a creepy house closet keeping everyone awake.",
       "trip": {"n":3,"years":[2009,2017,2019],"win":[["Andy",[2009,2019]],["Kalle",[2017]]]},
       "engine": { "alt": 255, "fescue": true, "longRough": true, "paintedDeep": true, "allRoads": true, "z0": 200, "gr": { "e0": -1150, "n0": -850, "res": 2, "W": 1150, "H": 850 } },
-      "scene": {
+      "scene": { "houses": { "minArea": 60, "keep": [[-321, 471], [-160, 106], [-131, 75], [-121, 103], [-47, 83], [-171, 625], [-364, -731], [-169, 643], [-285, 844], [-397, 793], [-363, 820], [-361, 844]] },
         "fall": 0.3,
         "turkeys": 0.4,
         "bannerPlane": true,
@@ -62,7 +62,10 @@
         "deer": 0.25,
         "coyote": 0.15,
         "traffic": true,
-        "teeShot": { "2": { "club": "3W", "at": [-674, 40.5] }, "6": { "club": "Dr", "at": [-878, -168.5] } },
+        "teeShot": { "2": { "club": "3W", "at": [-674, 40.5] }, "5": { "club": "Dr", "at": [-540, -548] }, "6": { "club": "Dr", "at": [-878, -168.5] },
+          "9": { "club": "5W", "at": [-451, 315] }, "10": { "club": "4H", "at": [-67, 549] }, "11": { "club": "Dr", "at": [230, 558] },
+          "12": { "club": "Dr", "at": [687, 310] }, "18": { "club": "5W", "at": [-221, 248] } },
+        "playsShort": { "4": 10, "8": 11, "16": 5 },
         "cornCob": { "hole": 9, "enu": [-476.6, 296.9], "rx": 10.3, "ry": 10.3 }
       }
     },
@@ -88,7 +91,7 @@
       "about": "Maxwelton Braes Golf Resort (Baileys Harbor, Wisconsin; par 72, 1929) is played from the green tees (6,041 yd); gold, white, blue and orange are the markers. Beta: built from OpenStreetMap, the 2018 Wisconsin lidar and the 2022 NAIP aerial, with the scorecard from 18Birdies.",
       "trip": {"n":0,"years":[],"win":[]},
       "blurb": "Door County’s historic 1929 layout by Roseman and O’Neil, tucked beside the Maxwelton Braes Lodge in Baileys Harbor, with Highway 57 cutting through the middle and dense woods on nearly every side. A par 72 of about 6,000 yards from the green tees (69.5/119), short enough to be friendly. It’s Andy’s home course, so he knows every bounce and isn’t telling.",
-      "engine": { "alt": 194, "fescue": true, "longRough": true, "z0": 200, "gr": { "e0": -650, "n0": -600, "res": 2, "W": 650, "H": 600 } },
+      "engine": { "alt": 194, "fescue": true, "longRough": true, "paintedDeep": true, "z0": 200, "gr": { "e0": -650, "n0": -600, "res": 2, "W": 650, "H": 600 } },
       "scene": { "deer": 0.4, "squirrels": 3 }
     },
     {

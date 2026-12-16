@@ -47,12 +47,44 @@ PAINT = ('fairway', 'green', 'tee', 'bunker', 'tee_dot')
 # the real approaches are painted lime on the pair pictures (hole_pairs.py)
 FAIRWAY_LINK_CLOSE = 6
 # the game's four tee-marker slots: w is the set played, y/b/r the others (tee set, marker colour)
+OVERTURE_REACH = 2000     # buildings_overture.py, buildings_lidar.py: every building of the mapped area, not only those along a hole
+OVERTURE_MIN_M2 = 30
+ROOF_TRAIN = (60, -10, 440, 400)   # buildings_detect.py: the houses round 15, where every roof has a footprint: what the roof finder learns from
+# buildings_lidar.py: roofs Overture lacks, found on the 2025 aerial and the lidar and looked at one by one (2026-12-15)
+ROOFS_PICKED = [(140, 845), (-287, 845), (913, 845), (-873, 836), (-366, 820), (212, 697), (812, 591), (-536, 395), (1140, 283), (375, 234), (-976, 149), (422, 16),
+                (-1004, -20), (-57, -26), (1056, -73), (-1064, -78), (-383, -270), (834, -286), (-1146, -534), (-994, -539), (-894, -545), (-681, -603),
+                (510, -784), (-183, -841)]
+ROOFS_TRACED = [
+    [(642.1, 485.9), (645.4, 486.8), (655.4, 486.8), (655.4, 478), (667.5, 478.4), (668.8, 476), (668.8, 470.5), (666.7, 468.8), (653.3, 469.3), (652, 475), (643.8, 476.3)],   # a house going up, east of 13
+    [(1024.4, 466.6), (1019.8, 459.1), (1022.5, 457), (1021, 453.8), (1027.3, 452), (1036.5, 447), (1042.8, 453.7), (1034.8, 462)],   # new house by the main road
+    [(449, 223.2), (458, 223.2), (458, 227), (468.6, 227.2), (468.6, 214.7), (465.7, 213.8), (449.4, 213.8)],   # above 15
+    [(-988.2, -226.9), (-982.8, -225.3), (-978.6, -226.9), (-973.6, -230.7), (-973.2, -234), (-969.8, -234.4), (-969.8, -239.8), (-973.2, -243.2), (-977.3, -240.7), (-982.8, -233.2), (-988.2, -231)],   # west of 6
+    [(-125.4, -404.2), (-122.5, -405), (-116.7, -397.9), (-111.3, -399.2), (-113.3, -405), (-104.6, -413.3), (-107.1, -417.1), (-113.3, -419.2), (-115.8, -421), (-118.3, -417.5), (-122.9, -413.8), (-126.3, -412.5)],   # south of 17
+    [(161.7, -416.5), (165.8, -409), (174.2, -410.7), (175.8, -413.6), (188.8, -418.2), (188.8, -425.7), (186.3, -430.3), (181.7, -433.2), (177.9, -433.2), (170, -430.3), (163.3, -426.9), (157.9, -425.7)],   # new house south of 16
+    [(-1019.8, -558.3), (-1016.8, -550.8), (-1012.3, -550), (-1009.3, -554.6), (-1005.2, -559.2), (-1013.1, -564.6)],   # house and garage south-west
+    [(-1024.3, -559.2), (-1017.7, -563.8), (-1019.8, -566.7), (-1026.3, -562.9)],
+    [(-1122.6, -192.7), (-1116.8, -198.1), (-1121.8, -203.9), (-1128, -198.9)],   # garage
+    [(-340.8, -234), (-333.3, -241.8), (-340.8, -248.3), (-349.2, -240.4)],   # south of the road at 17
+    [(610.5, -106.2), (613.8, -102), (621.8, -101.6), (625.5, -105.3), (623.8, -113.7), (618, -112.4)],   # in the south-east woods
+    [(1047.5, 72.3), (1058.3, 68.5), (1052.1, 58.5), (1040.8, 63.1)],   # house and shed south-east of 14
+    [(1048, 78.5), (1053.7, 78.5), (1053.7, 73.5), (1048, 73.5)],
+    [(-913.6, -544.6), (-909.4, -538.8), (-901.9, -542.9), (-907.3, -549.2)],   # garage
+    [(-377.4, -720.5), (-352.6, -726.9), (-355.5, -742.8), (-381.6, -737.4)],   # barn with solar panels
+    [(-185.8, 654.2), (-172.8, 649.6), (-170.2, 649.6), (-165.2, 648.8), (-162.3, 646.3), (-148.1, 640.8), (-156, 630.8), (-160.6, 632), (-163.1, 635.8),
+     (-175, 636.5), (-177, 640.4), (-193.3, 646.3)],   # the orange-roofed resort building beside 10
+]
+TREES_OFF_PONDS = True        # build.py: no tree stands in the lake or a pond
+CREEK_TREES_BANK = True       # nor in the creek: those go onto its banks
+TREES_OFF_BUILDINGS = True    # build.py: a tree or shrub the lidar saw where a building stands was its roof
 TREES_OFF_TEES_GREENS = True   # build.py takes any tree out of a tee box or off a green (17th green, 18th tees, 11th white tee)
 
 # tee sets put in the tee box the card yardage points to, where the nearest-box rule picked the wrong one: hole -> {tee set: centre of its box}
 # (hole 11: black (533 yd), gold (527), white (515) and jade (418) are the four boxes 536, 526, 513 and 414 yd from the green along the line)
-TEE_BOXES = {11: {'black': (-20.2, 662.5), 'gold': (-7.9, 670.8), 'white': (5.6, 675.5), 'jade': (92.6, 648.3)}}
-TEE_SHIFT = {6: {'gold': (2.44, 0)}}   # the played tee 8 ft to the left (user, 2026-12-15)
+TEE_BOXES = {6: {'gold': (-689.0, -356.2), 'black': (-689.0, -356.2)},
+             11: {'black': (-20.2, 662.5), 'gold': (-7.9, 670.8), 'white': (5.6, 675.5), 'jade': (92.6, 648.3)}}
+TEE_SHIFT = {6: {'gold': (0, 1.7), 'black': (0, -1.7)}}   # the two tees share that box: gold in front, black behind
+OB_TO_ROAD = [('Territory Drive', (-331, -45), (62, -385))]   # 17 plays to the road on its south side (user, 2026-12-15)
+TEE_MOVED = [((-687.8, -352.4), [(-689.7, -361.6), (-694.5, -356.7), (-688.4, -350.8), (-683.6, -355.7)])]   # 6's back box, where the user painted it (objects picture, 2026-12-15)
 
 # cart-path bridges over the creek, at OSM's bridge=yes cart-path ways (and one crossing OSM maps no bridge for): (east, north, deck bearing in degrees
 # counter-clockwise from east, length m, hole). build.py writes them as `cartBridges`; the game builds a 2.6 m wide deck with rails (buildCartBridges).

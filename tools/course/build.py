@@ -17,6 +17,7 @@ from scipy import ndimage as ndi
 from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box, mapping, shape
 from shapely.ops import linemerge, nearest_points, substring, unary_union
+from shapely.prepared import prep
 
 import osm
 import practice_read
@@ -918,6 +919,10 @@ def load_features():
     tpn = os.path.join(OUT, 'tees_painted.json')  # hand-edited tee boxes (tee_boxes_paint.py) replace the OSM ones
     if os.path.exists(tpn):
         F['tee'] = [dict(poly=shape(g), tags={'painted': 'yes'}) for g in json.load(open(tpn))]
+    for at, ring in getattr(course, 'TEE_MOVED', []):   # course.TEE_MOVED = [((e, n), [corners])]: the tee box at (e, n) taken away and put where the user painted it
+        old = min(F['tee'], key=lambda f: f['poly'].distance(Point(*at)))
+        assert old['poly'].distance(Point(*at)) < 2, f'TEE_MOVED {at}: no tee box there'
+        old['poly'] = Polygon(ring)
     if getattr(course, 'SMOOTH_PAINTED', False):   # painted bunkers and tee boxes get the same low-pass as the OSM ones above (they replace OSM's after it), area kept
         for k, sg in (('bunker', 1.6), ('tee', 2.0)):
             if k == 'tee':
@@ -1159,6 +1164,13 @@ def gather_trees(F, holes, pr, rr):
         n0 = len(trees)
         trees = [t for t in trees if (round(t['e'], 2), round(t['n'], 2)) not in gone]
         print(n0 - len(trees), 'trees removed by trees_x_removed.json')
+    if getattr(course, 'TREES_OFF_BUILDINGS', False) and F['building']:   # a roof the lidar took for a tree or a row of shrubs (ER North: its houses were on no map)
+        bu = unary_union([b['poly'].buffer(0) for b in F['building']])
+        near, on = prep(bu.buffer(1.5)), prep(bu.buffer(12))
+        roof = [near.contains(Point(t['e'], t['n'])) or (on.contains(Point(t['e'], t['n'])) and
+                Point(t['e'], t['n']).buffer(t['d'] / 2).intersection(bu).area > .4 * math.pi * t['d'] ** 2 / 4) for t in trees]
+        print(sum(roof), 'trees and shrubs that were roofs taken out (course.TREES_OFF_BUILDINGS)')
+        trees = [t for t, r in zip(trees, roof) if not r]
     for (e0, n0, e1, n1), de, dn in getattr(course, 'TREE_SHIFT', []):   # course.TREE_SHIFT = [((e0, n0, e1, n1), east m, north m)]: trees in the box moved
         for t in trees:
             if e0 <= t['e'] <= e1 and n0 <= t['n'] <= n1:
@@ -1170,10 +1182,30 @@ def gather_trees(F, holes, pr, rr):
     return trees, TEE_COR
 
 
+def ob_to_road(bound, F):
+    """course.OB_TO_ROAD = [(road name, (e, n) from, (e, n) to)]: along that stretch the out-of-bounds line is the road's near edge, not the mapped outline
+    (ER North 17: Territory Drive). The line runs .6 m off the pavement, so the road itself is out."""
+    from shapely.ops import linemerge, substring
+    for name, a, b in getattr(course, 'OB_TO_ROAD', []):
+        rd = linemerge([q['line'] for q in F['road'] if q['tags'].get('name') == name]); rd = min(getattr(rd, 'geoms', [rd]), key=lambda g: g.distance(Point(a)) + g.distance(Point(b)))
+        rd = LineString(round_line(list(rd.coords))); s = substring(rd, *sorted(rd.project(Point(q)) for q in (a, b)))
+        ring = bound.exterior; u, v = ring.project(Point(s.coords[0])), ring.project(Point(s.coords[-1]))
+        old = substring(ring, min(u, v), max(u, v))
+        if old.length > ring.length / 2:   # the short way round
+            c = list(substring(ring, max(u, v), ring.length).coords) + list(substring(ring, 0, min(u, v)).coords); old = LineString(c)
+        c = list(old.coords) if Point(old.coords[0]).distance(Point(s.coords[-1])) < Point(old.coords[-1]).distance(Point(s.coords[-1])) else list(old.coords)[::-1]
+        strip = Polygon(list(s.coords) + c).buffer(0); a0 = bound.area
+        bound = unary_union([bound, strip]).difference(s.buffer(SIDE_ROAD_HW + .6)).buffer(.5).buffer(-.5)
+        bound = max(getattr(bound, 'geoms', [bound]), key=lambda g: g.area); bound = Polygon(bound.exterior, [h for h in bound.interiors if Polygon(h).area > 50])
+        print(f'OB_TO_ROAD {name}: {s.length:.0f} m of the out-of-bounds line along the road, {(bound.area - a0) / 1e4:.2f} ha more in bounds')
+    return bound
+
+
 def boundary_and_fence(F, fair, holes, course_poly):
     """The out-of-bounds line (painted or OSM's), cut back to the fence lines or the house lots; writes out/boundary_final.json."""
     bp = os.path.join(OUT, 'boundary.json')  # the hand-painted boundary (boundary.py) replaces the OSM outline as the out-of-bounds line
     bound = shape(json.load(open(bp))) if os.path.exists(bp) else round_osm(Polygon(course_poly.exterior), step=12)
+    bound = ob_to_road(bound, F)
     fence = []
     flp = os.path.join(OUT, 'fence_lines.json')   # painted fence lines (all_read.py): out of bounds is behind them, on the house side
     if os.path.exists(flp):
@@ -1298,6 +1330,14 @@ def tree_edits(F, trees, fair):
 
 def creek_trees(F, trees, water, creek, fair, paths, bound):
     """Trees out of the creek onto its banks (CREEK_TREES_BANK) and the undergrowth in front of its tree line (CREEK_UNDERGROWTH); undergrowth: the deep rough under it."""
+    if getattr(course, 'TREES_OFF_PONDS', False) and water:   # no trunk stands in a pond: out in the water it was a false lidar return, within 2 m of the shore it goes onto the bank
+        wu = unary_union(water); deep, pw = prep(wu.buffer(-2.0)), prep(wu)
+        shore = wu.buffer(1.0).boundary.difference(unary_union(list(fair) + [t['poly'] for t in F['tee'] + F['green'] + F['bunker']] + list(paths)).buffer(.5))
+        n0 = len(trees); trees[:] = [t for t in trees if not deep.contains(Point(t['e'], t['n']))]; nb = 0
+        for t in trees:
+            if pw.contains(Point(t['e'], t['n'])):
+                q = nearest_points(shore, Point(t['e'], t['n']))[0]; t['e'], t['n'] = round(q.x, 2), round(q.y, 2); nb += 1
+        print(f'TREES_OFF_PONDS: {n0 - len(trees)} trees taken out of the ponds, {nb} at the edge moved onto the bank')
     undergrowth = []   # the deep rough under the creek undergrowth (course.CREEK_UNDERGROWTH), added to the fescue below
     if getattr(course, 'CREEK_TREES_BANK', False) or getattr(course, 'CREEK_UNDERGROWTH', None):
         cwat = unary_union([water[i] for i in creek_wi(water)] or [Point(0, 0).buffer(0)])

@@ -313,7 +313,7 @@ SCENERY AND DATA
 #####################################################################################################
 EAGLE RIDGE NORTH (eagle_north)
 #####################################################################################################
-Also everything in GLOBAL. Dark green long rough, only where it is painted (`engine.paintedDeep`, since 2026-12-15): about 42 ha, mostly the woods, and only ever in place of regular rough (`DEEP_ONLY_ROUGH`: cut back from water, creeks, paths, roads, buildings and everything mown). OSM and lidar data plus painted layers. Gold tees 6,428 yd, par 72 (Roger Packard, 1977).
+Also everything in GLOBAL. Dark green long rough, only where it is painted (`engine.paintedDeep`, since 2026-12-15): about 43 ha, mostly the woods, and only ever in place of regular rough (`DEEP_ONLY_ROUGH`: cut back from water, creeks, paths, roads, buildings and everything mown). OSM and lidar data plus painted layers. Gold tees 6,428 yd, par 72 (Roger Packard, 1977).
 
 OBJECTS
 -------
@@ -325,6 +325,7 @@ Cart-path bridges (six): holes 11 (the long path crosses a stream OSM maps no br
 Coyote (`scene.coyote` = .15: about 3 holes in 20 have one, and a quarter of those a pair): gray with a white belly, chest and muzzle, big upright ears, a bushy gray tail with a dark tip, about 0.6 m at the shoulder. It trots across the hole (2 m/s), stops to sniff with its nose down and look round, and bolts (9.5 m/s, tail streaming) when the ball lands or the golfer comes within about 20 m, or 50 m while the ball flies. Can be hit (the body, not the legs): "Wile E. would be proud!", the ball ricochets and it yelps and runs. Comes back 40-120 s after it leaves.
 White-tailed deer (`scene.deer` = .25: about a quarter of the holes have them, per hole; the others none): a doe with a fawn (spotted, smaller) or a second doe, and on about a third of those holes a buck with antlers too: as at Stonehenge.
 Giant corn cob (`scene.cornCob`, hole 9 only; the area is an ellipse painted on the course map, a circle about 21 m (23 yd) across, centred 200 yd from the gold tees, on the fairway): every time a ball comes to rest inside it, and the camera has moved to the next playing spot, a 1 m long yellow cob with a green husk and a stalk stub flies past the view from behind (4.8 m/s, 0.7 m to the left or right of the camera), bounces three times down the hole, rolls out and lies on its side, about 12 m on, until the hole ends. It changes nothing in the shot, score or stats. Not in practice.
+Houses and buildings (`scene.houses`, since 2026-12-15): 398 in all, from Overture Maps with 40 more roofs found on the 2025 aerial and the lidar; 18 to 101 of them round each hole. Homes and townhouses are drawn as houses in the Legends' style (a ball hits one: "Off the house!"); the clubhouse, the inn, the resort building beside 10 and the maintenance sheds (`keep`), and anything under 60 m2, are plain buildings with a red roof. No tree stands where a roof is.
 NOT here: highway and trucks, squirrels, clubhouse model, parked carts, moving cart, hot dog, fountain, signs, songs.
 
 SOUNDS
@@ -375,7 +376,7 @@ SCENERY AND DATA
 #####################################################################################################
 MAXWELTON BRAES GOLF RESORT (maxwelton)  "Maxwelton Braes"
 #####################################################################################################
-Also everything in GLOBAL. A full course since 2026-11-11 (beta before): built from OpenStreetMap, the 2018 Wisconsin lidar and the 2022 aerial. Dark green long rough. Green tees 6,041 yd, par 72 (OSM tags holes 4 and 12 as par 4; the scorecard has par 5s).
+Also everything in GLOBAL. A full course since 2026-11-11 (beta before): built from OpenStreetMap, the 2018 Wisconsin lidar and the 2022 aerial. Dark green long rough, only where it is painted (`engine.paintedDeep`, since 2026-12-15; none is painted yet, so there is no deep rough). Green tees 6,041 yd, par 72 (OSM tags holes 4 and 12 as par 4; the scorecard has par 5s).
 
 OBJECTS
 -------
