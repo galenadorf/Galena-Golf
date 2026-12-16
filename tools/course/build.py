@@ -1472,6 +1472,25 @@ def final_smooth(F, fair, fescue, bound):
     return fair, fescue
 
 
+DEEP_CLEAR = dict(fair=3.8, green=2.9, tee=.8, sand=.3, water=.3, creek=.3, path=.4, road=.8, building=.5)   # m; fair: past the 2.8 m first cut, green: past its fringe and collar
+
+
+def deep_only_rough(F, fair, fescue, water, creek, paths, roads):
+    """course.DEEP_ONLY_ROUGH = True (ER North): deep rough only ever takes the place of regular rough. Painted straight over creeks, ponds, cart paths,
+    roads, buildings or anything mown, it is cut back DEEP_CLEAR m from each; what is left of it narrower than 1.5 m is dropped."""
+    keep = dict(fair=fair, green=[g['poly'] for g in F['green']], tee=[t['poly'] for t in F['tee']], sand=[b['poly'] for b in F['bunker']],
+                water=water, creek=creek, path=paths, road=[g.buffer(SIDE_ROAD_HW, cap_style=2) for g in roads], building=[b['poly'] for b in F['building']])
+    deep = unary_union([g.buffer(0) for g in fescue]); a0 = deep.area; said = []
+    for k, ps in keep.items():
+        z = unary_union([q.buffer(DEEP_CLEAR[k], quad_segs=8) for q in ps]) if ps else Polygon()
+        said.append(f'{k} {deep.intersection(z).area:.0f}')
+        deep = deep.difference(z)
+    deep = deep.intersection(deep.buffer(-.75, quad_segs=6).buffer(.8, quad_segs=6))
+    out = [g for g in getattr(deep, 'geoms', [deep]) if g.geom_type == 'Polygon' and g.area > 15]
+    print(f'DEEP_ONLY_ROUGH: {a0 / 1e4:.2f} -> {sum(g.area for g in out) / 1e4:.2f} ha; m2 taken off', ', '.join(said))
+    return out
+
+
 def parkland(F, fair, trees, tq, water, creek, paths, bound, holes, TEE_COR):
     """A southern parkland course (Augusta, pines.py): stone bridges, the planting ground, tee rooms, azaleas, hand-placed specimens and the pine straw beds."""
     straw, flowers, sbridges = '', '', []
@@ -1561,6 +1580,8 @@ def main():
         paths, path_road = osm_cartpaths(F, roads)
     fair, water, fescue, bound = final_round(F, fair, water, fescue, bound)
     fair, fescue = final_smooth(F, fair, fescue, bound)
+    if getattr(course, 'DEEP_ONLY_ROUGH', False) and fescue:
+        fescue = deep_only_rough(F, fair, fescue, water, creek, paths, roads)
     straw, flowers, sbridges, trees, tq = parkland(F, fair, trees, tq, water, creek, paths, bound, holes, TEE_COR)
     rough_p = os.path.join(OUT, 'rough_painted.json')   # ground painted white on the hole pictures (hole_images_read.py): regular rough, never deep rough (GeoJSON polygons, local metres)
     rough_polys = [shape(g) for g in json.load(open(rough_p))] if os.path.exists(rough_p) else []

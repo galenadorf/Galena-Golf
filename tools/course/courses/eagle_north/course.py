@@ -67,4 +67,6 @@ CART_BRIDGES = [
 
 MARKERS = {'w': ('gold', 0xd9b23a), 'y': ('black', 0x26282b), 'b': ('white', 0xeeeeee), 'r': ('jade', 0x2f8f6f)}
 
+FINAL_SMOOTH = dict(fescue=(2.5, 1.5))   # the painted deep rough's corners and wobbles (course_paint.py, 2026-12-15)
+DEEP_ONLY_ROUGH = True   # deep rough only takes the place of regular rough: never over water, creeks, paths, roads, buildings or anything mown
 SMOOTH_MORE = True   # build.py low-passes every mapped line and outline (creeks, roads, cart paths; bunkers, tees, fairways, greens, ponds), area kept

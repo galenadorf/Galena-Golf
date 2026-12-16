@@ -53,7 +53,7 @@
       "about": "The North Course at Eagle Ridge Resort & Spa (Galena, Illinois; Roger Packard, 1977) is played from the gold tees. Hole lines, greens, tees, bunkers, fairways, ponds, streams and the out-of-bounds line from © OpenStreetMap contributors (ODbL); trees from USGS 3DEP lidar; the ground from the USGS 3DEP 1 m elevation model.",
       "blurb": "Roger Packard’s 1977 woodland layout was the first course at Eagle Ridge Resort: a par 72 of about 6,400 yards from the gold tees (71.4/131) with big greens that break more than they look, and an 8th tee towering high above the green that needs a shot clipping the corner of Lake Galena. Three visits, three excuses: Brian’s 9:00 a.m. departure policy, Craig and Kevin flaming out early, and a skunk in a creepy house closet keeping everyone awake.",
       "trip": {"n":3,"years":[2009,2017,2019],"win":[["Andy",[2009,2019]],["Kalle",[2017]]]},
-      "engine": { "alt": 255, "fescue": true, "longRough": true, "allRoads": true, "z0": 200, "gr": { "e0": -1150, "n0": -850, "res": 2, "W": 1150, "H": 850 } },
+      "engine": { "alt": 255, "fescue": true, "longRough": true, "paintedDeep": true, "allRoads": true, "z0": 200, "gr": { "e0": -1150, "n0": -850, "res": 2, "W": 1150, "H": 850 } },
       "scene": {
         "fall": 0.3,
         "turkeys": 0.4,
@@ -62,7 +62,7 @@
         "deer": 0.25,
         "coyote": 0.15,
         "traffic": true,
-        "teeShot": { "6": { "club": "Dr", "at": [-878, -168.5] } },
+        "teeShot": { "2": { "club": "3W", "at": [-674, 40.5] }, "6": { "club": "Dr", "at": [-878, -168.5] } },
         "cornCob": { "hole": 9, "enu": [-476.6, 296.9], "rx": 10.3, "ry": 10.3 }
       }
     },

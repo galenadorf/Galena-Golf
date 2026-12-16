@@ -313,7 +313,7 @@ SCENERY AND DATA
 #####################################################################################################
 EAGLE RIDGE NORTH (eagle_north)
 #####################################################################################################
-Also everything in GLOBAL. Dark green long rough. OSM and lidar data only. Gold tees 6,428 yd, par 72 (Roger Packard, 1977).
+Also everything in GLOBAL. Dark green long rough, only where it is painted (`engine.paintedDeep`, since 2026-12-15): about 42 ha, mostly the woods, and only ever in place of regular rough (`DEEP_ONLY_ROUGH`: cut back from water, creeks, paths, roads, buildings and everything mown). OSM and lidar data plus painted layers. Gold tees 6,428 yd, par 72 (Roger Packard, 1977).
 
 OBJECTS
 -------
