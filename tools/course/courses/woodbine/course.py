@@ -38,3 +38,7 @@ FINAL_SMOOTH = dict(fair=2.0, fescue=(2.5, 1.5), sand=1.0)   # build.py: a last 
 # two trees that are not there, in front of the clubhouse: the lidar took the entrance's gable for a conifer, the aerial classifier added a broadleaf (2026-12-16)
 TREE_DROP = [(99.5, -140.5), (110.8, -137.6)]
 TREE_DROP_KEEP_ORDER = True
+# breaks in the cart paths closed (2026-12-16): between the 9th and 14th tees, two beside the 12th tees,
+# beside the 6th tees, left of the 10th and on the east edge by the 16th
+PATH_GAPS = [[(-96.9, 298.8), (-95.0, 289.3)], [(15.3, 288.4), (15.3, 276.7)], [(18.2, 260.1), (20.6, 249.5)],
+             [(-198.1, 304.9), (-196.0, 312.5)], [(168.8, 140.0), (168.8, 131.5)], [(385.4, 176.5), (386.3, 165.0)]]

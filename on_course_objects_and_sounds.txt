@@ -267,6 +267,9 @@ SCENERY AND DATA
   - Cart paths: about 7.4 km, found on the aerial and corrected by hand; they cross the course between holes, past the clubhouse and to the tees.
   - Trees: about 1,350 (800 broadleaf, 310 conifer, 240 shrubs) over the 1.4 km square round the course: lidar, hand-painted ones, and a pass against the July 2023 aerial.
   - Water: a creek, two ponds and 31 OSM bunkers on the course.
+  - Tall reeds (since 2026-12-16): a dense wall of native American Phragmites, 6 ft (1.8 m) tall, on both banks of the creek south of the 16th green,
+    from the cart path by the 17th tees to the east boundary: chestnut-red lower stems, yellow-green leaves, loose purplish-tan plumes, swaying in the
+    wind. Deep rough under them; the ball passes through, and those between the camera and a ball in them lie down. None in open water.
   - Buildings: OSM houses and farm buildings round the course, plus the props above.
 
 

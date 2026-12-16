@@ -1026,6 +1026,10 @@ def ground_and_holes(F, fair):
     """The cart paths on file, the terrain (dem, the lidar relief), the tee boxes turned to their holes (face_tees) and the holes themselves (build_holes)."""
     cp = os.path.join(OUT, 'cartpaths.json')   # the cart paths: found on the aerial and corrected by hand (cartpaths_edit.py, cartpaths_read.py); trace.py's paths.json was only fragments
     paths = [shape(g) for g in json.load(open(cp))] if os.path.exists(cp) else []
+    gaps = getattr(course, 'PATH_GAPS', [])   # course.PATH_GAPS = [[(e, n), (e, n)], ...]: short centre lines that close a break in the painted or detected paths
+    if gaps and paths:
+        u = unary_union(paths + [LineString(g).buffer(1.2) for g in gaps])
+        paths = list(getattr(u, 'geoms', [u]))
     course_poly = F['course'][0]['poly']
     dem, demZ = build_dem()
     d1, tr1 = read(cache('dem1m.tif'))
@@ -1421,6 +1425,9 @@ def deep_rough(F, fescue, fair, trees, bound, undergrowth, pr, course_poly, path
     if os.path.exists(djp):
         drains = [shape(g) for g in json.load(open(djp))]
         fescue = list(fescue) + drains
+    pgp = os.path.join(OUT, 'phrag_painted.json')   # dense stands of tall reeds painted on the course picture (course_paint.py): deep rough under them
+    if os.path.exists(pgp):
+        fescue = list(fescue) + [shape(g).buffer(.3) for g in json.load(open(pgp))]
     if undergrowth:   # deep rough under the creek undergrowth
         fescue = list(fescue) + undergrowth
         print(f'creek undergrowth: {sum(g.area for g in undergrowth):.0f} m2 of deep rough under it')
@@ -1626,6 +1633,10 @@ def main():
         paths, path_road = osm_cartpaths(F, roads)
     fair, water, fescue, bound = final_round(F, fair, water, fescue, bound)
     fair, fescue = final_smooth(F, fair, fescue, bound)
+    xp = os.path.join(OUT, 'fescue_cut.json')   # strips and areas painted white on the course picture (course_paint.py): cut again here, after the smoothing
+    if os.path.exists(xp):
+        cut = unary_union([shape(g) for g in json.load(open(xp))])
+        fescue = [q for f in fescue for g in [f.buffer(0).difference(cut)] for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 2]
     if getattr(course, 'DEEP_ONLY_ROUGH', False) and fescue:
         fescue = deep_only_rough(F, fair, fescue, water, creek, paths, roads)
     straw, flowers, sbridges, trees, tq = parkland(F, fair, trees, tq, water, creek, paths, bound, holes, TEE_COR)
@@ -1684,6 +1695,9 @@ def main():
     if getattr(course, 'CREEK_WATER', []):   # which water outlines are the creek (course.CREEK_WATER), by their place in feat.water: the game sets their level by engine.creekDrop, not waterDrop
         rd['creekW'] = creek_wi([g for p in water for g in getattr(p, 'geoms', [p]) if not g.is_empty])
         print('creek water outlines:', rd['creekW'])
+    pgp = os.path.join(OUT, 'phrag_painted.json')   # the tall reeds (Phragmites), drawn by buildPhrag
+    if os.path.exists(pgp) and json.load(open(pgp)):
+        rd['phrag'] = enc_polys([shape(g) for g in json.load(open(pgp))])
     for k, v in (('straw', straw), ('flowers', flowers), ('bridges', sbridges)):   # only on a course that has them (pines.py)
         if v:
             rd[k] = v

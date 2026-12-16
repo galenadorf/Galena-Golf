@@ -26,6 +26,7 @@ LAYERS = [   # (key in feat or own, name, colour)
     ('road', 'roads', (255, 255, 128)),
     ('path', 'cart paths', (255, 0, 0)),
     ('water', 'water', (0, 128, 255)),
+    ('creek', 'creek', (0, 0, 255)),
     ('fair', 'fairways', (0, 255, 0)),
     ('green', 'greens', (128, 255, 128)),
     ('tee', 'tee boxes', (128, 0, 255)),

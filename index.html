@@ -2190,6 +2190,7 @@ function realPrep() {
     GC.clumps = [];
     for (let i = 0; i + 2 < cl.length; i += 3) GC.clumps.push([cl[i] / 10, cl[i + 1] / 10, cl[i + 2] / 10]);
   } // painted grass clumps [east, north, scale]
+  GC.phrag = D.phrag ? decPolys(D.phrag) : []; // painted stands of tall reeds (rings, flat [e, n, ...])
   GC.drains = D.drains ? decPolys(D.drains).map(p => p[0]) : []; // painted rock-lined drainage hazards (outer rings, flat [e, n, ...])
   if (D.flowers) {
     const fa = b64i16(D.flowers);
@@ -4325,6 +4326,7 @@ function buildRealDecor(C, grp) {
           cr.setHex(RC[(r() * RC.length) | 0]);
           // engine.noReeds [{hole, e, n, r}]: no reeds within r m of that course point on that hole (after the dice, so the rest do not move)
           if (clear && clear.some(q => q.hole === C.idx + 1 && Math.hypot(C.enu(x, z)[0] - q.e, C.enu(x, z)[1] - q.n) < q.r)) continue;
+          if (GC.phrag.length) { const q = C.enu(x, z); if (GC.phrag.some(R => inRings(R, q[0], q[1]))) continue; }   // (the tall reeds stand there instead)
           reeds.setMatrixAt(reeds.count, Mr);
           reeds.setColorAt(reeds.count, cr);
           reeds.count++;
@@ -4339,6 +4341,7 @@ function buildRealDecor(C, grp) {
   }
   buildAzaleas(C, grp);
   buildClumps(C, grp);
+  buildPhrag(C, grp);
   buildDrains(C, grp);
   buildCartBridges(C, grp);
   buildStoneBridges(C, grp);
@@ -4373,6 +4376,104 @@ function clumpGeo() {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.computeVertexNormals();
   return CLUMP_GEO = g;
+}
+// tall reeds (painted yellow on the course picture, tools/course/course_paint.py; course data `phrag`): American common reed, Phragmites australis subsp.
+// americanus, 6 ft tall and packed into a wall. Its marks: smooth chestnut-red lower stems, sparse yellow-green leaves, loose purplish-tan plumes. Crossed
+// cards of one drawn texture (solid to chest height, ragged above), so a whole bank is a few thousand triangles. Scenery: the ball passes through, the
+// ground under it is deep rough. Cards between a low camera and the ball lie down, so a ball in the reeds can be seen and played.
+const PHRAG_H = 1.95, PHRAG_W = 1.15, PHRAG_GAP = .55, PHRAG_FOOT = .6, PHRAG_BALL = { value: new THREE.Vector3(1e6, 0, 0) };   // card height (the plumes end at 6 ft on average) and width, spacing, how far a card reaches into the ground on a slope (m)
+let PHRAG_TEX = null, PHRAG_GEO = null;
+function phragTex() {
+  if (PHRAG_TEX) return PHRAG_TEX;
+  const N = 512, cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }), r = mulberry32(1837), pick = A => A[(r() * A.length) | 0];
+  cv.width = cv.height = N; g.lineCap = 'round';
+  const X = m => m / PHRAG_W * N, Y = m => N - m / PHRAG_H * N;
+  const leaf = (x, y, dir, len, col) => {   // an arching blade, widest near its foot
+    const w = .011 + .008 * r(), tx = x + dir * len * .85, ty = y + len * (.1 + .35 * r()), mx = x + dir * len * .4, my = y + len * .55;
+    g.fillStyle = col; g.beginPath(); g.moveTo(X(x), Y(y - w)); g.quadraticCurveTo(X(mx), Y(my - w), X(tx), Y(ty)); g.quadraticCurveTo(X(mx), Y(my + w), X(x), Y(y + w)); g.fill();
+  };
+  const stalks = (n, top, dim) => {
+    for (let i = 0; i < n; i++) {
+      const x = (i + r()) / n * PHRAG_W, h = top * (.93 + .12 * r()), lean = (r() - .5) * .1, at = v => x + lean * (v / h) ** 2;
+      const sc = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
+      for (let k = 0; k < 8; k++) {   // the stem: chestnut below, greener and thinner above
+        const a = h * .84 * k / 8, b = h * .84 * (k + 1) / 8; g.strokeStyle = sc(k < 4 ? pick([0x7a4630, 0x864f35, 0x6d3f2d]) : pick([0x8d8a4a, 0x7f8a45]), dim); g.lineWidth = X(.011 - .0006 * k);
+        g.beginPath(); g.moveTo(X(at(a)), Y(a)); g.lineTo(X(at(b)), Y(b)); g.stroke();
+      }
+      for (let k = 0, v = .22 + .1 * r(); v < h * .84; k++, v += .12 + .06 * r()) leaf(at(v), v, (k & 1 ? 1 : -1), .24 + .16 * r(), sc(pick([0xa6c05a, 0xb4cb66, 0x96b350, 0xc2cf74]), dim * (.8 + .2 * v / h)));
+      for (let k = 0; k < 26; k++) {   // the plume: a loose, one-sided spray
+        const u = r(), v = h * (.82 + .16 * u), L = (.085 * (1 - u) + .02), dx = (r() - .35) * L * 1.6;
+        g.strokeStyle = sc(pick([0xa98b78, 0x98766f, 0xc0a78c, 0xb39a84]), dim); g.lineWidth = X(.006); g.beginPath(); g.moveTo(X(at(v)), Y(v)); g.lineTo(X(at(v) + dx), Y(Math.min(h, v + .035))); g.stroke();
+      }
+    }
+  };
+  const bg = g.createLinearGradient(0, N, 0, Y(1.35)); bg.addColorStop(0, '#33301d'); bg.addColorStop(.5, '#56622e'); bg.addColorStop(1, '#74873f');
+  g.fillStyle = bg; g.beginPath(); g.moveTo(0, N); for (let i = 0; i <= 64; i++) g.lineTo(i / 64 * N, Y(1.2 + .2 * r())); g.lineTo(N, N); g.fill();   // the stand behind: no gaps below chest height
+  stalks(16, 1.72, .76); stalks(13, 1.83, 1);
+  // straight to texels (not premultiplied, the clear ones given the foliage's colour), so the edges have no dark rim in the distance; row 0 is the foot
+  const src = g.getImageData(0, 0, N, N).data, px = new Uint8Array(N * N * 4);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const s = ((N - 1 - j) * N + i) * 4, d = (j * N + i) * 4, a = src[s + 3];
+    if (a < 40) { px[d] = 132; px[d + 1] = 134; px[d + 2] = 84; px[d + 3] = a; } else { px[d] = src[s]; px[d + 1] = src[s + 1]; px[d + 2] = src[s + 2]; px[d + 3] = a; }
+  }
+  const t = new THREE.DataTexture(px, N, N, THREE.RGBAFormat); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true;
+  return PHRAG_TEX = t;
+}
+function phragGeo() {
+  if (PHRAG_GEO) return PHRAG_GEO;
+  const P = [], U = [], Nn = [], v0 = -PHRAG_FOOT / PHRAG_H;   // (below the ground the texture's foot row is held)
+  for (const a of [0, Math.PI / 2]) {
+    const c = Math.cos(a) * PHRAG_W / 2, s = Math.sin(a) * PHRAG_W / 2, u0 = a ? .37 : 0, q = [[-c, -PHRAG_FOOT, -s, u0, v0], [c, -PHRAG_FOOT, s, u0 + 1, v0], [c, PHRAG_H, s, u0 + 1, 1], [-c, PHRAG_H, -s, u0, 1]];
+    for (const k of [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]) { P.push(q[k][0], q[k][1], q[k][2]); U.push(q[k][3], q[k][4]); Nn.push(0, 1, 0); }   // (both faces, each lit from above: a two-sided material would darken the backs)
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  return PHRAG_GEO = g;
+}
+function phragMat() {
+  const m = new THREE.MeshLambertMaterial({ color: 0xffffff, map: phragTex(), alphaTest: .45 });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uT = LIFE_T; sh.uniforms.uCam = LIFE_CAM; sh.uniforms.uBall = PHRAG_BALL;
+    sh.vertexShader = 'uniform float uT; uniform vec3 uCam; uniform vec3 uBall;\n' + sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = vec3( position );
+      #ifdef USE_INSTANCING
+      vec2 at = instanceMatrix[3].xz, ab = uBall.xz - uCam.xz, ac = at - uCam.xz;
+      float ph = at.x * .35 + at.y * .28, up = max( position.y, 0. ), sw = up * up * .02;
+      transformed.x += sin( uT * 1.5 + ph ) * sw; transformed.z += cos( uT * 1.2 + ph * 1.3 ) * sw;
+      float off = length( ac - ab * clamp( dot( ac, ab ) / max( dot( ab, ab ), 1e-3 ), 0., 1. ) );
+      transformed.y *= mix( .1, 1., max( max( smoothstep( .9, 1.7, off ), smoothstep( 11., 15., length( ac ) ) ), smoothstep( 14., 18., length( ab ) ) ) );
+      #endif`);
+  };
+  return m;
+}
+// is a course point inside a polygon's rings (flat [e, n, ...]; holes count as outside)
+function inRings(rings, e, n) {
+  let c = false;
+  for (const q of rings) for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if ((q[i + 1] > n) !== (q[j + 1] > n) && e < (q[j] - q[i]) * (n - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) c = !c;
+  return c;
+}
+function buildPhrag(C, grp) {
+  if (!GC.phrag || !GC.phrag.length) return;
+  const I = C.inner, R = 120, G0 = PHRAG_GAP, spots = [];
+  for (const rings of GC.phrag) {
+    let e0 = 1e9, e1 = -1e9, n0 = 1e9, n1 = -1e9;
+    const o = rings[0]; for (let i = 0; i + 1 < o.length; i += 2) { e0 = Math.min(e0, o[i]); e1 = Math.max(e1, o[i]); n0 = Math.min(n0, o[i + 1]); n1 = Math.max(n1, o[i + 1]); }
+    for (let a = Math.floor(e0 / G0); a * G0 <= e1; a++) for (let b = Math.floor(n0 / G0); b * G0 <= n1; b++) {   // (the dice go by the place on the course, so a stand looks the same from every hole)
+      const e = (a + .5 + (hash2(a, b, 61) - .5) * .7) * G0, n = (b + .5 + (hash2(a, b, 67) - .5) * .7) * G0; if (!inRings(rings, e, n)) continue;
+      const q = C.loc(e, n), X = q[0], Z = -q[1]; if (X < I.minX - R || X > I.maxX + R || Z < I.minZ - R || Z > I.maxZ + R) continue;
+      const h = C.h(X, Z); if (C.wl(X, Z) > h + .15) continue;   // it stands in wet mud, not in open water
+      spots.push([X, Math.min(h, groundY(X, Z)) - .06, Z, a, b]);
+    }
+  }
+  if (!spots.length) return;
+  const cells = new Set(); for (const s of spots) cells.add(Math.round(s[0]) * 73856 + Math.round(s[2]));
+  C.phragAt = (x, z) => cells.has(Math.round(x) * 73856 + Math.round(z));   // no long grass or wildflowers among them (groundJob)
+  const im = new THREE.InstancedMesh(phragGeo(), phragMat(), spots.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), c = new THREE.Color();
+  im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(spots.length * 3), 3);
+  spots.forEach((s, i) => {
+    const k = .94 + .12 * hash2(s[3], s[4], 71), v = .9 + .2 * hash2(s[3], s[4], 73);
+    Q.setFromAxisAngle(V.set(0, 1, 0), hash2(s[3], s[4], 79) * TAU); M.compose(V.set(s[0], s[1], s[2]), Q, Sc.set(1, k, 1)); im.setMatrixAt(i, M);
+    im.setColorAt(i, c.setRGB(v * 1.02, v, v * .94));
+  });
+  im.castShadow = true; im.name = 'phrag'; im.userData.keep = true; grp.add(im); splitInstanced(im);
 }
 function buildClumps(C, grp) {
   if (!GC.clumps || !GC.clumps.length) return;
@@ -7104,6 +7205,7 @@ function* groundJob(L, fx, fz) {
       if (!deep && GC.straw) continue; // (a pine-straw course, Augusta: the second cut is short turf and the floor under the pines is straw, no long grass or wild daisies)
       if (onPad(C, x, z)) continue;
       if (!C.inBounds(x, z)) continue;
+      if (C.phragAt && C.phragAt(x, z)) continue;   // (the tall reeds stand there instead)
       const bd = Math.hypot(x - bx0, z - bz0); if (bd < .8 && !flying) continue; // keep the ball in the clear
       // low grass right at the ball and along the view from the camera to it, so the lie and the line stay readable
       const tt = clamp(((x - cam.x) * sdx + (z - cam.z) * sdz) / sl2, 0, 1), cdist = Math.hypot(x - (cam.x + sdx * tt), z - (cam.z + sdz * tt));
@@ -9333,7 +9435,7 @@ function updateLife(dt, now) {
   const b = W.ball.position, T = L.T; T.x = b.x; T.y = b.y; T.z = b.z; T.fly = G.state === 'flight' && !!G.shot && !G.shot.replay && !(G.shot.L && G.shot.L.putt);
   L.ballMovingAway = false;
   // grass around the camera and ball (rebuilt when they move on)
-  const cam = W.cam.position, fx = cam.x, fz = cam.z; LIFE_CAM.value.copy(cam);
+  const cam = W.cam.position, fx = cam.x, fz = cam.z; LIFE_CAM.value.copy(cam); PHRAG_BALL.value.copy(W.ball.position);
   if (L.job) { try { const r = L.job.next(); if (r.done) { L.job = null; L.gT = L.t; } } catch (e) { L.job = null; L.gT = L.t; } }
   else {
     const busy = G.state === 'flight' || G.state === 'intro', moved = Math.hypot(fx - L.gx, fz - L.gz) > (busy ? 14 : 10), ballMoved = !busy && Math.hypot(G.ball.x - L.gBall[0], G.ball.z - L.gBall[1]) > .5;
