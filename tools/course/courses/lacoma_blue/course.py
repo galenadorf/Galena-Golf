@@ -41,7 +41,11 @@ PAINT = ('fairway', 'green', 'tee', 'bunker', 'tee_dot')
 TREES_OFF_TEES_GREENS = True
 # tee sets put in the box named by its centre where the nearest-box rule picks the wrong one (checked against the card: a box's straight distance to the green, and the 2019 canopy over it)
 TEE_BOXES = {
-    4: {'white': (528.9, 150.8), 'gold': (461.8, 210.5)},                 # 341 yd and 295 yd: the boxes 344 and 294 yd from the green (the line starts in the blue box, 40-60 m off)
+    # 3 (user, 2026-12-15): blue, white and gold share one box, back to front; the box south of it (E-24 N254) is the Gold Course's 2nd tee
+    3: {'blue': (-34.0, 262.0), 'white': (-22.5, 264.5), 'gold': (-13.5, 267.0)},
+    # 4 (user, 2026-12-15): blue behind white in one box, gold behind red in the other; the box at E462 N211 is the Gold Course's 5th tee, and the
+    # one at E525 N200 points down the Gold Course's 3rd, with woods between it and this fairway
+    4: {'blue': (533.0, 152.8), 'white': (527.0, 150.0), 'gold': (464.5, 136.0), 'red': (451.5, 128.5)},
     16: {'blue': (311.5, -392), 'white': (314.5, -392), 'gold': (317.5, -392), 'red': (320.5, -392)},   # the clear box at the card's 370 yd (the nearest-box rule picks the shaded one 28 m east)
 }
 # 13, 14 and 17: tees under canopy with no clear box at the card yardage, so a longer strip is cleared # every hole: no tree whose crown reaches the 70 m x 18 m
@@ -53,5 +57,12 @@ FINAL_ROUND = dict(fair=(3, 3), water=(2.5, 0), fescue=(3, 1.5), bound=(3, 3))
 SMOOTH_PAINTED = True
 TREES_GONE = True   # trees_aerial.py: a 2019 lidar tree with no canopy on the 2023 aerial was felled since (several stood on bare grass by hole 1)
 WATER_OFF = True   # build.py: no ponds, creek or streams (2026-12-01: OSM's and the DEM creek taken off, to be painted afresh on the hole pictures)
+TEES_OFF_PATHS = .5   # m: tee boxes slid clear of the paved paths the user painted (cartpaths_paint.py, 2026-12-15)
+TREES_OFF_PATHS = 1.0   # m: trunks moved this far off the paths' edges
+# OSM bunkers the course does not have, by the number on the 2026-12-01 hole pictures (user, 2026-12-15); 12's 14 is 13's 20
+BUNKERS_DROP = [(223.9, -39.5), (225.7, 76.9), (91.2, 63.5), (67.1, 43.2), (-41.2, 177.9),   # 18: 28, 29 (= 5's 18), 31, 32, 34
+                (294.4, -236.7), (260.1, -215.2),                                              # 17: 11, 12
+                (204.6, 86.2), (353.8, -62.8), (376.1, -62.0), (365.2, -81.4), (530.2, -17.1),  # 5: 17, 21, 22, 23, 24
+                (219.5, -392.9), (-18.6, -399.9), (-46.0, -438.5), (-86.5, -460.2), (-99.6, -460.5)]   # 13: 20, 21, 22, 23, 24
 MARKERS = {'w': ('white', 0xeeeeee), 'y': ('blue', 0x2f6fd0), 'b': ('gold', 0xd9b23a), 'r': ('red', 0xc0392b)}
 

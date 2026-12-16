@@ -466,6 +466,51 @@ def face_tees(F, fair, holes0):
     json.dump(dbg, open(os.path.join(OUT, 'tees_turned.json'), 'w'))   # (to check the turns by eye)
 
 
+def tees_off_paths(F, paths, gap):
+    """course.TEES_OFF_PATHS = m (Lacoma Blue .5): a tee box lying over a cart path is slid the shortest way that clears the path by `gap` m
+    and keeps off greens, bunkers, water and the other boxes, its tee sets with it. The painted paths are where the real ones are."""
+    net = unary_union(paths).buffer(gap)
+    still = unary_union([f['poly'].buffer(1.0) for k in ('green', 'bunker', 'water') for f in F[k]])
+    for t in F['tee']:
+        P = t['poly']
+        if P.intersection(net).area < .05:
+            continue
+        stop = unary_union([net, still.difference(P.buffer(.01))] + [o['poly'].buffer(.5).difference(P) for o in F['tee'] if o is not t])
+        c = P.centroid
+        for d in np.arange(.25, 12.01, .25):
+            mv = [(d * math.cos(a), d * math.sin(a)) for a in np.radians(np.arange(0, 360, 7.5))]
+            ok = [m for m in mv if affinity.translate(P, *m).intersection(stop).area < .02]
+            if ok:
+                dx, dy = ok[len(ok) // 2] if len(ok) < 24 else ok[0]
+                break
+        else:
+            cut = P.difference(net)   # no room to slide: the strip under the path is cut off it
+            t['poly'] = max(getattr(cut, 'geoms', [cut]), key=lambda g: g.area)
+            print(f'TEES_OFF_PATHS: no room to move the tee box at E{c.x:.0f} N{c.y:.0f}: trimmed from {P.area:.0f} to {t["poly"].area:.0f} m2')
+            continue
+        t['poly'] = affinity.translate(P, dx, dy)
+        for sets in KEEP_TEES.values():
+            for k, xy in sets.items():
+                if P.distance(Point(xy)) < .1:
+                    sets[k] = (xy[0] + dx, xy[1] + dy)
+        print(f'TEES_OFF_PATHS: tee box at E{c.x:.0f} N{c.y:.0f} ({P.area:.0f} m2) moved {d:.1f} m')
+
+
+def trees_off_paths(trees, paths, gap):
+    """course.TREES_OFF_PATHS = m (Lacoma Blue 1): a trunk on a cart path, or within m of its edge, goes to the nearest spot that far off it, so
+    the crown still hangs over the path but no ball or cart meets a trunk on the asphalt."""
+    net = unary_union(paths).buffer(gap)
+    edge, n, out = net.boundary, 0, []
+    for t in trees:
+        q = Point(t['e'], t['n'])
+        if net.contains(q):
+            q = edge.interpolate(edge.project(q)); n += 1
+            t = dict(t, e=round(q.x, 2), n=round(q.y, 2))
+        out.append(t)
+    print(f'{n} trees moved off the cart paths (course.TREES_OFF_PATHS)')
+    return out
+
+
 def link_fairways(fair, F, reach=18.0):
     """Make each hole's fairway run right into its green, with no pocket of rough or first cut between them: the last stretch
     of the fairway (the part within `reach` m of the green) and the green are joined by their convex hull, and that is added to
@@ -853,6 +898,12 @@ def load_features():
     if os.path.exists(bad):
         F['bunker'] += [dict(poly=smooth_poly(shape(g), 1.6), tags={'painted': 'yes'}) for g in json.load(open(bad))]
         print(len(json.load(open(bad))), 'bunkers added by bunkers_added.json')
+    for at in getattr(course, 'BUNKERS_DROP', []):   # course.BUNKERS_DROP = [(e, n)]: a mapped bunker within 2 m of the spot is left out (Lacoma: OSM bunkers the course does
+        # not have); a painted one is never dropped (one painted later in the same place is the user's correction)
+        gone = [f for f in F['bunker'] if not f['tags'].get('painted') and f['poly'].distance(Point(*at)) < 2]
+        F['bunker'] = [f for f in F['bunker'] if f not in gone]
+        if len(gone) > 1 or (not gone and not os.path.exists(bpn)):
+            print(f'BUNKERS_DROP {at}: {len(gone)} bunkers dropped')
     tpn = os.path.join(OUT, 'tees_painted.json')  # hand-edited tee boxes (tee_boxes_paint.py) replace the OSM ones
     if os.path.exists(tpn):
         F['tee'] = [dict(poly=shape(g), tags={'painted': 'yes'}) for g in json.load(open(tpn))]
@@ -969,6 +1020,8 @@ def ground_and_holes(F, fair):
     face_tees(F, fair, [{'mk': h['mk'], 'sets': dict(zip('wybr', [card.MARKERS[m][0] for m in 'wybr']))} for h in build_holes(F, demZ1)])
     if getattr(course, 'TEE_OVAL', False):
         oval_tees(F)
+    if paths and getattr(course, 'TEES_OFF_PATHS', 0):
+        tees_off_paths(F, paths, course.TEES_OFF_PATHS)
     holes = build_holes(F, demZ1)
     alti = {i: green_alti(h.pop('_green_poly')) for i, h in enumerate(holes)}
     return paths, course_poly, dem, relief, holes, alti
@@ -1485,6 +1538,8 @@ def main():
     bound, fence = boundary_and_fence(F, fair, holes, course_poly)
     trees = tree_spears(F, trees, bound, holes, fair, paths)
     trees = tree_edits(F, trees, fair)
+    if paths and getattr(course, 'TREES_OFF_PATHS', 0):
+        trees = trees_off_paths(trees, paths, course.TREES_OFF_PATHS)
     trees, undergrowth = creek_trees(F, trees, water, creek, fair, paths, bound)
     json.dump(trees, open(os.path.join(OUT, 'trees_final.json'), 'w'))   # every tree the game gets (to look one up by position)
     tq = tree_quads(trees)

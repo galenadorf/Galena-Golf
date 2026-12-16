@@ -7,8 +7,8 @@ watching a full round.
 
 HOW THIS FILE IS ORGANISED
   GLOBAL        what every course has (objects, then sounds), after a table of which course has what.
-  then one section per course, in the order of the course picker: Woodbine Bend, Eagle Ridge South, Eagle Ridge North, Legends at Memphis National, Maxwelton Braes, Stonehenge, Chalet Hills,
-  Eagle Ridge The General, Fossil Trace, Thunderhawk, Bear Slide, Galena Golf Club, Elbel Park, Pebble Brook North, Lacoma Blue, Briar Leaf, Augusta National, Chestnut Mountain Disc Golf, Adler Park Disc Golf.
+  then one section per course, in the order of the course picker: Woodbine Bend, Eagle Ridge South, Eagle Ridge North, Legends at Memphis National, Maxwelton Braes, Stonehenge, Chalet Hills, Lacoma Blue,
+  Eagle Ridge The General, Fossil Trace, Thunderhawk, Bear Slide, Galena Golf Club, Elbel Park, Pebble Brook North, Briar Leaf, Augusta National, Chestnut Mountain Disc Golf, Adler Park Disc Golf.
   Each course section has OBJECTS (what only that course has, with how often and when) then SOUNDS (the same), then SCENERY AND DATA (trees,
   water, buildings, roads, paths). A line "also everything in GLOBAL" is always true; "NOT here" lists what a reader might expect and will not find.
   Wording used for frequency: "always" = every time; "per hole" = decided each time a hole loads; "per trip" = each time a vehicle sets off;
@@ -22,21 +22,21 @@ GLOBAL
 A. WHICH COURSE HAS WHAT
 ------------------------
   Y = yes, - = no. WB Woodbine Bend, ERS Eagle Ridge South, ERN Eagle Ridge North, LG Legends, ERG Eagle Ridge The General, FT Fossil Trace, SH Stonehenge, CH Chalet Hills, TH Thunderhawk,
-  BS Bear Slide, GA Galena GC (beta), MX Maxwelton Braes, EP Elbel Park (alpha: keeps no rounds), PB Pebble Brook North (alpha), LB Lacoma Blue (alpha), BL Briar Leaf (alpha), AU Augusta National, CM Chestnut Mountain (disc), AD Adler Park (disc). Details are in each course's section.
+  BS Bear Slide, GA Galena GC (beta), MX Maxwelton Braes, EP Elbel Park (alpha: keeps no rounds), PB Pebble Brook North (alpha), LB Lacoma Blue, BL Briar Leaf (alpha), AU Augusta National, CM Chestnut Mountain (disc), AD Adler Park (disc). Details are in each course's section.
 
   OBJECTS                                       WB   ERS  ERN  LG   ERG  FT   SH   CH   TH   BS   GA   MX   EP   PB   LB   BL   AU   CM   AD
   Weather, rainbow                              Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y     (GLOBAL)
   Bird flocks                                   Y    Y    Y    Y    Y    -    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    -    Y    Y     (GLOBAL; off at Fossil Trace: `scene.flocks` false)
   Hot air balloon                               Y    Y    Y    -    Y    -    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    -    Y    Y     (GLOBAL; off at Fossil Trace and Legends: `scene.balloon` false)
-  Wild turkeys                                  Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -
-  Gopher (groundhog)                            Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -
-  Banner plane                                  Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -
+  Wild turkeys                                  Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    Y    -    -    -    -
+  Gopher (groundhog)                            Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    Y    -    -    -    -
+  Banner plane                                  Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    Y    -    -    -    -
   White-tailed deer                             -    -    Y    Y    -    -    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    -    -    -
   Coyote (gray and white)                       -    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -
   Elk herd (holes 5 and 12 only)                -    -    -    -    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -
   Prairie dog colony (holes 8 and 16 only)      -    -    -    -    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -
   Cows in the woods (hole 3 only)               -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
-  Squirrels (3 on every hole)                   -    -    -    Y    -    -    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    -    -    -
+  Squirrels (3 on every hole)                   -    -    -    Y    -    -    Y    Y    Y    Y    Y    Y    Y    Y    -    Y    -    -    -
   Highway with an 18-wheeler and 4 cars         Y    -    -    -    -    -    Y    Y    -    -    Y    Y    -    -    -    -    -    -    -
   Cars (Subaru and Hyundai only) on side roads  -    Y    Y    Y*   Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -     (* Legends: Frank Road only, steady)
   Dancing hot dog (hole 10)                     Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
@@ -47,7 +47,7 @@ A. WHICH COURSE HAS WHAT
     porta-potties, parking lot, pump house,
     entrance sign, hole 7 sign                  Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
   Washroom, parking lot with cars (no other)    Y    -    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
-  Cart paths                                    Y    Y    Y    Y    Y    Y    -    Y    -    -    Y    Y    Y    Y    -    Y    Y    -    -
+  Cart paths                                    Y    Y    Y    Y    Y    Y    -    Y    -    -    Y    Y    Y    Y    Y    Y    Y    -    -
   Cart-path bridges                             -    10   6    4    -    -    -    -    -    -    3    -    -    -    -    -    -    -    -
   Roads drawn (out of bounds, for looks)        2    all* all* all* all* 1    3    all* 5+   all* all* all* all* all* all* all* all* 1    2     (* every OSM road near a hole)
   Pool, water slide, playground                 -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y
@@ -62,7 +62,7 @@ A. WHICH COURSE HAS WHAT
   Club strikes, landing, trees, water, cup,
     chimes, interface blips, birdsong, rainbow
     jingle, the rare unseen sound               Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y    Y*   Y*   Y*    (GLOBAL; * AU: its own four birdsong clips and no rare unseen sound; * disc: release whoosh and chains instead of strikes and cup)
-  Banner plane engine drone                     Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -
+  Banner plane engine drone                     Y    Y    Y    -    Y    -    -    -    -    -    -    -    -    -    Y    -    -    -    -
   Truck air horn / engine rumble (`scene.truckHorn`)
                                                 Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -
   Hole song (`scene.songs`)                     Y    -    -    -    -    -    -    -    -    -    -    -    -    -    -    -    Y    -    -     (WB hole 7, AU hole 1; no birdsong on that hole)
@@ -471,6 +471,31 @@ SCENERY AND DATA
 
 
 #####################################################################################################
+LACOMA GOLF COURSE, BLUE (lacoma_blue)  "Lacoma Blue"
+#####################################################################################################
+Also everything in GLOBAL. A full course since 2026-12-15. Dark green long rough, only where it was painted. White tees 6,295 yd, par 71.
+
+OBJECTS
+-------
+Wild turkeys, gopher, banner plane: all as at Eagle Ridge South and Woodbine (turkeys .4 per hole; gopher 20% per hole; plane 0-2 per round).
+White-tailed deer (`scene.deer` = .25): as at Eagle Ridge North.
+Side roads (out of bounds, looks only, no traffic): every OSM road near a hole.
+NOT here: coyote, squirrels, highway traffic, clubhouse model, parked carts, moving cart, hot dog, fountain, signs, songs.
+
+SOUNDS
+------
+  - Banner plane drone as at Woodbine; gobble, squeak, thunk and rustle (deer) on hits. NO truck sounds, cart radio or hole song. Plus all of GLOBAL, including birdsong on every hole.
+
+SCENERY AND DATA
+----------------
+  - The Blue course is OSM's 18 holes with no course name (`HOLE_WAYS`); the club's Gold, Red and Par 3 nines share the land and are left out.
+  - Water: two ponds, painted by hand. Deep rough: 12 painted areas (`engine.paintedDeep`). Bunkers: 23, OSM's checked and repainted by hand.
+    Fairways, greens and tees: OSM; a few tee boxes slid off the cart paths (`TEES_OFF_PATHS`). Some tees and greens of the neighbouring nines sit within 45 m of a Blue hole.
+  - Cart paths: only the paved ones, 16 separate pieces (6.5 km), painted by hand on the aerial; no trunk stands on one (`TREES_OFF_PATHS`).
+  - Trees: about 12,400: the 2019 Jo Daviess lidar checked against the 2023 aerial (about 1,000 felled since 2019 left out, `TREES_GONE`; canopy the lidar missed added). Buildings: the OSM buildings around the course, plain.
+
+
+#####################################################################################################
 EAGLE RIDGE THE GENERAL (eagle_general)
 #####################################################################################################
 Also everything in GLOBAL. Dark green long rough. OSM and lidar data only. 3-Star tees 6,245 yd, par 72 (Andy North and Roger Packard, 1997). The card names its tees 4-Star (6,649), 3-Star (6,245), 2-Star (5,846) and 1-Star (5,150); markers shown black, gold, white and green from the back.
@@ -644,28 +669,6 @@ SCENERY AND DATA
   - Greens, bunkers (38), tees and cart paths (24 pieces): OSM. OSM maps only 2 fairways, so the rest are traced off the aerial (`FAIRWAYS_FROM_AERIAL`).
   - Trees: about 10,600 from the 2017 Hamilton County lidar, checked against the 2023 aerial.
   - Buildings: OSM's (about 1,000 houses around the course), plain.
-
-
-#####################################################################################################
-LACOMA GOLF COURSE, BLUE (lacoma_blue)  "Lacoma Blue (alpha)"
-#####################################################################################################
-Also everything in GLOBAL. Alpha: built from OpenStreetMap alone, keeps no rounds. Dark green long rough, but no deep rough or water until they are painted. White tees 6,295 yd, par 71.
-
-OBJECTS
--------
-White-tailed deer (`scene.deer` = .4) and squirrels (3 per hole): as at Stonehenge.
-Side roads (out of bounds, looks only, no traffic): every OSM road near a hole.
-NOT here: turkeys, gopher, banner plane, highway traffic, cart paths (OSM maps none), clubhouse model, parked carts, moving cart, hot dog, fountain, signs, songs.
-
-SOUNDS
-------
-  - Ball hits: rustle (deer), squeak (squirrel). NO plane drone, truck sounds, cart radio or hole song. Plus all of GLOBAL, including birdsong on every hole.
-
-SCENERY AND DATA
-----------------
-  - The Blue course is OSM's 18 holes with no course name (`HOLE_WAYS`); the club's Gold, Red and Par 3 nines share the land and are left out.
-  - Water: none (taken off 2026-12-01, to be painted afresh on the hole pictures). Deep rough: none until it is painted (`engine.paintedDeep`). Fairways, greens, bunkers (30) and tees: OSM (some tees and greens of the neighbouring nines sit within 45 m of a Blue hole).
-  - Trees: about 12,400: the 2019 Jo Daviess lidar checked against the 2023 aerial (about 1,000 felled since 2019 left out, `TREES_GONE`; canopy the lidar missed added). Buildings: the OSM buildings around the course, plain.
 
 
 #####################################################################################################

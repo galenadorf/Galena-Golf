@@ -14,8 +14,9 @@ read: every pixel of a pair picture that differs from its baseline is paint. Eac
   bunker   #FF8000  a filled area: a new bunker; one painted OVER an existing bunker replaces it (deleted and redrawn as painted)
                     -> tees_painted.json / bunkers_painted.json: the course's whole set (they replace OSM's in build.py)
   everything else (tree X's and circles, white = regular rough, lime fairway, cyan OB line) goes to hole_images_read.py unchanged.
-Deep rough paint (big magenta or #008000 areas) is refused on a course with no painted fescue map: one painted area would switch the course
-to painted deep rough everywhere. Without --write it only reports. Then build.py and install.py.
+Deep rough: on a course whose deep rough is painted only (courses.json engine.paintedDeep: Lacoma) the key offers a filled magenta area
+= deep rough, joined to what is on file. Elsewhere deep rough paint (big magenta areas) is refused when the course has no painted fescue map:
+one painted area would switch the course to painted deep rough everywhere. A #008000 area is always trees here, never deep rough. Without --write it only reports. Then build.py and install.py.
 """
 import json
 import math
@@ -41,7 +42,8 @@ GAP = 24          # px between panels
 TOP = 64          # px of the picture's title bar
 PH = 44           # px of each panel's own title
 KEY_W = 430       # px of the key column
-TEE_C, BUNK_C = (128, 0, 255), (255, 128, 0)
+TEE_C, BUNK_C, WATER_C = (128, 0, 255), (255, 128, 0), (0, 128, 255)
+WATER_SMOOTH = 2.5   # m: painted pond edges are low-passed this much (area kept), as build.py does OSM's ponds
 KEY = [   # (colour, title, how): what read takes
     ('#8000FF', 'tee box', 'a filled area; over an old tee box = it replaces it'),
     ('#FF8000', 'bunker', 'a filled area; over an old bunker = it replaces it'),
@@ -51,8 +53,20 @@ KEY = [   # (colour, title, how): what read takes
     ('#000080', 'add shrub', 'a filled circle'),
     ('#FFFFFF', 'cut deep rough', 'over deep rough: it becomes regular rough'),
     ('#00FF00', 'add fairway', 'a filled area'),
+    ('#0080FF', 'pond / lake', 'a filled area: water, added to the ponds on file'),
     ('#00FFFF', 'OB line, this hole only', 'a line; out of bounds is the side away from the hole'),
 ]
+
+
+DEEP_KEY = ('#FF00FF', 'area = deep rough', 'a filled area (a thin X in the same colour is a tree out)')
+
+
+def painted_deep(key):
+    """courses.json engine.paintedDeep: the course's deep rough is only what is painted, so painting it is how it gets any."""
+    L = json.load(open(os.path.join(HERE, '..', '..', 'courses', 'courses.json')))
+    L = L if isinstance(L, list) else L.get('courses', L)
+    L = L if isinstance(L, list) else [dict(key=k, **v) for k, v in L.items()]
+    return any(c['key'] == key and (c.get('engine') or {}).get('paintedDeep') for c in L)
 
 
 def out_dir(key):
@@ -125,7 +139,7 @@ def draw(key, share, only=None):
             d.text((x, TOP + PH / 2), f'Hole {p["hole"]}   par {h["par"]}   {h["yd"]} yd', font=HI.font(20, True), fill=(255, 230, 120), anchor='lm')
             decorate(d, p)
             x += p['W'] + GAP
-        legend(d, x, TOP + PH, sc)
+        legend(d, x, TOP + PH, sc, KEY[:3] + [DEEP_KEY] + KEY[3:] if painted_deep(key) else KEY)
         fn = 'pair_' + '_'.join(f'{p["hole"]:02d}' for p in panels) + '.png'
         pic.save(os.path.join(od, fn), compress_level=3)
         shutil.copyfile(os.path.join(od, fn), os.path.join(sd, fn))
@@ -168,11 +182,11 @@ def decorate(d, p):
     d.text((bx + 25 * sc, by - 12), '50 m', font=HI.font(14, True), fill=(255, 255, 255), anchor='mm')
 
 
-def legend(d, x, y, sc):
+def legend(d, x, y, sc, key=KEY):
     x += 6
     d.text((x, y + 10), 'PAINT WITH EXACTLY THESE COLOURS', font=HI.font(15, True), fill=(255, 230, 120), anchor='lm')
     y += 34
-    for col, title, how in KEY:
+    for col, title, how in key:
         d.rectangle([x, y, x + 22, y + 22], fill=HI.hx(col), outline=(255, 255, 255))
         d.text((x + 32, y + 11), f'{col}  {title}', font=HI.font(15, True), fill=(255, 255, 255), anchor='lm')
         y += 26
@@ -223,7 +237,7 @@ def read(key, share, write):
     tees_old = [HI.poly_geom(p) for p in HI.dec_polys(rd['feat'].get('tee', ''))]
     bp = os.path.join(OUT, 'bunkers_painted.json')
     bunk_old = [shape(g) for g in json.load(open(bp))] if os.path.exists(bp) else [HI.poly_geom(p) for p in HI.dec_polys(rd['feat'].get('sand', ''))]
-    tees_new, bunk_new, notes = [], [], []
+    tees_new, bunk_new, water_new, notes = [], [], [], []
     syn = os.path.join(od, '_read'); shutil.rmtree(syn, ignore_errors=True)
     os.makedirs(os.path.join(syn, 'share', key)); os.makedirs(os.path.join(syn, 'base', key))
     frames, other = {}, False
@@ -253,11 +267,16 @@ def read(key, share, write):
                         m |= ndi.binary_closing(m, iterations=3) & (np.abs(bn - col).sum(2) <= 120)
             t_ = areas(tm, tr, .3, 6); b_ = areas(bmk, tr, .5, 4)
             tees_new += t_; bunk_new += b_
+            wm = pm & (np.abs(pc - WATER_C).sum(2) <= 40)
+            w_ = areas(wm, tr, .5, 10)
+            water_new += w_
+            if w_:
+                notes.append(f'hole {p["hole"]}: {len(w_)} pond(s) painted')
             if t_ or b_:
                 notes.append(f'hole {p["hole"]}: {len(t_)} tee box(es), {len(b_)} bunker(s) painted')
             # the rest of the paint, stamped on the north-up baseline, for hole_images_read.py
             base = np.asarray(Image.open(os.path.join(od, nw['file'])).convert('RGB')).copy()
-            rest = pm & ~tm & ~bmk
+            rest = pm & ~tm & ~bmk & ~wm
             if rest.sum() >= 30:
                 other = True
                 stamped = base.copy(); stamped[rest] = pc[rest].astype(np.uint8)
@@ -275,17 +294,22 @@ def read(key, share, write):
         print(f'tee boxes {len(tees_old)} -> {len(tees_out)}')
     if bunk_out is not None:
         print(f'bunkers {len(bunk_old)} -> {len(bunk_out)}')
+    wp = os.path.join(OUT, 'water_added.json')
+    water_out = None
+    if water_new:   # a pond painted on both panels is one pond; joined to the ponds already added
+        u = unary_union([shape(g) for g in json.load(open(wp))] + water_new if os.path.exists(wp) else water_new)
+        water_out = [smooth_poly(g, WATER_SMOOTH) for g in getattr(u, 'geoms', [u]) if g.geom_type == 'Polygon']
+        print(f'ponds: {len(water_out)} on file after this read (' + ', '.join(f'E{g.centroid.x:.0f} N{g.centroid.y:.0f} {g.area:.0f} m2' for g in water_out) + ')')
     ok = True
     if other:
-        if not os.path.exists(os.path.join(OUT, 'fescue.json')):
-            os.environ['GREEN_IS_TREE'] = '1'
+        os.environ['GREEN_IS_TREE'] = '1'   # the key offers #008000 only as trees
         json.dump(frames, open(os.path.join(syn, 'share', key, '_frames_and_objects.json'), 'w'))
         cmd = [sys.executable, os.path.join(HERE, 'hole_images_read.py'), key, '--baseline', os.path.join(syn, 'base'), '--share', os.path.join(syn, 'share'),
                '--holes', ','.join(sorted(frames, key=int, reverse=True))]
         rep = subprocess.run(cmd, capture_output=True, text=True, cwd=HERE)
         print('--- other paint (hole_images_read.py):\n' + rep.stdout.strip() + ('\n' + rep.stderr.strip() if rep.returncode else ''))
         fesc = os.path.exists(os.path.join(OUT, 'fescue.json'))
-        if 'deep rough painted' in rep.stdout and not fesc:
+        if 'deep rough painted' in rep.stdout and not fesc and not painted_deep(key):
             print('REFUSED: deep rough was painted, and this course has no painted deep rough map: one painted area would make it the only deep rough on the '
                   'course. Nothing written. Take the magenta / #008000 areas off (or say to switch the course to painted deep rough).')
             ok = False
@@ -299,6 +323,8 @@ def read(key, share, write):
         json.dump([mapping(p) for p in tees_out], open(os.path.join(OUT, 'tees_painted.json'), 'w'))
     if bunk_out is not None:
         json.dump([mapping(p) for p in bunk_out], open(bp, 'w'))
+    if water_out is not None:
+        json.dump([mapping(p) for p in water_out], open(wp, 'w'))
     if other:
         r = subprocess.run(cmd + ['--write'], capture_output=True, text=True, cwd=HERE)
         print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr)

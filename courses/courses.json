@@ -169,6 +169,19 @@
       }
     },
     {
+      "key": "lacoma_blue",
+      "name": "Lacoma Golf Course (Blue)",
+      "card": "Lacoma Golf Club\nBlue Course",
+      "logo": "img/lacoma_blue.webp", "short": "Lacoma Blue", "place": "East Dubuque, IL", "tee": "White", "rating": 70.7, "slope": 120,
+      "pars": [5, 4, 4, 4, 4, 4, 3, 5, 3, 4, 4, 3, 4, 4, 5, 4, 3, 4],
+      "recFrom": "2026-12-15",
+      "about": "The Blue course at Lacoma Golf Club (East Dubuque, Illinois; par 71) is played from the white tees (6,295 yd); blue, gold and red are the markers. Hole lines, greens, tees and fairways from © OpenStreetMap contributors (ODbL); bunkers, ponds, deep rough and paved cart paths painted by hand on the 2023 USDA NAIP aerial; trees from the 2019 Jo Daviess lidar (USGS), checked against the same aerial; the ground from the USGS 3DEP 1 m elevation model.",
+      "trip": {"n":2,"years":[2010,2021],"win":[["Nick",[2010]],["Craig",[2021]]]},
+      "blurb": "Gordon Cunningham’s rolling layout in the wooded hills of the Mississippi valley above East Dubuque, the toughest of the club’s three regulation courses, with sand on nearly every hole and a par 71 of about 6,300 yards from the white tees (70.7/120). Two visits, 2010 (the Dwarf house) and 2021 (Pandemic Galena!!! part 2), and Nick and Craig each took the jacket.",
+      "engine": { "alt": 212, "fescue": true, "longRough": true, "paintedDeep": true, "z0": 200, "gr": { "e0": -950, "n0": -900, "res": 2, "W": 950, "H": 900 } },
+      "scene": { "fall": 0.3, "turkeys": 0.4, "bannerPlane": true, "groundhog": true, "deer": 0.25 }
+    },
+    {
       "key": "eagle_general",
       "name": "The General at Eagle Ridge",
       "logo": "img/er_general.webp", "short": "ER The General (beta)", "place": "Galena, IL", "tee": "3-Star", "rating": 70.6, "slope": 132,
@@ -262,19 +275,6 @@
       "trip": {"n":1,"years":[2024],"win":[["Joe",[2024]]]},
       "blurb": "A Kern-family design (Ron and Gary Kern) in Noblesville with links-style touches, a par 70 of about 6,450 yards from the tips (5,975 from the white tees we play, 69.7/122) and a recent bunker remodel to dodge. We squeezed it in on a Saturday in 2024 after a Friday pontoon-boat day off, and Joe took the jacket.",
       "engine": { "alt": 257, "fescue": true, "longRough": true, "z0": 200, "gr": { "e0": -900, "n0": -1150, "res": 2, "W": 900, "H": 1150 } },
-      "scene": { "fall": 0.3, "deer": 0.4, "squirrels": 3 }
-    },
-    {
-      "key": "lacoma_blue",
-      "name": "Lacoma Golf Course (Blue)",
-      "card": "Lacoma Golf Club\nBlue Course",
-      "logo": "img/lacoma_blue.webp", "short": "Lacoma Blue (alpha)", "alpha": true, "place": "East Dubuque, IL", "tee": "White", "rating": 70.7, "slope": 120,
-      "pars": [5, 4, 4, 4, 4, 4, 3, 5, 3, 4, 4, 3, 4, 4, 5, 4, 3, 4],
-      "recFrom": "2026-11-10",
-      "about": "The Blue course at Lacoma Golf Club (East Dubuque, Illinois; par 71) is played from the white tees (6,295 yd); blue, gold and red are the markers. Alpha: built from OpenStreetMap alone. Hole lines, greens, tees, bunkers, fairways and water from © OpenStreetMap contributors (ODbL); trees from the 2019 Jo Daviess lidar (USGS), checked against the 2023 USDA NAIP aerial; the ground from the USGS 3DEP 1 m elevation model.",
-      "trip": {"n":2,"years":[2010,2021],"win":[["Nick",[2010]],["Craig",[2021]]]},
-      "blurb": "Gordon Cunningham’s rolling layout in the wooded hills of the Mississippi valley above East Dubuque, the toughest of the club’s three regulation courses, with sand on nearly every hole and a par 71 of about 6,300 yards from the white tees (70.7/120). Two visits, 2010 (the Dwarf house) and 2021 (Pandemic Galena!!! part 2), and Nick and Craig each took the jacket.",
-      "engine": { "alt": 212, "fescue": true, "longRough": true, "paintedDeep": true, "z0": 200, "gr": { "e0": -950, "n0": -900, "res": 2, "W": 950, "H": 900 } },
       "scene": { "fall": 0.3, "deer": 0.4, "squirrels": 3 }
     },
     {
