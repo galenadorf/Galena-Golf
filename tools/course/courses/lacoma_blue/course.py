@@ -55,6 +55,7 @@ TREES_OFF_TEE_FRONT = {'all': (70, 9), 13: (150, 9), 14: (150, 9), 17: (110, 9)}
 SMOOTH_MORE = True
 FINAL_ROUND = dict(fair=(3, 3), water=(2.5, 0), fescue=(3, 1.5), bound=(3, 3))
 SMOOTH_PAINTED = True
+FINAL_SMOOTH = dict(fair=2.0, fescue=(2.5, 1.5), sand=1.0)   # build.py: the last area-keeping smoothing of the fairways, deep rough and bunkers, as at Woodbine
 TREES_GONE = True   # trees_aerial.py: a 2019 lidar tree with no canopy on the 2023 aerial was felled since (several stood on bare grass by hole 1)
 WATER_OFF = True   # build.py: no ponds, creek or streams (2026-12-01: OSM's and the DEM creek taken off, to be painted afresh on the hole pictures)
 TEES_OFF_PATHS = .5   # m: tee boxes slid clear of the paved paths the user painted (cartpaths_paint.py, 2026-12-15)

@@ -31,6 +31,7 @@ from common import KEY, OUT, cache
 SHARE = '/mnt/k/- Share/hole_images'
 MARGIN = 30.0   # m round the course outline
 SLIP = 1.0      # m: a gap in the paint up to this wide is a slip of the brush
+JOIN = 2.5      # m: the radius the inside corners of a junction are rounded to
 SPUR = 4.0      # m: a shorter dead end off a junction is a spur of the thinning, not a path
 
 
@@ -83,7 +84,7 @@ def read(write):
         out.append(LineString(smooth_line(P)))
     F = HI.load_course(KEY)[0]['feat']
     net = unary_union([g.buffer(PATH_W / 2, quad_segs=8) for g in out])
-    net = net.buffer(.8, quad_segs=8).buffer(-.8, quad_segs=8)
+    net = net.buffer(JOIN, quad_segs=8).buffer(-JOIN, quad_segs=8)
     for name, off in (('green', 1.9), ('sand', .3), ('water', .3)):
         z = unary_union([HI.poly_geom(p) for p in HI.dec_polys(F.get(name, ''))])
         hit = net.intersection(z.buffer(off))
