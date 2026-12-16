@@ -1294,7 +1294,13 @@ def tree_edits(F, trees, fair):
         i = min(range(len(trees)), key=lambda j: math.hypot(trees[j]['e'] - at[0], trees[j]['n'] - at[1]))
         if math.hypot(trees[i]['e'] - at[0], trees[i]['n'] - at[1]) > 3:
             print('TREE_DROP: no tree within 3 m of', at); continue
-        print('TREE_DROP: tree at', at, 'taken out (crown', trees[i]['d'], 'm, height', trees[i]['h'], 'm)'); del trees[i]
+        print('TREE_DROP: tree at', at, 'taken out (crown', trees[i]['d'], 'm, height', trees[i]['h'], 'm)')
+        if getattr(course, 'TREE_DROP_KEEP_ORDER', False):   # the last tree takes its place in the list: the game styles a tree by its number, so every other tree keeps its look
+            last = trees.pop()
+            if i < len(trees):
+                trees[i] = last
+        else:
+            del trees[i]
     for ed in getattr(course, 'TREE_EDIT', []):   # course.TREE_EDIT = [dict(at=(e, n), d=crown m, h=height m)]: one tree resized by hand (the nearest within 3 m); a broadleaf becomes kind 8, drawn at its own height
         i = min(range(len(trees)), key=lambda j: math.hypot(trees[j]['e'] - ed['at'][0], trees[j]['n'] - ed['at'][1]))
         t = trees[i]
