@@ -52,6 +52,7 @@ TREES_OFF_TEES_GREENS = True   # build.py takes any tree out of a tee box or off
 # tee sets put in the tee box the card yardage points to, where the nearest-box rule picked the wrong one: hole -> {tee set: centre of its box}
 # (hole 11: black (533 yd), gold (527), white (515) and jade (418) are the four boxes 536, 526, 513 and 414 yd from the green along the line)
 TEE_BOXES = {11: {'black': (-20.2, 662.5), 'gold': (-7.9, 670.8), 'white': (5.6, 675.5), 'jade': (92.6, 648.3)}}
+TEE_SHIFT = {6: {'gold': (2.44, 0)}}   # the played tee 8 ft to the left (user, 2026-12-15)
 
 # cart-path bridges over the creek, at OSM's bridge=yes cart-path ways (and one crossing OSM maps no bridge for): (east, north, deck bearing in degrees
 # counter-clockwise from east, length m, hole). build.py writes them as `cartBridges`; the game builds a 2.6 m wide deck with rails (buildCartBridges).

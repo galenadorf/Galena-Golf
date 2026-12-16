@@ -291,7 +291,7 @@ if os.path.exists(os.path.join(OUT, 'ob_lines.json')):
         OB_LINES.setdefault(_o['hole'], []).append(_o['line'])
 
 
-def build_holes(F, demZ1):
+def build_holes(F, demZ1, shift=False):
     tees = [t['poly'] for t in F['tee']]
     sp = os.path.join(OUT, 'tee_starts.json')  # yellow dots painted on the tee map: where a hole's played tee should be
     starts = {}
@@ -337,6 +337,17 @@ def build_holes(F, demZ1):
             raw = Point(xy)
             q, gap[k] = snap_to_tee(raw, [min(tees, key=lambda t: t.distance(raw))], L, across=fn)
             pos[k] = (round(q.x, 2), round(q.y, 2))
+        for k, (left, fwd) in (getattr(course, 'TEE_SHIFT', {}).get(hh['ref'], {}) if shift else {}).items():
+            # course.TEE_SHIFT = {hole: {tee set: (m left, m forward)}}: a tee set moved inside its finished box, left and forward as the player
+            # faces down the box (its side nearest the hole's line of play)
+            q = Point(pos[k]); bx = min(tees, key=lambda t: t.distance(q)); c = list(bx.minimum_rotated_rectangle.exterior.coords)
+            a = L.interpolate(L.project(q) + 60); vx, vy = a.x - q.x, a.y - q.y
+            sides = [((c[n + 1][0] - c[n][0]), (c[n + 1][1] - c[n][1])) for n in range(4)]
+            ux, uy = max(((x / math.hypot(x, y), y / math.hypot(x, y)) for x, y in sides), key=lambda u: u[0] * vx + u[1] * vy)
+            raw = Point(q.x - uy * left + ux * fwd, q.y + ux * left + uy * fwd)
+            p, gap[k] = snap_to_tee(raw, [bx], L, across=fn)
+            print(f'TEE_SHIFT hole {hh["ref"]} {k}: moved {p.distance(q):.2f} m, {p.distance(raw):.2f} m from where it was asked')
+            pos[k] = (round(p.x, 2), round(p.y, 2))
         if i in starts:
             pos[play] = starts[i]
             q, gap[play] = snap_to_tee(Point(starts[i]), tees, L, marks[str(hh['ref'])]['half'] if str(hh['ref']) in marks else 2.6, across=fn)
@@ -1022,7 +1033,7 @@ def ground_and_holes(F, fair):
         oval_tees(F)
     if paths and getattr(course, 'TEES_OFF_PATHS', 0):
         tees_off_paths(F, paths, course.TEES_OFF_PATHS)
-    holes = build_holes(F, demZ1)
+    holes = build_holes(F, demZ1, shift=True)
     alti = {i: green_alti(h.pop('_green_poly')) for i, h in enumerate(holes)}
     return paths, course_poly, dem, relief, holes, alti
 
