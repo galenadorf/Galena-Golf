@@ -552,6 +552,12 @@ def link_fairways(fair, F, reach=18.0):
     return [p for p in getattr(merged, 'geoms', [merged])], report
 
 
+def round_off(g, r):
+    """Every corner of an area rounded to a radius of about r m: an opening (points sticking out), then a closing (notches). Strips under 2r wide go."""
+    g = g.buffer(0).buffer(-r, quad_segs=8).buffer(2 * r, quad_segs=8).buffer(-r, quad_segs=8).simplify(.04)
+    return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 2]
+
+
 def creek_pieces(hw=2.0, step=14.0):
     """creek.py's centre line as short ribbons (the game sets each piece's water level from its own banks, so the creek steps down)."""
     if getattr(course, 'WATER_OFF', False):   # course.WATER_OFF: no water at all (to be painted afresh on the hole pictures)
@@ -571,11 +577,16 @@ def creek_pieces(hw=2.0, step=14.0):
     for bx in getattr(course, 'CREEK_CUT', []):   # course.CREEK_CUT = [(e0, n0, e1, n1)]: the creek is taken out of these boxes (a branch the map has that the course does not)
         lines = [q for L in lines for q in getattr(L.difference(box(*bx)), 'geoms', [L.difference(box(*bx))]) if q.geom_type == 'LineString' and q.length > 3]
     lines += added
+    cs = getattr(course, 'FINAL_SMOOTH', {}).get('creek', 0)   # sigma m: the centre line low-passed, the pieces half as long with round ends, as SMOOTH_MORE does
+    fine = bool(cs) or getattr(course, 'SMOOTH_MORE', False)
+    if cs:
+        lines = [LineString(smooth_line(L.coords, cs)) for L in lines]
     for L in lines:
-        n = max(1, int(round(L.length / (step / 2 if getattr(course, 'SMOOTH_MORE', False) else step))))   # (half-length pieces: the water level steps down in finer steps)
+        n = max(1, int(round(L.length / (step / 2 if fine else step))))   # (half-length pieces: the water level steps down in finer steps)
         for i in range(n):
             a, b = L.length * i / n, min(L.length, L.length * (i + 1) / n + .3)
-            out.append(substring(L, a, b).buffer(hw, cap_style=1 if getattr(course, 'SMOOTH_MORE', False) else 2))   # (round ends: the pieces blend on a bend instead of meeting in blocky corners)
+            r = substring(L, a, b).buffer(hw, cap_style=1 if fine else 2)
+            out.append(r.simplify(.04) if cs else r)   # (round ends: the pieces blend on a bend instead of meeting in blocky corners)
     return out
 
 
@@ -656,6 +667,35 @@ def osm_cartpaths(F, roads):
         r = unary_union(parts).intersection(road.buffer(SIDE_ROAD_HW + .6))
         on_road = [g for g in getattr(r, 'geoms', [r]) if g.geom_type == 'LineString' and g.length > .5]
     return polys, on_road
+
+
+PATH_FILL, PATH_SIGMA = 2.5, 1.0   # m: the radius a junction's inner corners are filled to, and the low-pass of the edges after it
+
+
+def smooth_paths(paths, F, creek):
+    """The finished cart paths with no sharp corners (every course): the inner corners where paths meet filled to a curve, then every edge low-passed.
+    Only the corners are filled: where two paths run side by side the grass strip between them stays, and nothing is filled over anything mown, a
+    bunker, a building or water. The ends at a bridge deck keep their square edge, so path and deck still meet."""
+    if not paths:
+        return paths
+    poly = lambda g: [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and not q.is_empty]
+    u = unary_union([p.buffer(0) for p in paths])
+    keep = unary_union([f['poly'] for k in ('green', 'tee', 'bunker', 'building', 'water') for f in F[k]] + list(creek)).buffer(.3)
+    u = u.intersection(u.buffer(-.3).buffer(.7))   # hair-thin slivers (left where a bridge deck was cut out) go
+    decks = []
+    for e, n, b, L, _ in getattr(course, 'CART_BRIDGES', []):
+        c, s = math.cos(math.radians(b)) * (L / 2 + 1), math.sin(math.radians(b)) * (L / 2 + 1)
+        decks.append(LineString([(e - c, n - s), (e + c, n + s)]).buffer(1.8, cap_style=2))
+    deck = unary_union(decks) if decks else None
+    for r, most in ((PATH_FILL, 14.0), (PATH_FILL / 2, 8.0)):   # (a filled piece larger than `most` m2 is the strip between two paths, not a corner)
+        fill = u.buffer(r, quad_segs=8).buffer(-r, quad_segs=8).difference(u).difference(keep)
+        u = unary_union([u] + [q.buffer(.02) for q in poly(fill) if .01 < q.area < most and not (deck and q.intersects(deck))])
+    u = u.simplify(.02)
+    out = []
+    for g in poly(u):
+        s = smooth_poly(g, PATH_SIGMA, .5)
+        out += poly(unary_union([s, g.intersection(deck)]) if deck else s)
+    return out
 
 
 def house_lots(bound, F, fair, holes):
@@ -1520,7 +1560,14 @@ def final_smooth(F, fair, fescue, bound):
         elif key == 'sand':
             for f in F['bunker']:
                 r = smooth_poly(f['poly'].buffer(0), sg)
+                if op:   # (sigma, radius): the corners still left, a triangle's, rounded as well, the area given back
+                    c = round_off(r, op)
+                    if len(c) == 1 and c[0].area > .8 * r.area:
+                        r = c[0].buffer((r.area - c[0].area) / c[0].length, quad_segs=4).simplify(.04)
                 if r.geom_type == 'Polygon' and not r.is_empty: f['poly'] = r
+        elif key == 'range':   # the mown range's outline: its corners rounded to this radius
+            for f in F['driving_range']:
+                f['poly'] = max(round_off(f['poly'], sg), key=lambda g: g.area)
         print(f'FINAL_SMOOTH {key}: sigma {sg} m, opened {op} m')
     return fair, fescue
 
@@ -1637,6 +1684,9 @@ def main():
     if os.path.exists(xp):
         cut = unary_union([shape(g) for g in json.load(open(xp))])
         fescue = [q for f in fescue for g in [f.buffer(0).difference(cut)] for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 2]
+        near = Polygon(bound.exterior).buffer(-3)   # every corner left is rounded, but not along the out-of-bounds line, where the edge is the line itself
+        fescue = [q for f in fescue for q in ([f] if not f.intersects(near) else [
+            h for g in [unary_union(round_off(f, 1.5) + [f.difference(near)]).difference(cut)] for h in getattr(g, 'geoms', [g]) if h.geom_type == 'Polygon' and h.area > 2])]
     if getattr(course, 'DEEP_ONLY_ROUGH', False) and fescue:
         fescue = deep_only_rough(F, fair, fescue, water, creek, paths, roads)
     straw, flowers, sbridges, trees, tq = parkland(F, fair, trees, tq, water, creek, paths, bound, holes, TEE_COR)
@@ -1653,7 +1703,7 @@ def main():
             tee=enc_polys([f['poly'] for f in F['tee']]),
             sand=enc_polys([f['poly'] for f in F['bunker']]),
             water=enc_polys(water),
-            path=enc_polys(paths),
+            path=enc_polys(smooth_paths(paths, F, creek)),
             creek=enc_polys(creek),
             fescue=enc_polys(fescue),
             range=enc_polys([f['poly'] for f in F['driving_range']]),
@@ -1697,7 +1747,7 @@ def main():
         print('creek water outlines:', rd['creekW'])
     pgp = os.path.join(OUT, 'phrag_painted.json')   # the tall reeds (Phragmites), drawn by buildPhrag
     if os.path.exists(pgp) and json.load(open(pgp)):
-        rd['phrag'] = enc_polys([shape(g) for g in json.load(open(pgp))])
+        rd['phrag'] = enc_polys([q for g in json.load(open(pgp)) for q in round_off(shape(g), 1.2)])
     for k, v in (('straw', straw), ('flowers', flowers), ('bridges', sbridges)):   # only on a course that has them (pines.py)
         if v:
             rd[k] = v
