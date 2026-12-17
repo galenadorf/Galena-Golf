@@ -10,7 +10,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 from shapely.geometry import box, mapping
 
-from common import OUT, smooth_polys
+from common import OUT, drop_small, smooth_polys
 
 CELL = 14.0
 MIN_AREA = 6.0   # m2: smaller specks are paint noise
@@ -22,9 +22,7 @@ TOL = .1
 def from_mask(m, fr):
     """The creek areas and their ~CELL m pieces from a boolean mask on the grid `fr` (also used by all_read.py)."""
     m = ndi.binary_closing(m, iterations=2)
-    lab, n = ndi.label(m)
-    sizes = ndi.sum(m, lab, range(1, n + 1))
-    m = np.isin(lab, [i + 1 for i, s in enumerate(sizes) if s * fr['res'] ** 2 >= MIN_AREA])
+    m = drop_small(m, fr['res'] ** 2, MIN_AREA)
     polys = smooth_polys(m, fr, SMOOTH, LEVEL, MIN_AREA, TOL)
     pieces = []
     for p in polys:

@@ -31,7 +31,7 @@ from skimage.morphology import disk, skeletonize, white_tophat
 
 from cartpaths_edit import PATH_W
 from cartpaths_read import smooth_line, trace
-from common import OUT, cache, to_local
+from common import OUT, cache, to_local, union_find
 
 SNAP = 8.0       # m either side of an OSM line searched for the track
 THR = .12        # path likelihood that counts as a track
@@ -163,18 +163,14 @@ def main():
 
     def pieces():
         geo = [LineString(q['p']) for q in lines]
-        par = list(range(len(geo)))
-        def f(i):
-            while par[i] != i:
-                par[i] = par[par[i]]; i = par[i]
-            return i
+        find, union = union_find(len(geo))
         for i in range(len(geo)):
             for j in range(i + 1, len(geo)):
                 if geo[i].distance(geo[j]) < 1.0:
-                    par[f(i)] = f(j)
+                    union(i, j)
         g = {}
         for i in range(len(geo)):
-            g.setdefault(f(i), []).append(i)
+            g.setdefault(find(i), []).append(i)
         return sorted(g.values(), key=lambda p: -sum(geo[i].length for i in p))
 
     def cells(idx):

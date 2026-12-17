@@ -17,7 +17,6 @@ from matplotlib.patches import Polygon as MPoly, Circle, Rectangle
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CKEY = 'augusta'
-CDIR = 'augusta'
 COURSE = None
 OUT = MAPS = None
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))

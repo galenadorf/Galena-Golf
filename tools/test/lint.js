@@ -1,4 +1,4 @@
-// lint.js: index.html's inline script and every scenes/*.js: syntax, ESLint no-undef and no-unused-vars (a scene file shares the game's
+// lint.js: index.html's inline script and every scenes/*.js: syntax, ESLint no-undef, no-unused-vars, no-redeclare and the like (a scene file shares the game's
 // global scope, so it sees the core's top-level names), a scene file declaring a top-level name the core already has (a const twice in one
 // global scope is an error at load), and lines over 240 characters in those files and sw.js (see CLAUDE.md, Line length: the long template
 // strings, data URIs and the like are allowed, so this part only reports). Exits 1 on any ESLint finding or duplicate name.
@@ -20,7 +20,9 @@ const topNames = src => {
   return out;
 };
 const linter = new Linter();
-const rules = { 'no-undef': 2, 'no-unused-vars': [1, { vars: 'local', args: 'none' }] };
+// (no-redeclare: two top-level functions of one name load without an error and the later silently wins)
+const rules = { 'no-undef': 2, 'no-unused-vars': [1, { vars: 'local', args: 'none' }], 'no-redeclare': [2, { builtinGlobals: false }],
+  'no-dupe-keys': 2, 'no-dupe-else-if': 2, 'no-duplicate-case': 2, 'no-unreachable': 2, 'no-self-assign': 2, 'no-self-compare': 2 };
 const base = Object.assign({}, globals.browser, { THREE: 'readonly', COURSE_DATA: 'readonly' });
 let bad = 0;
 const lint = (name, src, extra, off) => {

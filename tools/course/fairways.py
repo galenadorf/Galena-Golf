@@ -10,7 +10,7 @@ from scipy import ndimage as ndi
 from shapely.geometry import mapping, shape
 from shapely.ops import unary_union
 
-from common import OUT, smooth_polys
+from common import OUT, drop_small, fill_small, smooth_polys
 
 MIN_AREA = 60.0  # m2: smaller specks and holes are paint noise
 SMOOTH = 1.5  # px of Gaussian blur before the outline is traced (1 px = 0.5 m)
@@ -22,14 +22,7 @@ def from_mask(m, fr, min_area=MIN_AREA, smooth=SMOOTH, tol=TOL):
     """The fairway polygons from a boolean mask on the grid `fr` (all_read.py also reads its putting greens and ponds with it)."""
     px = fr['res'] ** 2
     m = ndi.binary_closing(m, iterations=2)
-    lab, n = ndi.label(m)
-    sizes = ndi.sum(m, lab, range(1, n + 1))
-    m = np.isin(lab, [i + 1 for i, s in enumerate(sizes) if s * px >= min_area])
-    inv, n = ndi.label(~m)
-    sizes = ndi.sum(~m, inv, range(1, n + 1))
-    for i, s in enumerate(sizes):
-        if s * px < min_area:
-            m |= inv == i + 1
+    m = fill_small(drop_small(m, px, min_area), px, min_area)
     return smooth_polys(m, fr, smooth, LEVEL, min_area, tol)
 
 

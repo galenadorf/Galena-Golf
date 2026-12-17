@@ -117,6 +117,42 @@ def tee_rect(p, fit=.85):
     return q if q.geom_type == 'Polygon' and abs(q.area / p.area - 1) < .1 else p
 
 
+def drop_small(m, px, min_area):
+    """The boolean mask without its blobs under `min_area` m2 (`px` m2 a pixel)."""
+    import numpy as np
+    from scipy import ndimage as ndi
+    lab, n = ndi.label(m)
+    sizes = ndi.sum(m, lab, range(1, n + 1))
+    return np.isin(lab, [i + 1 for i, s in enumerate(sizes) if s * px >= min_area])
+
+
+def fill_small(m, px, min_area, keep_edge=False):
+    """The boolean mask with its holes under `min_area` m2 filled (unpainted specks); `keep_edge`: never one on the top or bottom edge."""
+    from scipy import ndimage as ndi
+    inv, n = ndi.label(~m)
+    sizes = ndi.sum(~m, inv, range(1, n + 1))
+    for i, s in enumerate(sizes):
+        if s * px < min_area and not (keep_edge and ((inv == i + 1)[0, :].any() or (inv == i + 1)[-1, :].any())):
+            m |= inv == i + 1
+    return m
+
+
+def union_find(n):
+    """find(i) and union(i, j) over n items."""
+    par = list(range(n))
+
+    def find(i):
+        while par[i] != i:
+            par[i] = par[par[i]]
+            i = par[i]
+        return i
+
+    def union(i, j):
+        par[find(i)] = find(j)
+
+    return find, union
+
+
 def smooth_polys(m, fr, smooth, level, min_area, tol, pad=4):
     """Polygons (local metres) from a boolean mask on the base-map grid `fr`. The painted edges are pixel staircases, so each outline is
     the sub-pixel contour of the mask blurred by `smooth` px, traced at `level` (.5 keeps straight edges where they are; a little less

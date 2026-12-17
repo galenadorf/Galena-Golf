@@ -17,7 +17,7 @@ from shapely.geometry import Point
 from shapely.ops import nearest_points, unary_union
 from skimage.morphology import skeletonize
 
-from common import OUT
+from common import OUT, union_find
 from cartpaths_edit import PATH_W, band
 
 BRIDGE, MIN_PIECE = 12.0, 40.0   # gaps up to this many m between pieces are closed; a piece shorter than this that is still on its own is dropped
@@ -100,15 +100,12 @@ def smooth_line(pts, step=.5, sigma=LINE_SIGMA):
 
 def pieces(lines):
     """The lines grouped into pieces that touch each other (as lists of indices)."""
-    n = len(lines); par = list(range(n))
-    def find(i):
-        while par[i] != i:
-            par[i] = par[par[i]]; i = par[i]
-        return i
+    n = len(lines)
+    find, union = union_find(n)
     for i in range(n):
         for j in range(i + 1, n):
             if lines[i].distance(lines[j]) < .5:
-                par[find(i)] = find(j)
+                union(i, j)
     g = {}
     for i in range(n):
         g.setdefault(find(i), []).append(i)

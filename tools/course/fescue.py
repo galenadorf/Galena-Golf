@@ -9,7 +9,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 from shapely.geometry import mapping
 
-from common import OUT, smooth_polys
+from common import OUT, drop_small, fill_small, smooth_polys
 
 MIN_AREA = 40.0  # m2: smaller specks and holes are paint noise
 SMOOTH = 2.0  # px of Gaussian blur before the outline is traced (1 px = 0.5 m)
@@ -21,14 +21,7 @@ def from_mask(m, fr):
     """The fescue polygons from a boolean mask on the grid `fr` (also used by all_read.py)."""
     px = fr['res'] ** 2
     m = ndi.binary_closing(m, iterations=2)
-    lab, n = ndi.label(m)
-    sizes = ndi.sum(m, lab, range(1, n + 1))
-    m = np.isin(lab, [i + 1 for i, s in enumerate(sizes) if s * px >= MIN_AREA])
-    inv, n = ndi.label(~m)  # holes (unpainted specks inside painted areas)
-    sizes = ndi.sum(~m, inv, range(1, n + 1))
-    for i, s in enumerate(sizes):
-        if s * px < MIN_AREA and not (inv == i + 1)[0, :].any() and not (inv == i + 1)[-1, :].any():
-            m |= inv == i + 1
+    m = fill_small(drop_small(m, px, MIN_AREA), px, MIN_AREA, keep_edge=True)  # (the holes are unpainted specks inside painted areas)
     return smooth_polys(m, fr, SMOOTH, LEVEL, MIN_AREA, TOL)
 
 

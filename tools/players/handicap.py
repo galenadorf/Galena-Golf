@@ -56,11 +56,6 @@ def index_of(diffs):
     return min(MAX_INDEX, round(sum(best) / n + adj, 1)), n
 
 
-def course_handicap(index, rating, slope, par):
-    """The strokes a player of this index gets on a course from the tees whose rating and slope are given."""
-    return round(index * slope / 113 + (rating - par))
-
-
 def calc(rt):
     res = {}
     for pdir in sorted(glob.glob(os.path.join(ROOT, 'rounds/P*'))):

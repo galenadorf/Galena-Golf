@@ -183,10 +183,6 @@ def rect_pts(e, n, w, d, deg):
     return out
 
 
-def merge_rings(lst):
-    return lst
-
-
 class Frame:
     def __init__(s, box, scale):
         s.e0, s.n0, s.e1, s.n1 = box

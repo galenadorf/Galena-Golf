@@ -13,10 +13,7 @@
    railing, with tan umbrellas over the tables; above it a great-room cross gable that is a wall of glass up to its peak, a second, smaller
    gable, and a tall fieldstone chimney between them. The club's logo hangs in the porch gable. Every size is a guess from the photographs. --- */
 function buildClubhouseCHGC(C, grp, b, ch) {
-  const long = b.w >= b.d, W = long ? b.w : b.d, D = long ? b.d : b.w, yb = b.lo - .8, Hw = 3.8, over = .7, parts = [];
-  const q = C.loc(ch.front[0], ch.front[1]), dx = q[0] - b.x, dz = -q[1] - b.z, a = -b.rot * DEG - (long ? 0 : Math.PI / 2);
-  const flip = dx * Math.sin(a) + dz * Math.cos(a) < 0, fs = flip ? -1 : 1;
-  const wz = (lx, lz) => [b.x + lx * Math.cos(a) + fs * lz * Math.sin(a), b.z - lx * Math.sin(a) + fs * lz * Math.cos(a)];
+  const { W, D, a, flip, wz } = clubFrame(C, b, ch), yb = b.lo - .8, Hw = 3.8, over = .7, parts = [];
   const fp = wz(0, D / 2 + 6), bp = wz(0, -D / 2 - 7), y0 = C.h(fp[0], fp[1]) + .15;   // the floor is level with the front walk
   const yk = Math.min(C.h(bp[0], bp[1]), y0 - .3) - .2;   // the ground behind, where the walk-out storey stands
   const bx = (w, h, d, x, y, z, c, rx, ry, rz) => parts.push(lbx(w, h, d, x, y, z, c, rx, ry, rz));

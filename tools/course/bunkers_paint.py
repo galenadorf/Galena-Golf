@@ -12,7 +12,7 @@ from shapely.geometry import Polygon, mapping
 from skimage import measure
 from scipy.ndimage import gaussian_filter
 
-from common import OUT
+from common import OUT, drop_small, fill_small
 
 MIN_AREA = 6.0  # m2: smaller specks are paint noise
 SMOOTH = 1.4    # px of Gaussian blur before the outline is traced (1 px = 0.5 m)
@@ -22,14 +22,8 @@ PAD = 4
 def from_mask(m, fr):
     """The bunker polygons from a boolean mask on the grid `fr` (also used by all_read.py)."""
     m = ndi.binary_closing(m, iterations=1)
-    lab, n = ndi.label(m)
-    sizes = ndi.sum(m, lab, range(1, n + 1))
-    m = np.isin(lab, [i + 1 for i, s in enumerate(sizes) if s * fr['res'] ** 2 >= MIN_AREA])
-    inv, n = ndi.label(~m)
-    sizes = ndi.sum(~m, inv, range(1, n + 1))
-    for i, s in enumerate(sizes):
-        if s * fr['res'] ** 2 < MIN_AREA:
-            m |= inv == i + 1
+    px = fr['res'] ** 2
+    m = fill_small(drop_small(m, px, MIN_AREA), px, MIN_AREA)
     mf = gaussian_filter(np.pad(m, PAD).astype(float), SMOOTH)
     res = fr['res']
     rings = []

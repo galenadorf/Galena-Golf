@@ -19,11 +19,6 @@
    a green-and-white striped awning over it, hanging baskets of red flowers, and clipped boxwood domes along the front. It faces Founders Circle
    (scene.clubhouse.front). The OSM outline holds the whole clubhouse with the wings added behind it since 1938: those are raised from the real footprint as
    white two-storey blocks under a flat grey roof, and the house stands at the front of them. --- */
-function hipPart(parts, cx, cz, w, d, ey0, rise, col) {
-  const rl = Math.max(0, (w - d) / 2), V = [[cx - w / 2, ey0, cz - d / 2], [cx + w / 2, ey0, cz - d / 2], [cx + w / 2, ey0, cz + d / 2], [cx - w / 2, ey0, cz + d / 2], [cx - rl, ey0 + rise, cz], [cx + rl, ey0 + rise, cz]], pos = [];
-  for (const v of V) pos.push(v[0], v[1], v[2]);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex([3, 2, 5, 3, 5, 4, 1, 0, 4, 1, 4, 5, 0, 3, 4, 2, 1, 5]); parts.push({ g, c: col });
-}
 const ANGC_WHITE = 0xf5f3ee, ANGC_TRIM = 0xffffff, ANGC_ROOF = 0x55595e, ANGC_SHINGLE = ANGC_ROOF, ANGC_GLASS = 0x2e3a40, ANGC_SHUTTER = 0x1c1e1d;
 function buildClubhouseANGC(C, grp, b, ch) {
   const parts = [];
@@ -144,7 +139,6 @@ function buildClubhouseANGC(C, grp, b, ch) {
   const m = new THREE.Mesh(mergeParts(parts), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }));
   grp.add(m);
   for (const o of [m, hg]) o.traverse(x => { if (x.isMesh) { x.castShadow = true; x.receiveShadow = true; } });
-  C._clubFront = [fx, fz];
 }
 // Butler Cabin and Eisenhower Cabin (scene.cabins): white, dark shutters, a gabled roof and a white chimney (golfcompendium.com: "white with dark shutters and a
 // gabled roof"; "painted white with a chimney"). Butler Cabin is one storey and a half; Eisenhower Cabin is drawn the same (no source describes it further).
@@ -961,9 +955,7 @@ function dressingColliders(C, solid) {
       const r = Math.hypot(c.hw, c.hd) + .5;
       for (let gx = Math.floor((c.x - r) / cell); gx <= Math.floor((c.x + r) / cell); gx++)
         for (let gz = Math.floor((c.z - r) / cell); gz <= Math.floor((c.z + r) / cell); gz++) {
-          const k = gx * 73856 + gz;
-          if (!hash.has(k)) hash.set(k, []);
-          hash.get(k).push(i);
+          bucket(hash, gx * 73856 + gz, i);
         }
     });
   };
