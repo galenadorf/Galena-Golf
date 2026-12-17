@@ -1250,14 +1250,13 @@ function cupZone(C, o, x, yb, z, vx, vy, vz, t, fr, ev, mu, air, w, cup) {
 // what the last tree query hit: 'crown', 'trunk' (centre and radius) or 'box' (a building)
 const HIT = { kind: '', x: 0, z: 0, r: 0 };
 const _g2 = [0, 0], _w3 = [0, 0, 0];
-const STEEP_FROM = .08;   // the grade where a course's steepRoll starts to count
+const STEEP_FROM = .08, STEEP_ROLL = 1;   // the grade where the extra hold of steep ground starts, and how much of it (simulateShot, rolling); the same on every course
 // a ball or disc that came to rest (neither holed nor already lost in flight) in water or out of bounds
 function judgeRest(C, res, fx, fz) {
   if (!res.holed && !res.ob && !res.water && C.surf(fx, fz) === S.WATER) res.water = true;
   if (!res.holed && !res.water && !res.ob && C.isOB(fx, fz)) res.ob = true;
 }
 function simulateShot(C, o) {
-  const steepK = (typeof RDC !== 'undefined' && RDC && RDC.steepRoll) || 0;
   if (o.disc) return simulateDisc(C, o);
   const KA = KAERO * AIR_K;   // (the air at this course's altitude)
   const dt = o.dt || 1 / 240, maxT = o.maxT || 40; // predictions may step coarser
@@ -1430,9 +1429,10 @@ function simulateShot(C, o) {
       }
       const sfr = SURF_WX[surf];
       C.grad(x, z, _g2);
-      // engine.steepRoll (Augusta): firm turf holds a ball on a steep hillside, which a fixed rolling friction cannot: past STEEP_FROM the friction grows with the grade
-      // (steepRoll > 5/7 stops a ball on any slope; off the greens and their fringe, never on a putt), so a fairway shot no longer runs on down a 12 % stretch for ever
-      const mu = sfr.mu + (steepK && !o.putt && surf !== S.GREEN && surf !== S.FRINGE ? steepK * Math.max(0, Math.hypot(_g2[0], _g2[1]) - STEEP_FROM) : 0), kq = sfr.k;
+      // firm turf holds a ball on a steep hillside, which a fixed rolling friction cannot: past STEEP_FROM the friction grows with the grade (STEEP_ROLL > 5/7 stops
+      // a ball on any slope; off the greens and their fringe, never on a putt), so a fairway shot no longer runs on down a 12 % stretch for ever (Eagle Ridge South 18,
+      // dry: a ball landing 17 yd short of the pin ran back 66 yd; every course since 2026-12-17, Augusta only before)
+      const mu = sfr.mu + (!o.putt && surf !== S.GREEN && surf !== S.FRINGE ? STEEP_ROLL * Math.max(0, Math.hypot(_g2[0], _g2[1]) - STEEP_FROM) : 0), kq = sfr.k;
       if (Math.hypot(_g2[0], _g2[1]) > 1.1 && drops < 8) { drops++; mode = 0; vy = 0; t += dt; step++; continue; } // rolls off a cliff edge
       const kx = -(5 / 7) * GRAV * _g2[0], kz = -(5 / 7) * GRAV * _g2[1];
       const slopeA = Math.hypot(kx, kz);
