@@ -259,7 +259,7 @@
       "scene": { "fall": 0.3, "deer": 0.4, "squirrels": 3 }
     },
     {
-      "key": "elbel_park",
+      "key": "elbel_park", "hidden": true,
       "name": "Elbel Park Golf Course",
       "logo": "img/elbel_park.webp", "short": "Elbel Park (alpha)", "alpha": true, "place": "South Bend, IN", "tee": "Sand Hill", "rating": 70.5, "slope": 121,
       "pars": [4, 5, 4, 3, 4, 5, 4, 3, 4, 4, 5, 4, 3, 4, 5, 4, 3, 4],
@@ -271,7 +271,7 @@
       "scene": { "fall": 0.3, "deer": 0.4, "squirrels": 3 }
     },
     {
-      "key": "pebble_brook_north",
+      "key": "pebble_brook_north", "hidden": true,
       "name": "Pebble Brook Golf Club, North Course",
       "card": "Pebble Brook Golf Club\nNorth Course",
       "logo": "img/pebble_brook_north.webp", "short": "Pebble Brook N (alpha)", "alpha": true, "place": "Noblesville, IN", "tee": "White", "rating": 69.7, "slope": 122,
@@ -284,7 +284,7 @@
       "scene": { "fall": 0.3, "deer": 0.4, "squirrels": 3 }
     },
     {
-      "key": "briar_leaf",
+      "key": "briar_leaf", "hidden": true,
       "name": "Briar Leaf Golf Club",
       "logo": "img/briar_leaf.webp", "short": "Briar Leaf (alpha)", "alpha": true, "place": "La Porte, IN", "tee": "Silver", "rating": 70.4, "slope": 128,
       "pars": [4, 4, 3, 5, 4, 5, 4, 3, 4, 4, 3, 4, 3, 5, 5, 4, 4, 4],

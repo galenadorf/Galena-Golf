@@ -631,6 +631,7 @@ SCENERY AND DATA
 
 #####################################################################################################
 ELBEL PARK GOLF COURSE (elbel_park)  "Elbel Park (alpha)"
+(SWITCHED OFF since 2026-12-17 (courses.json `hidden`): not in the picker, so none of this can be seen or heard until it is turned back on.)
 #####################################################################################################
 Also everything in GLOBAL. Alpha: built from OpenStreetMap alone, keeps no rounds. Dark green long rough. Sand Hill tees 6,441 yd, par 72.
 
@@ -654,6 +655,7 @@ SCENERY AND DATA
 
 #####################################################################################################
 PEBBLE BROOK GOLF CLUB, NORTH COURSE (pebble_brook_north)  "Pebble Brook N (alpha)"
+(SWITCHED OFF since 2026-12-17 (courses.json `hidden`): not in the picker, so none of this can be seen or heard until it is turned back on.)
 #####################################################################################################
 Also everything in GLOBAL. Alpha: built from OpenStreetMap alone, keeps no rounds. Dark green long rough. White tees 5,975 yd, par 70 (the card's pars).
 
@@ -677,6 +679,7 @@ SCENERY AND DATA
 
 #####################################################################################################
 BRIAR LEAF GOLF CLUB (briar_leaf)  "Briar Leaf (alpha)"
+(SWITCHED OFF since 2026-12-17 (courses.json `hidden`): not in the picker, so none of this can be seen or heard until it is turned back on.)
 #####################################################################################################
 Also everything in GLOBAL. Alpha: built from OpenStreetMap alone, keeps no rounds. Dark green long rough. Silver tees 6,217 yd, par 72. The course closed in 2026.
 
