@@ -10843,6 +10843,37 @@ function teeFacing(C, x, z) {
   const m = lo == null ? 0 : (lo + hi) / 2; return [q[0] + nx * m, q[1] + nz * m];
 }
 
+// a pure full swing of club k along yaw from the ball's lie: the caddie's test shot
+function pureShot(k, yaw) {
+  const C = G.C, L = pureSwing(k, 1, yaw);
+  return simulateShot(C, { x: G.ball.x, y: G.ball.y + (G.teed ? .03 : 0), z: G.ball.z, v: L.v, w: L.w, bs: L.biteSpin, disc: L.disc, maxT: 20, dt: C.real ? 1 / 120 : undefined });
+}
+// the surfaces a safe tee shot may finish on, and the angles (degrees off the centre line) tried in turn, the smallest first
+const TEE_OK = new Set([S.TEE, S.FAIR, S.FIRST, S.FRINGE, S.GREEN, S.PATH]);
+const TEE_OFFS = [[0, 1.5, -1.5, 3, -3, 4.5, -4.5, 6, -6, 8, -8, 10, -10, 13, -13, 16, -16, 20, -20], [25, -25, 30, -30, 40, -40, 50, -50]];
+// the longest club (no shorter than 60% of the first pick's carry, 50% in the second round) and the smallest turn off the centre line whose
+// pure shot finishes on the short grass, clear of trees, water and out of bounds; `sure`: also no tree on a wood's line within 180 m and no hit
+// on a 2 degree miss either side. The second round, only when the first finds nothing, turns up to 50 degrees (a pond across the line, a
+// layup round it). Without a sure one, a pure-safe one (the longest club's), else null (the caddie keeps its own pick)
+function teeSafe(ci, aimFor) {
+  const hit = r => r.water || r.ob || r.events.some(e => e.type === 'tree'), wood = G.C.def.par > 3;
+  let weak = null;
+  for (let rd = 0; rd < 2; rd++) {
+    for (let k = ci; k < PUTTER - 1 && CLUBS[k].carry >= (.6 - rd * .1) * CLUBS[ci].carry; k++) {
+      const y0 = aimFor(k);
+      for (const off of TEE_OFFS[rd]) {
+        const y = y0 + off * DEG, r = pureShot(k, y);
+        if (hit(r) || !TEE_OK.has(r.finalSurf)) continue;
+        if (!weak) weak = { k, y, sure: false };
+        if (wood && CLUBS[k].type === 'wood' && treeOnLine(y, 180)) continue;
+        if (hit(pureShot(k, y + 2 * DEG)) || hit(pureShot(k, y - 2 * DEG))) continue;
+        return weak.k !== k && CLUBS[k].carry < .8 * CLUBS[weak.k].carry ? weak : { k, y, sure: true };
+      }
+    }
+    if (weak) break;
+  }
+  return weak;
+}
 function autoClubAndAim() {
   if (isDisc()) { autoDiscAndAim(); return; }
   const C = G.C, d = distToPin(), lw = CLUBS[PUTTER - 1];
@@ -10868,21 +10899,7 @@ function autoClubAndAim() {
   };
   // simulations allowed per caddie call (keeps mobile responsive); a real, wooded course gets more, at a coarser step
   let budget = 34;
-  const pure = (k, y2) => {
-    budget--;
-    const L = pureSwing(k, 1, y2);
-    return simulateShot(C, {
-      x: G.ball.x,
-      y: G.ball.y + (G.teed ? .03 : 0),
-      z: G.ball.z,
-      v: L.v,
-      w: L.w,
-      bs: L.biteSpin,
-      disc: L.disc,
-      maxT: 20,
-      dt: C.real ? 1 / 120 : undefined
-    });
-  };
+  const pure = (k, y2) => { budget--; return pureShot(k, y2); };
   const fan = [3, -3, 6, -6, 10, -10, 15, -15, 21, -21, 28, -28];
   const wet = r => r.water || r.ob, timber = r => r.events.some(e => e.type === 'tree'), sandy = r => r.finalSurf === S.SAND;
   // longest club whose pure shot stays dry, in bounds and out of the sand; if a tree is on the line, thread a slightly different line past it
@@ -10900,9 +10917,18 @@ function autoClubAndAim() {
     }
   }
   const fb = fbSand || fbTree; if (!found && fb) { pick = fb.k; yaw = fb.y; }
+  // the first shot of a hole is a safe one: a club and line whose pure shot, and a slight miss either side, stay clear of trees, water and
+  // out of bounds and the pure shot ends on the fairway, first cut, green or fringe (teeSafe)
+  // (a hole in the course's scene.teeAim, Augusta 13 with its tee boxed in by a walled chute, turns from the tee box's own line, not the caddie's)
+  const ta = RDC.scene && RDC.scene.teeAim, tfOn = G.teed && G.strokes === 0 && ta && ta.includes(G.hole + 1);
+  let safe = null;
+  if (G.teed && G.strokes === 0 && !partial) {
+    const [fx, fz] = tfOn ? teeFacing(C, G.ball.x, G.ball.z) : [0, 0], face = Math.atan2(fx - G.ball.x, -(fz - G.ball.z));
+    safe = teeSafe(ci, tfOn ? () => face : aimFor); if (safe) { pick = safe.k; yaw = safe.y; }
+  }
   // a tee shot is never lined up on a tree within 180 m: if the start line runs into one, swing the line round it by the smallest
   // angle that clears every tree (and still keeps the pure shot dry and in bounds)
-  if (G.teed && C.def.par > 3 && CLUBS[pick].type === 'wood' && treeOnLine(yaw, 180)) {
+  if (!(safe && safe.sure) && G.teed && C.def.par > 3 && CLUBS[pick].type === 'wood' && treeOnLine(yaw, 180)) {
     // (a tee boxed in by trees has no clear line: then the line with the first tree furthest away wins)
     let clear = false, bestY = yaw, bestS = treeOnLine(yaw, 180).s;
     for (let a = 1; a <= 66 && !clear; a++) {
@@ -10913,9 +10939,8 @@ function autoClubAndAim() {
     }
     if (!clear) yaw = bestY;
   }
-  // a hole in the course's scene.teeAim (Augusta 13: its tee boxed in by a walled chute) starts the tee shot down the tee box's own line
-  const ta = RDC.scene && RDC.scene.teeAim;
-  if (G.teed && G.strokes === 0 && ta && ta.includes(G.hole + 1)) { const [fx, fz] = teeFacing(C, G.ball.x, G.ball.z); yaw = Math.atan2(fx - G.ball.x, -(fz - G.ball.z)); }
+  // and with no safe line to be had it starts down the tee box's own line
+  if (tfOn && !safe) { const [fx, fz] = teeFacing(C, G.ball.x, G.ball.z); yaw = Math.atan2(fx - G.ball.x, -(fz - G.ball.z)); }
   // a hole in the course's scene.teeShot ({hole: {club, at: [e, n]}}, course metres; Chalet Hills) starts the tee shot with that club aimed at that
   // point: a line and club checked to stay dry, in bounds and clear of the woods on a pure strike and a slight miss (worked out off line, in a browser)
   const tsh = RDC.scene && RDC.scene.teeShot && RDC.scene.teeShot[G.hole + 1];
