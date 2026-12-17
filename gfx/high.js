@@ -162,7 +162,9 @@ function mkPost() {
       c *= mix(vec3(1.), mix(vec3(.10, .13, .16), vec3(1.), ao), .8);
       c = aces(c * .80); c = pow(c, vec3(1. / 2.2));
       c *= 1. - .16 * smoothstep(.45, .95, length(vUv - .5));
-      gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9, 78.2))) * 43758.5) - .5) / 255., 1.);
+      // dither against banding, from a hash without sin(): phone GPUs work sin() of large numbers out coarsely, which left faint lines fixed on the screen
+      vec3 h3 = fract(gl_FragCoord.xyx * .1031); h3 += dot(h3, h3.yzx + 33.33);
+      gl_FragColor = vec4(c + (fract((h3.x + h3.y) * h3.z) - .5) / 255., 1.);
     }`
   });
   const mbMat = new THREE.ShaderMaterial({
