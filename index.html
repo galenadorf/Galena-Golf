@@ -2077,9 +2077,9 @@ function edtSq(mask, W, H) {
 /* ---------- course-wide data, prepared once ---------- */
 const GC = { ready: false };
 // a 2 m class map of the whole course: colours the terrain beyond the hole's own fields and answers surface queries there
-const GCL = { OUT: 0, ROUGH: 1, FAIR: 2, GREEN: 3, TEE: 4, SAND: 5, WATER: 6, PATH: 7, WOOD: 8, RANGE: 9, FESCUE: 10 };
+const GCL = { OUT: 0, ROUGH: 1, FAIR: 2, GREEN: 3, TEE: 4, SAND: 5, WATER: 6, PATH: 7, WOOD: 8, RANGE: 9, FESCUE: 10, GOLD: 11 };
 // (water beyond a hole's lattice is drawn as water by the class map, farColor, so it plays as water too: before 2026-12-06 it was deep rough)
-const GCL_S = [S.DEEP, S.ROUGH, S.FAIR, S.GREEN, S.TEE, S.SAND, S.WATER, S.PATH, S.DEEP, S.FIRST, S.DEEP];
+const GCL_S = [S.DEEP, S.ROUGH, S.FAIR, S.GREEN, S.TEE, S.SAND, S.WATER, S.PATH, S.DEEP, S.FIRST, S.DEEP, S.DEEP];
 const HW_STEP = 3; // m between the highway's resampled points
 const GR = { e0: -1300, n0: -760, res: 2, W: 1300, H: 760 };
 // v added to the list at k in a bucket map (spatial grids)
@@ -2104,6 +2104,18 @@ function roadLine(enc) {
   }
   for (let i = 0; i < e.length; i++) bucket(cell, Math.floor(e[i] / 24) * 4096 + Math.floor(n[i] / 24), i);
   return { e, n, s, cell };
+}
+// Deep rough has two looks and one lie. On Woodbine all of it is golden fescue; on every other course (engine.longRough) it is regular deep rough, dark
+// green, but for the areas painted as fescue (course data feat.golden, gold paint #C0A000). Not on a pine-straw course, whose straw uses the same channel.
+function goldPatches() { return !!(RDC.fescue && RDC.longRough && !RD_CUR.straw && GC.feat.golden && GC.feat.golden.length); }
+function goldAt(C, x, z) {
+  if (!RDC.fescue) return false;
+  if (!RDC.longRough) return true;
+  if (!goldPatches()) return false;
+  const g = C.fg, i = Math.round((x - g.x0) / g.res), j = Math.round((z - g.z0) / g.res);
+  if (i >= 0 && j >= 0 && i < g.w && j < g.h) return C.F.golden[j * g.w + i] < 0;
+  const q = C.enu(x, z), a = Math.floor((q[0] - GR.e0) / GR.res), b = Math.floor((q[1] - GR.n0) / GR.res);
+  return a >= 0 && b >= 0 && a < GR.W && b < GR.H && GC.cls[b * GR.W + a] === GCL.GOLD;
 }
 function realPrep() {
   if (GC.ready) return GC;
@@ -2168,6 +2180,11 @@ function realPrep() {
   ]) {
     if (k === 'path') under = cls.slice(); // (the class under the paths, for the far ground's map: realFarTex)
     for (const p of GC.feat[k] || []) scanFill(cls, W, H, toG(p), v);
+    if (k === 'fescue' && goldPatches()) {
+      const gm = new Uint8Array(W * H);
+      for (const p of GC.feat.golden) scanFill(gm, W, H, toG(p), 1);
+      for (let q = 0; q < W * H; q++) if (gm[q] && cls[q] === GCL.FESCUE) cls[q] = GCL.GOLD;
+    }
   }
   GC.clsUnder = under;
   // pine straw (Augusta): a 2 m mask on the class map's grid, alternating off/on runs; beyond the hole it shows as the wood class
@@ -2515,6 +2532,7 @@ function rcFields(C, M, idx, H0, seed) {
   const { enuE, enuN, res, x0, z0, w, h, N, toPx, pick } = M;
   const RS = idx === RANGE ? rangeScene(H0) : null;   // the range's own painted features and boundary, drawn in its scene only
   const P = {}; for (const k of ['fair', 'green', 'tee', 'sand', 'water', 'path', 'range', 'creek', 'fescue', 'rough']) P[k] = pick((GC.feat[k] || []).concat(RS && RS.feat[k] || []));
+  if (goldPatches()) P.golden = pick(GC.feat.golden);
   const F = {}; for (const k in P) F[k] = sdfField(w, h, res, P[k].map(q => q.px), SD_R);
   // the white tee is where the tracker puts it; where the map has no tee box drawn there (or drew it like a bunker),
   // a plain 7 x 12 m box square to the hole, and no sand on it
@@ -3240,7 +3258,7 @@ function realTerrainMat(C) {
     const k = j * w + i, q = k * 4, X = FG.x0 + i * FG.res, Z = FG.z0 + j * FG.res;
     const fw = F.fair[k], gr = F.green[k], te = F.tee[k];
     A[q] = enc(fw); A[q + 1] = enc(Math.min(fw - FC_F * firstCutS(gr, FRINGE_COLLAR, FC_X), gr - FC_G, te - FC_T, F.range[k])); A[q + 2] = enc(C.deepF[k]); A[q + 3] = enc(gr);
-    B[q] = enc(F.sand[k]); B[q + 1] = straw ? enc(straw(X, Z)) : 255; B[q + 2] = enc(te); B[q + 3] = enc(F.path[k]);
+    B[q] = enc(F.sand[k]); B[q + 1] = straw ? enc(straw(X, Z)) : F.golden ? enc(F.golden[k]) : 255; B[q + 2] = enc(te); B[q + 3] = enc(F.path[k]);
     T[q] = Math.round((Math.sin(Math.PI * -Z / 12) * .5 + .5) * 255);
     const wl = C.wlGrid[k]; T[q + 1] = wl > -1e8 ? 1 + Math.round(clamp((wl - wlo) / (whi - wlo), 0, 1) * 254) : 0;
     T[q + 2] = Math.round(clamp(.5 + .6 * fbm(X * .012, Z * .012, seed + 40, 2), 0, 1) * 255);
@@ -3248,7 +3266,7 @@ function realTerrainMat(C) {
   }
   const f = C.frame, r = GR.res;
   const fp = realFarPath(), far = { tex: realFarTex(), ptex: fp.tex, P: fp.P, A: new THREE.Vector4(f.rx / r, -f.ux / r, f.ry / r, -f.uy / r), B: new THREE.Vector4((f.e - GR.e0) / r, (f.n - GR.n0) / r, GR.W, GR.H) };
-  return terrainMatFrom({ A, B, T, w, h, x0: FG.x0, z0: FG.z0, res: FG.res, R, wlo, whi, far, dry: RDC.dry, lush: RDC.lush, fescue: RDC.fescue, longRough: RDC.longRough, straw: !!SM });
+  return terrainMatFrom({ A, B, T, w, h, x0: FG.x0, z0: FG.z0, res: FG.res, R, wlo, whi, far, dry: RDC.dry, lush: RDC.lush, fescue: RDC.fescue, longRough: RDC.longRough, gold: !!F.golden, straw: !!SM });
 }
 function buildRealWater(C, grp) {
   W.waterMeshes = [];
@@ -4167,7 +4185,7 @@ function decorGrounds(C, grp) {
     Mt.scale(SV.set(s2, s2 * 1.5, s2));
     Mt.setPosition(x, y, z);
     tufts.setMatrixAt(tufts.count, Mt);
-    if (RDC.fescue) cc.setHex((RDC.longRough ? LONG_COLS : FESCUE_COLS)[(r() * 9) | 0]);
+    if (RDC.fescue) cc.setHex((goldAt(C, x, z) ? FESCUE_COLS : LONG_COLS)[(r() * 9) | 0]);
     else cc.setHex(LEAF_COLS[(r() * LEAF_COLS.length) | 0]).offsetHSL(RDC.dry ? -.04 : 0, RDC.dry ? -.08 : -.05, RDC.dry ? .06 : -.01);
     tufts.setColorAt(tufts.count, cc);
     tufts.count++;
@@ -6419,7 +6437,7 @@ function buildHole(C) {
 }
 /* ---------- terrain shading: smooth light, crisp per-pixel surface edges ---------- */
 const TERRAIN_GLSL = `
-uniform sampler2D tFA, tFB, tFC, tFar, tFarP; uniform vec2 fO, fN; uniform float fInv, fR, wLo, wHi, hasFar, isStraw, frW;
+uniform sampler2D tFA, tFB, tFC, tFar, tFarP; uniform vec2 fO, fN; uniform float fInv, fR, wLo, wHi, hasFar, isStraw, isGold, frW; uniform vec3 cGold; float goldW = 0.;   // goldW: this pixel is in a golden fescue patch
 uniform vec4 farA, farB, farP;
 uniform vec4 cupP[4];
 uniform sampler2D tSlope; uniform vec4 sgBox, sgAim; uniform float sgOn, sgT, sgLen;
@@ -6453,7 +6471,7 @@ vec3 farColor() {
   float c = texture2D(tFar, en / farB.zw).r * 255.;
   vec3 col = cRough;
   if (c < .5) col = cOut * 1.02; else if (c < 1.5) col = cRough; else if (c < 2.5) col = cFairA; else if (c < 3.5) col = cGreenA;
-  else if (c < 4.5) col = cTee; else if (c < 5.5) col = cSand; else if (c < 6.5) col = cPond; else if (c < 7.5) col = cPath; else if (c < 8.5) col = isStraw > .5 ? cStraw : cOut * .86; else if (c < 9.5) col = cFirst; else col = cDeep;
+  else if (c < 4.5) col = cTee; else if (c < 5.5) col = cSand; else if (c < 6.5) col = cPond; else if (c < 7.5) col = cPath; else if (c < 8.5) col = isStraw > .5 ? cStraw : cOut * .86; else if (c < 9.5) col = cFirst; else if (c < 10.5) col = cDeep; else { col = cGold; goldW = 1.; }
   // the cart paths from their own distance map (realFarPath): smooth edges, not the class map's 2 m blocks
   vec2 pu = (en - farP.xy) * farP.zw;
   float pd = (pu.x < 0. || pu.y < 0. || pu.x > 1. || pu.y > 1.) ? 9. : (texture2D(tFarP, pu).r * 2. - 1.) * 3.;
@@ -6467,7 +6485,8 @@ vec3 surfaceColor() {
   if (hasFar > .5 && inF < .5) return farColor();
   float fw = mix(9., dcF(a.r), inF), first = mix(9., dcF(a.g), inF), deep = mix(9., dcF(a.b), inF), gr = mix(9., dcF(a.a), inF);
   float sand = mix(9., dcF(b.r), inF), waste = mix(9., dcF(b.g), inF), tee = mix(9., dcF(b.b), inF), path = mix(9., dcF(b.a), inF);
-  vec3 col = mix(cDeep, cRough, ins(deep));
+  if (isGold > .5) { goldW = ins(waste); waste = 9.; }   // (the waste channel carries the golden fescue on a course with patches of it)
+  vec3 col = mix(mix(cDeep, cGold, goldW), cRough, ins(deep));
   col *= 1. + (mix(.5, c.b, inF) - .5) * .16 + (mix(.5, c.a, inF) - .5) * .06;
   col = mix(col, cFirst, ins(first));
   // pine straw (the waste channel carries it on a straw course)
@@ -6552,6 +6571,8 @@ function terrainMatFrom(o) {
     cBeach: { value: v3(hslToRgb(BEACH[0], BEACH[1], BEACH[2])) },
     cPond: { value: pc(S.WATER, -.16, -.12) },
     isStraw: { value: o.straw ? 1 : 0 },
+    isGold: { value: o.gold ? 1 : 0 },
+    cGold: { value: v3(hslToRgb(...FESCUE_HSL)) },
     cStraw: { value: v3(hslToRgb(.068, .52, .43)) } // Augusta's pine straw, rust-brown under the pines
   };
   U.cOut = { value: o.fescue ? U.cRough.value : U.cDeep.value }; // beyond the course and in woods: with a fescue map that is plain rough, the deep colour is only for the fescue
@@ -6808,6 +6829,7 @@ function puttReadFill() {
 // top-down yardage-book image of the hole
 const PLAN_STRAW = hslToRgb(.068, .5, .45);
 function renderPlan(C) {
+  const PLAN_GOLD = hslToRgb(...FESCUE_HSL);
   const I = C.inner, PB = C.planBox, x0 = PB ? PB.x0 : I.minX + 22, x1 = PB ? PB.x1 : I.maxX - 22, z0 = PB ? PB.z0 : I.minZ + 18, z1 = PB ? PB.z1 : I.maxZ - 12, mpp = PB ? PB.mpp : 1.7;
   const w = Math.ceil((x1 - x0) / mpp), h = Math.ceil((z1 - z0) / mpp);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const ctx = cv.getContext('2d');
@@ -6829,6 +6851,7 @@ function renderPlan(C) {
     const x = x0 + (i + .5) * mpp, z = z0 + (j + .5) * mpp, hk = Hs[j * w + i], inf = C.surfInfo(x, z, hk);
     let c = colOf[inf.surf], k = (j * w + i) * 4;
     if (inf.surf === S.STRAW) c = PLAN_STRAW;
+    if (inf.surf === S.DEEP && C.F && C.F.golden && goldAt(C, x, z)) c = PLAN_GOLD;
     const gx = (Hs[j * w + Math.min(w - 1, i + 1)] - Hs[j * w + Math.max(0, i - 1)]) / (2 * mpp), gz = (Hs[Math.min(h - 1, j + 1) * w + i] - Hs[Math.max(0, j - 1) * w + i]) / (2 * mpp);
     let l = inf.surf === S.WATER ? 0 : clamp((-gx * .55 - gz * .75) * .55, -.12, .12);
     if (inf.surf === S.FAIR) l += inf.stripe ? .03 : -.01;
@@ -7100,9 +7123,9 @@ function initGround(L, grp) {
   // the next scatter is built in the background a slice per frame, then swapped in whole
   L.st = { gM: new Float32Array(NG * 16), gC: new Float32Array(NG * 3), sM: new Float32Array(NF * 16), hC: new Float32Array(NF * 3) };
 }
-// fescue (a course with feat.fescue, where the deep rough is the painted fescue): tan and amber, the ground colour and the blades and tufts standing on it
+// golden fescue (all of Woodbine's deep rough, and any painted feat.golden elsewhere; goldAt): tan and amber, the ground colour and the blades and tufts standing on it
 const FESCUE_HSL = [.155, .36, .64], FESCUE_COLS = [0xb9a95c, 0xc4b46a, 0xaa9c52, 0xcdbd78, 0x9d9448, 0xbcad5e, 0xc0ad5e, 0x969048, 0xd0c07c];
-// long rough (engine longRough, ER South): the same deep rough drawn as dark green long grass instead of the golden fescue (9 colours, like FESCUE_COLS)
+// regular deep rough (engine longRough, every course but Woodbine): dark green long grass (9 colours, like FESCUE_COLS)
 const LONG_HSL = [.29, .40, .33], LONG_COLS = [0x3f7a2c, 0x4a8534, 0x356d27, 0x55903a, 0x3c7530, 0x2f6424, 0x4d8a3c, 0x44802f, 0x52883a];
 const GRASS_COLS_DRY = [0xa4b848, 0xb2c04c, 0x98ae40, 0xbfc858, 0x8aa844, 0xcad266, 0xa6b84c, 0xb8c254, 0xd2d46e];
 const GRASS_COLS = [0x5f9a36, 0x72ad3f, 0x4f8a30, 0x84b447, 0x6aa33a, 0x8db84e, 0x5a9440, 0x9aaa45, 0xb7b565];
@@ -7145,7 +7168,7 @@ function* groundJob(L, fx, fz) {
       const y = groundY(x, z), s = (deep ? .85 + hash2(gi, gj, 49) * .6 : .55 + hash2(gi, gj, 49) * .45) * cl * ring.mul; if (s < .05) continue;
       M.makeRotationY(hash2(gi, gj, 51) * TAU); M.scale(sc.set(s, s * (.9 + patch * .6), s)); M.setPosition(x, y - .02, z); M.toArray(ST.gM, ng * 16);
       const GC2 = RDC.dry ? GRASS_COLS_DRY : GRASS_COLS;
-      if (deep && RDC.fescue) col.setHex((RDC.longRough ? LONG_COLS : FESCUE_COLS)[(hash2(gi, gj, 53) * 9) | 0]);
+      if (deep && RDC.fescue) col.setHex((goldAt(C, x, z) ? FESCUE_COLS : LONG_COLS)[(hash2(gi, gj, 53) * 9) | 0]);
       else {
         col.setHex(GC2[(hash2(gi, gj, 53) * GC2.length) | 0]);
         if (deep) col.offsetHSL(0, -.05, 0);

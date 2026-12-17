@@ -94,7 +94,7 @@ Sky and weather
   - Wind: the flag flutters and a wind arrow shows on screen. Wind changes every hole.
 
 Ground-level scenery
-  - Grass blades and tufts around the camera; in the deep rough, tan and amber fescue (Woodbine only) or dark green long rough (every other golf course).
+  - Grass blades and tufts around the camera; in the deep rough, tan and amber fescue (all of Woodbine's, and any area painted as fescue on another course: none yet) or dark green long rough (every other golf course).
   - Wildflowers: small daisies in drifts (white, yellow, pink, lilac, orange, pale blue).
   - Short, sparse reeds round ponds, creeks and ditches (clumps 0.9-1.7 m tall, one rough cell in 7 beside a pond and one in 12 beside a creek).
   - Trees from the lidar data; they block the ball. Broadleaf: the bigger half oaks (broad, deep green), the smaller half maples (compact, livelier
@@ -528,7 +528,7 @@ SCENERY AND DATA
 #####################################################################################################
 FOSSIL TRACE (fossil_trace)
 #####################################################################################################
-Also everything in GLOBAL. High-desert look (engine `dry`): golden-tan native grass for the deep rough, drier olive mown grass and foliage, sandy cart paths. OSM and lidar data only. Blue tees 6,241 yd, par 72 (Jim Engh, 2003; Golden CO, about 1,740-1,870 m above sea level; thinner air carries the ball about 6-8 % farther).
+Also everything in GLOBAL. High-desert look (engine `dry`): dark green long rough (golden until 2026-12-17), drier olive mown grass and foliage, sandy cart paths. OSM and lidar data only. Blue tees 6,241 yd, par 72 (Jim Engh, 2003; Golden CO, about 1,740-1,870 m above sea level; thinner air carries the ball about 6-8 % farther).
 
 OBJECTS
 -------

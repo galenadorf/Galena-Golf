@@ -58,7 +58,8 @@ KEY = [   # (colour, title, how): what read takes
 ]
 
 
-DEEP_KEY = ('#FF00FF', 'area = deep rough', 'a filled area (a thin X in the same colour is a tree out)')
+DEEP_KEY = [('#FF00FF', 'area = deep rough: regular', 'a filled area (a thin X in the same colour is a tree out)'),
+            ('#C0A000', 'area = deep rough: fescue', 'a filled area: golden fescue')]
 
 
 def painted_deep(key):
@@ -139,7 +140,7 @@ def draw(key, share, only=None):
             d.text((x, TOP + PH / 2), f'Hole {p["hole"]}   par {h["par"]}   {h["yd"]} yd', font=HI.font(20, True), fill=(255, 230, 120), anchor='lm')
             decorate(d, p)
             x += p['W'] + GAP
-        legend(d, x, TOP + PH, sc, KEY[:3] + [DEEP_KEY] + KEY[3:] if painted_deep(key) else KEY)
+        legend(d, x, TOP + PH, sc, KEY[:3] + DEEP_KEY + KEY[3:] if painted_deep(key) else KEY)
         fn = 'pair_' + '_'.join(f'{p["hole"]:02d}' for p in panels) + '.png'
         pic.save(os.path.join(od, fn), compress_level=3)
         shutil.copyfile(os.path.join(od, fn), os.path.join(sd, fn))
@@ -311,7 +312,7 @@ def read(key, share, write):
         fesc = os.path.exists(os.path.join(OUT, 'fescue.json'))
         if 'deep rough painted' in rep.stdout and not fesc and not painted_deep(key):
             print('REFUSED: deep rough was painted, and this course has no painted deep rough map: one painted area would make it the only deep rough on the '
-                  'course. Nothing written. Take the magenta / #008000 areas off (or say to switch the course to painted deep rough).')
+                  'course. Nothing written. Take the magenta / #C0A000 areas off (or say to switch the course to painted deep rough).')
             ok = False
         if rep.returncode:
             ok = False

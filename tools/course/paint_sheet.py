@@ -21,7 +21,8 @@ ALL = [
     ('green', 'putting green (the collar is added)', 'area'),
     ('tee', 'tee box (every one)', 'area'),
     ('bunker', 'bunker', 'area'),
-    ('fescue', 'fescue: the tall deep rough', 'area'),
+    ('fescue', 'deep rough: regular (dark green)', 'area'),
+    ('golden', 'deep rough: golden fescue', 'area'),
     ('pond', 'pond / lake (flat water)', 'area'),
     ('path', 'cart path (redrawn 2.4 m wide along the middle)', 'line, any width'),
     ('fence', '2-rail split-rail cedar fence = hard out of bounds', 'line, 2-3 px'),
@@ -32,7 +33,7 @@ ALL = [
     ('wash', 'washroom building', 'rectangle'),
 ]
 EXTRA = [  # the extras map (trees, creek): these two reuse colours of the map above
-    ((255, 0, 255), 'X out a tree (bold X over its ring)', 'one X, one tree  [same colour as fescue]'),
+    ((255, 0, 255), 'X out a tree (bold X over its ring)', 'one X, one tree  [same colour as deep rough]'),
     ((0, 128, 0), 'add a broadleaf tree', 'filled circle = crown size; area = grove'),
     ((0, 64, 255), 'add a conifer', 'filled circle; area = stand'),
     ((128, 0, 128), 'add shrubs', 'filled circle / area'),

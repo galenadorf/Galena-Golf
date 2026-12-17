@@ -7,7 +7,8 @@ with each hole's number at its tee and green and the paint key on the right.
       course.json (never edit those)
   course_paint.py read <course> [--share ...] [--write]
       every pixel that differs from the baseline is paint:
-        #FF00FF  a filled area = deep rough (joined to out/fescue.json)
+        #FF00FF  a filled area = deep rough: regular, dark green (joined to out/fescue.json)
+        #C0A000  a filled area = deep rough: golden fescue (joined to out/fescue.json and out/golden.json; fescue.py). On Woodbine both colours are fescue
         #FFFFFF  a filled area over deep rough = regular rough again (cut out of out/fescue.json)
         #0000FF  a filled area = creek water, as wide as painted (out/creek_painted.json, which then replaces creek.py's centre line; the mapped
                  creek stays where nothing was painted or erased)
@@ -33,7 +34,9 @@ PAD = 25         # m round the out-of-bounds line
 TOP = 60         # px of the title bar
 KEY_W = 520      # px of the key column
 DEEP_C, CUT_C, CREEK_C, REED_C, ERASE_C = (255, 0, 255), (255, 255, 255), (0, 0, 255), (255, 255, 0), (255, 0, 0)
-KEY = [('#FF00FF', 'deep rough', 'a filled area: deep rough (joined to what is on file)'),
+GOLD_C = (192, 160, 0)
+KEY = [('#FF00FF', 'deep rough: regular', 'a filled area: dark green deep rough (at Woodbine all deep rough is fescue)'),
+       ('#C0A000', 'deep rough: fescue', 'a filled area: golden fescue; over regular deep rough it turns that into fescue, and the other way round'),
        ('#FFFFFF', 'cut deep rough', 'a filled area over deep rough: it becomes regular rough'),
        ('#0000FF', 'creek', 'a filled area: creek water, exactly as wide as you paint it (joined to the creek shown)'),
        ('#FFFF00', 'tall reeds', 'a filled area on the banks: a dense wall of 6 ft native Phragmites. The ground under it becomes deep rough by itself'),
@@ -139,14 +142,16 @@ def read(key, share, write):
     ch = np.abs(im - base).sum(2) > 0
     grid = dict(e0=fr['e0'], n1=fr['n1'], res=fr['res'], w=w, h=h)
     deep = fescue.from_mask(ch & (np.abs(im - DEEP_C).sum(2) <= 40), grid)
+    gold = fescue.from_mask(ch & (np.abs(im - GOLD_C).sum(2) <= 40), grid)
+    plain, deep = deep, deep + gold   # (deep: all of it, as fescue.json holds it)
     cut = [p.buffer(0) for p in smooth_polys(ndi.binary_closing(ch & (np.abs(im - CUT_C).sum(2) <= 40), iterations=2), grid, 1.5, .5, 3.0, .1)]   # (narrow strips count)
     is_c = lambda c: ch & (np.abs(im - c).sum(2) <= 40)
     other = ch.copy()
-    for c in (DEEP_C, CUT_C, CREEK_C, REED_C, ERASE_C):
+    for c in (DEEP_C, GOLD_C, CUT_C, CREEK_C, REED_C, ERASE_C):
         other &= ~is_c(c)
     trace = lambda c: [p.buffer(0) for p in smooth_polys(ndi.binary_closing(is_c(c), iterations=2), grid, 1.5, .5, 3.0, .1)]
     creek, reeds, erase = trace(CREEK_C), trace(REED_C), trace(ERASE_C)
-    print(f'deep rough painted: {len(deep)} areas, {sum(p.area for p in deep) / 1e4:.2f} ha; cut out: {len(cut)} areas, {sum(p.area for p in cut):.0f} m2')
+    print(f'deep rough painted: {len(deep)} areas, {sum(p.area for p in deep) / 1e4:.2f} ha ({len(gold)} of them golden fescue); cut out: {len(cut)} areas, {sum(p.area for p in cut):.0f} m2')
     if other.sum():
         print(f'{other.sum()} changed pixels in other colours: not read')
     fp = os.path.join(OUT, 'fescue.json')
@@ -171,6 +176,7 @@ def read(key, share, write):
         if os.path.exists(fp):
             shutil.copyfile(fp, fp.replace('.json', '_before_course_paint.json'))
         json.dump([mapping(p) for p in res], open(fp, 'w'))
+        fescue.gold_update(gold, plain)
     if creek or any(g.intersects(gone) for g in old_c):
         if os.path.exists(cp):
             shutil.copyfile(cp, cp.replace('.json', '_before_course_paint.json'))

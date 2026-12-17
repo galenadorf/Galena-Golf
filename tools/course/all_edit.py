@@ -46,7 +46,8 @@ PALETTE = {
     'green':    ((128, 255, 128), 'putting green (the collar is added)', 'area'),
     'tee':      ((128, 0, 255), 'tee box (every one; the tee sets are placed in them by the card yardages)', 'area'),
     'bunker':   ((255, 128, 0), 'bunker', 'area'),
-    'fescue':   ((255, 0, 255), 'fescue: the tall deep rough', 'area'),
+    'fescue':   ((255, 0, 255), 'deep rough: regular (dark green)', 'area'),
+    'golden':   ((192, 160, 0), 'deep rough: golden fescue (at Woodbine all deep rough is)', 'area'),
     'pond':     ((0, 128, 255), 'pond (flat water)', 'area'),
     'creek':    ((0, 0, 255), 'creek (water that steps down along its length)', 'area, as wide as the water'),
     'path':     ((255, 0, 0), 'cart path (redrawn 2.4 m wide along the middle of what is painted)', 'line, any width'),
@@ -66,7 +67,7 @@ PALETTE = {
     'shed':     ((128, 0, 0), 'shed / pump house (plain metal, no doors)', 'solid rectangle'),
     'sign':     ((0, 255, 128), 'signpost (its text: out/signs.txt, by the nearest hole)', 'dot ~2 m'),
 }
-SURFACES = ('fairway', 'green', 'tee', 'bunker', 'fescue', 'pond')   # areas the game's ground is made of (a line or dot over one leaves it whole)
+SURFACES = ('fairway', 'green', 'tee', 'bunker', 'fescue', 'pond', 'golden')   # areas the game's ground is made of (a line or dot over one leaves it whole)
 PAINT = tuple(getattr(course, 'PAINT', None) or PALETTE)
 assert all(k in PALETTE for k in PAINT), f'course.PAINT names a layer all_edit.PALETTE lacks: {PAINT}'
 LAYERS = {k: v for k, v in PALETTE.items() if k in PAINT}   # the colours this course's map takes
@@ -99,6 +100,7 @@ def current():
         fair = [q.buffer(5, quad_segs=8).buffer(-5, quad_segs=8) for q in fair]
     L['fairway'] = fair
     L['fescue'] = rd('fescue.json') or []
+    L['golden'] = rd('golden.json') or []
     L['creek'] = build.creek_pieces()
     paths = rd('cartpaths.json')
     L['path'] = paths if paths is not None else [f['poly'] for f in F['cartpath']] + [f['line'].buffer(1.2) for f in F['cartpath_line']]
@@ -173,7 +175,7 @@ def main():
     L, F = current()
 
     start = base.copy()
-    for k in ('fescue', 'fairway', 'pond', 'creek', 'green', 'tee', 'bunker', 'path', 'building'):   # later ones on top
+    for k in ('fescue', 'golden', 'fairway', 'pond', 'creek', 'green', 'tee', 'bunker', 'path', 'building'):   # later ones on top
         ps = [p for p in L[k] if not p.is_empty] if k in LAYERS else []
         if ps:
             m = features.rasterize([(p, 1) for p in ps], out_shape=(fr['h'], fr['w']), transform=tr, dtype='uint8') > 0
@@ -203,7 +205,7 @@ def main():
     for t in json.load(open(tp)) if os.path.exists(tp) else []:
         x, y = px(t['e'], t['n']); r = t['d'] / 2 / RES
         d.ellipse([x - r, y - r, x + r, y + r], outline=(255, 255, 210, 90), width=1)
-    for k in ('fescue', 'fairway', 'pond', 'creek', 'green', 'tee', 'bunker', 'path', 'building'):
+    for k in ('fescue', 'golden', 'fairway', 'pond', 'creek', 'green', 'tee', 'bunker', 'path', 'building'):
         for p in L[k]:
             for q in getattr(p, 'geoms', [p]):
                 if q.geom_type == 'Polygon':

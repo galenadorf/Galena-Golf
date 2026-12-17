@@ -1575,6 +1575,22 @@ def final_smooth(F, fair, fescue, bound):
 DEEP_CLEAR = dict(fair=3.8, green=2.9, tee=.8, sand=.3, water=.3, creek=.3, path=.4, road=.8, building=.5)   # m; fair: past the 2.8 m first cut, green: past its fringe and collar
 
 
+def golden_fescue(fescue):
+    """The deep rough painted as golden fescue (out/golden.json, fescue.py), grown 4 m where the rest is not regular deep rough: the finished deep rough's
+    smoothed edge may lie a little outside the paint, and the game only draws gold where there is deep rough."""
+    p = os.path.join(OUT, 'golden.json')
+    if not os.path.exists(p) or not fescue:
+        return []
+    gold = unary_union([shape(g).buffer(0) for g in json.load(open(p))])
+    painted = unary_union([shape(g).buffer(0) for g in json.load(open(os.path.join(OUT, 'fescue.json')))])
+    plain = painted.difference(gold).buffer(-.2).buffer(.2)   # (no slivers along the shared edge)
+    deep = unary_union([g.buffer(0) for g in fescue])
+    u = gold.buffer(4).difference(plain)
+    out = [g for g in getattr(u, 'geoms', [u]) if g.geom_type == 'Polygon' and g.area > 2 and g.intersects(deep)]
+    print('golden fescue:', len(out), 'areas,', round(deep.intersection(unary_union(out)).area / 1e4, 2), 'ha of', round(deep.area / 1e4, 2), 'ha deep rough')
+    return out
+
+
 def deep_only_rough(F, fair, fescue, water, creek, paths, roads):
     """course.DEEP_ONLY_ROUGH = True (ER North): deep rough only ever takes the place of regular rough. Painted straight over creeks, ponds, cart paths,
     roads, buildings or anything mown, it is cut back DEEP_CLEAR m from each; what is left of it narrower than 1.5 m is dropped."""
@@ -1690,6 +1706,7 @@ def main():
     if getattr(course, 'DEEP_ONLY_ROUGH', False) and fescue:
         fescue = deep_only_rough(F, fair, fescue, water, creek, paths, roads)
     straw, flowers, sbridges, trees, tq = parkland(F, fair, trees, tq, water, creek, paths, bound, holes, TEE_COR)
+    golden = golden_fescue(fescue)
     rough_p = os.path.join(OUT, 'rough_painted.json')   # ground painted white on the hole pictures (hole_images_read.py): regular rough, never deep rough (GeoJSON polygons, local metres)
     rough_polys = [shape(g) for g in json.load(open(rough_p))] if os.path.exists(rough_p) else []
     rd = dict(
@@ -1708,6 +1725,7 @@ def main():
             fescue=enc_polys(fescue),
             range=enc_polys([f['poly'] for f in F['driving_range']]),
             **(dict(rough=enc_polys(rough_polys)) if rough_polys else {}),
+            **(dict(golden=enc_polys(golden)) if golden else {}),
         ),
         trees=b64i16(tq) if tq else '',
         ntrees=len(trees),

@@ -1,13 +1,18 @@
 """Fescue areas: read the hand-painted out/fescue_mask.png (pure magenta over out/fescue_base.png, same pixels) and write
 out/fescue.json (polygons in local metres). build.py encodes them as feat.fescue; the game makes them, and only them, the
-deep rough (tall, clumpy, penal). Redraw the mask and rerun fescue.py, build.py, install.py to change them."""
+deep rough (tall, clumpy, penal). Redraw the mask and rerun fescue.py, build.py, install.py to change them.
+
+Deep rough has two looks and one lie (2026-12-17). out/fescue.json holds ALL of it; out/golden.json the part painted as golden fescue, which build.py
+passes on as feat.golden. Two paint colours: GOLD #C0A000 = deep rough: fescue, MAGENTA #FF00FF = deep rough: regular (dark green). On Woodbine all
+deep rough is golden fescue, whichever of the two it is painted with (engine.longRough is off there)."""
 import json
 import os
 
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
-from shapely.geometry import mapping
+from shapely.geometry import mapping, shape
+from shapely.ops import unary_union
 
 from common import OUT, drop_small, fill_small, smooth_polys
 
@@ -15,6 +20,21 @@ MIN_AREA = 40.0  # m2: smaller specks and holes are paint noise
 SMOOTH = 2.0  # px of Gaussian blur before the outline is traced (1 px = 0.5 m)
 LEVEL = 0.5
 TOL = 0.3
+
+GOLD, PLAIN = (192, 160, 0), (255, 0, 255)   # paint colours: deep rough: fescue, deep rough: regular
+
+
+def gold_update(gold, plain, write=True):
+    """out/golden.json after newly painted golden fescue and regular deep rough (polygons): gold joins it, regular taken out. Returns the areas."""
+    p = os.path.join(OUT, 'golden.json')
+    old = [shape(g).buffer(0) for g in json.load(open(p))] if os.path.exists(p) else []
+    if not gold and not plain:
+        return old
+    u = unary_union(old).difference(unary_union(plain)).union(unary_union(gold))
+    res = [g for g in getattr(u, 'geoms', [u]) if g.geom_type == 'Polygon' and g.area >= 2]
+    if write and (res or old):
+        json.dump([mapping(g) for g in res], open(p, 'w'))
+    return res
 
 
 def from_mask(m, fr):

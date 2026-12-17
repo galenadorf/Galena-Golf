@@ -14,7 +14,7 @@ Python venv `~/.venvs/galena` (numpy, scipy, rasterio, pyproj, shapely, pillow, 
 
 | Layer | Make the map | User saves | Reader (output in `out/`) | Colour |
 |---|---|---|---|---|
-| fescue (deep rough) | `fescue_base.py` | `fescue_mask.png` | `fescue.py` → `fescue.json` | magenta `#FF00FF` |
+| deep rough (two kinds, two colours on every picture but this old Woodbine one: magenta `#FF00FF` = regular, dark green; gold `#C0A000` = golden fescue, also kept in `golden.json`; all of Woodbine's is fescue, see CLAUDE.md) | `fescue_base.py` | `fescue_mask.png` | `fescue.py` → `fescue.json` | magenta `#FF00FF` |
 | course boundary (OB) | `fescue_base.png` | `course_boundary.png` | `boundary.py` → `boundary.json` | cyan `#00FFFF` |
 | fairways | `fairway_edit.py` | `fairway_mask.png` | `fairways.py` → `fairways_painted.json` | green `#00FF00` |
 | bunkers | `bunkers_edit.py` | `bunkers_mask.png` | `bunkers_paint.py` → `bunkers_painted.json` | orange `#FF8000` |

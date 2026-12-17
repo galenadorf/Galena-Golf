@@ -8,7 +8,9 @@
 everything the picture itself draws is ignored. Colours (the palette in hole_images.py's legend):
   magenta  #FF00FF  an X over a tree: that tree is removed (trees_x.py's matching: the ring holding the X's middle)    -> trees_x_removed.json
   green    #008000 / #008080 / #000080  a filled circle: a broadleaf / conifer / shrub is added (trees_x.py's sizing)  -> trees_x_added.json
-  fescue   big filled #FF00FF or #008000 areas (not thin X's, not small circles) = deep rough -> fescue.json (replaced on each read: the pictures hold it all)
+  deep rough: regular  big filled #FF00FF or #008000 areas (not thin X's, not small circles) = dark green deep rough -> fescue.json
+  deep rough: fescue   filled #C0A000 areas = golden fescue: joins fescue.json (all the deep rough) and golden.json (which part is golden; fescue.py).
+             Painting one over the other changes its kind. On Woodbine all deep rough is golden, whichever colour it is painted with
   --forest: big filled #008000 areas (600 m2+) are FOREST, not deep rough (Stonehenge, 2026-11-22: only magenta is deep rough there)
                                                                      -> forest_painted.json (build.py plants it with trees)
   orange   #FF8000  filled areas = a bunker OSM lacks                -> bunkers_added.json (build.py adds them)
@@ -59,6 +61,7 @@ def main():
     key = a[0]
     os.environ['GALENA_COURSE'] = key
     sys.argv = [sys.argv[0], '--course', key]
+    import fescue
     import trees_x
     from fence_read import lines_from_mask   # (only after the course is set: it imports common.py)
     from common import OUT
@@ -66,7 +69,7 @@ def main():
     base = opt['--baseline']
     info = json.load(open(os.path.join(share, key, '_frames_and_objects.json')))
     holes = [int(x) for x in opt['--holes'].split(',')] if '--holes' in opt else sorted(int(k) for k in info)
-    removed, added, rough, fesc, notes = [], [], [], [], []
+    removed, added, rough, fesc, gold, notes = [], [], [], [], [], []
     forest, bunk, fair, oblines, cforest = [], [], [], [], []
     tmp = os.path.join(OUT, '_hole_paint.png')
     for hn in holes:
@@ -88,6 +91,7 @@ def main():
         # add-circle a small disc, so: open the mask by 1.5 m (strokes and specks vanish), keep a magenta piece of 20 m2+ and a green
         # piece of 150 m2+ (a crown is under 120 m2); what is left is read as trees below
         fesc_px = np.zeros((H, W), bool)
+        gold_px = np.zeros((H, W), bool)
         for_px = np.zeros((H, W), bool)
         bunk_px = ch & (np.abs(a_ - np.array((255, 128, 0))).sum(2) <= 40)
         if bunk_px.sum() >= 30:
@@ -131,7 +135,7 @@ def main():
             parts = [g for g in getattr(u, 'geoms', [u]) if g.geom_type == 'Polygon' and g.area >= 20]
             cforest += parts
             notes.append(f'hole {hn}: conifer stand painted -> {len(parts)} area(s), {sum(g.area for g in parts):.0f} m2')
-        for col, amin in (((255, 0, 255), 20), ((0, 128, 0), 150)):
+        for col, amin in ((fescue.PLAIN, 20), ((0, 128, 0), 150), (fescue.GOLD, 20)):
             if col == (0, 128, 0) and os.environ.get('GREEN_IS_TREE'):   # hole_pairs.py: its key offers green only as trees
                 continue
             k = ch & (np.abs(a_ - np.array(col)).sum(2) <= 30)
@@ -140,7 +144,7 @@ def main():
             core = ndi.distance_transform_edt(k) >= 1.5 * s
             body = ndi.binary_dilation(core, iterations=int(1.5 * s) + 1) & k
             lab, nl = ndi.label(body)
-            tgt = for_px if (forest_mode and col == (0, 128, 0)) else fesc_px
+            tgt = gold_px if col == fescue.GOLD else for_px if (forest_mode and col == (0, 128, 0)) else fesc_px
             for i in range(1, nl + 1):
                 A = (lab == i).sum() / s / s
                 if A >= (600 if tgt is for_px else amin):   # forest: 600 m2 and up; smaller green blobs are tree circles (alone or touching), left to the tree reader
@@ -152,16 +156,18 @@ def main():
             parts = [g for g in getattr(u, 'geoms', [u]) if g.geom_type == 'Polygon' and g.area >= 20]
             forest += parts
             notes.append(f'hole {hn}: forest painted -> {len(parts)} area(s), {sum(g.area for g in parts):.0f} m2')
-        if fesc_px.sum():
+        for dpx, into, kind in ((fesc_px, fesc, 'regular'), (gold_px, gold, 'fescue')):
+            if not dpx.any():
+                continue
             tr = Affine(1 / s, 0, e0, 0, -1 / s, n1)
-            polys = [shape(g) for g, v in features.shapes(fesc_px.astype(np.uint8), mask=fesc_px, transform=tr) if v]
+            polys = [shape(g) for g, v in features.shapes(dpx.astype(np.uint8), mask=dpx, transform=tr) if v]
             u = unary_union(polys).buffer(1.0).buffer(-2.0).buffer(1.0).simplify(.4)
             parts = [g for g in getattr(u, 'geoms', [u]) if g.geom_type == 'Polygon' and g.area >= 20]
-            fesc += parts
-            notes.append(f'hole {hn}: deep rough painted -> {len(parts)} area(s), {sum(g.area for g in parts):.0f} m2')
+            into += parts
+            notes.append(f'hole {hn}: deep rough painted ({kind}) -> {len(parts)} area(s), {sum(g.area for g in parts):.0f} m2')
         # the area paint and its ragged rim (a few px) are never tree marks; a tree circle drawn against it still is (before 2026-11-22 the
         # whole connected piece was dropped, which lost circles painted touching a bunker, deep rough or forest)
-        keep = ch & ~ndi.binary_dilation(fesc_px | for_px | bunk_px | fair_px | ob_px | con_px, iterations=3)
+        keep = ch & ~ndi.binary_dilation(fesc_px | gold_px | for_px | bunk_px | fair_px | ob_px | con_px, iterations=3)
         lk, nk = ndi.label(ndi.binary_dilation(keep, iterations=2))   # a speck of under 30 px is a stray dab, not an X or a circle
         for i in range(1, nk + 1):
             if (keep & (lk == i)).sum() < 30:
@@ -204,8 +210,8 @@ def main():
         q = os.path.join(OUT, name)
         return [shape(g) for g in json.load(open(q))] if os.path.exists(q) and not replace else []
     fparts = []
-    if fesc or rough:   # new deep rough joins what is on file; white painted this time takes deep rough away
-        fparts = merged(old_polys('fescue.json') + fesc)
+    if fesc or gold or rough:   # new deep rough joins what is on file; white painted this time takes deep rough away
+        fparts = merged(old_polys('fescue.json') + fesc + gold)
         if rough:
             wu = unary_union(rough)
             fparts = merged([g.difference(wu) for g in fparts])
@@ -234,6 +240,7 @@ def main():
         json.dump([mapping(g) for g in parts], open(gp, 'w'))
     if fparts:
         json.dump([mapping(g) for g in fparts], open(fp, 'w'))
+    fescue.gold_update(gold, fesc)
     if foparts:
         json.dump([mapping(g) for g in foparts], open(os.path.join(OUT, 'forest_painted.json'), 'w'))
     if cfparts:

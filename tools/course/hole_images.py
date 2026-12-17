@@ -98,7 +98,7 @@ def hx(h):
 PAINT = dict(fair='#00FF00', green='#80FF80', tee='#8000FF', sand='#FF8000', fescue='#FF00FF', water='#0080FF', creek='#0000FF',
              path='#FF0000', bnd='#00FFFF', dot='#FFFF00', clear='#800080', addB='#008000', addC='#008080', addS='#000080',
              bldg='#8080FF', lot='#80FF00', wash='#FF0080', potty='#FF80FF', shed='#800000', sign='#00FF80', clump='#FFC000',
-             drain='#FF6060', fence='#804000')
+             drain='#FF6060', fence='#804000', golden='#C0A000')
 
 # category: (title, display colour, paint colour hex or None, note)
 CATS = {
@@ -110,7 +110,8 @@ CATS = {
     'sand': ('Bunker', PAINT['sand'], PAINT['sand'], 'paint'),
     'water': ('Pond / water', PAINT['water'], PAINT['water'], 'paint'),
     'creek': ('Creek', PAINT['creek'], PAINT['creek'], 'paint'),
-    'fescue': ('Deep rough / fescue (painted)', PAINT['fescue'], PAINT['fescue'], 'paint'),
+    'fescue': ('Deep rough: regular (dark green)', PAINT['fescue'], PAINT['fescue'], 'paint'),
+    'golden': ('Deep rough: golden fescue', PAINT['golden'], PAINT['golden'], 'paint'),
     'rough': ('Regular rough cut out of deep rough (white)', '#FFFFFF', '#FFFFFF', 'paint WHITE over deep rough to turn it into regular rough'),
     'path': ('Cart path', PAINT['path'], PAINT['path'], 'paint'),
     'bridge': ('Bridge', '#C8A070', None, 'in the data (bridges / cartBridges)'),
@@ -138,7 +139,8 @@ CATS = {
 ORDER = list(CATS)
 READ_COLS = [   # (colour, what it does, how), as hole_images_read.py takes it
     ('#FF00FF', 'X = remove a tree', 'a thin X over the tree'),
-    ('#FF00FF', 'area = deep rough', 'a filled area'),
+    ('#FF00FF', 'area = deep rough: regular', 'a filled area'),
+    ('#C0A000', 'area = deep rough: fescue', 'a filled area: golden fescue'),
     ('#FFFFFF', 'cut deep rough', 'over deep rough: it becomes regular rough'),
     ('#008000', 'add broadleaf', 'a filled circle as wide as the crown (a big green area is read as deep rough)'),
     ('#008080', 'add conifer', 'a filled circle; a big area (1,500 m2+) = a pine stand'),
@@ -272,8 +274,9 @@ class Course:
             self.straw = m >= .5
         self.painted_deep = bool(self.meta['engine'].get('paintedDeep'))
         self.has_fescue = bool(self.feat.get('fescue'))
+        self.all_gold = bool(self.meta['engine'].get('fescue') and not self.meta['engine'].get('longRough'))   # Woodbine: all its deep rough is golden fescue
         if blank_turf:   # fairway, deep rough and rough are to be painted afresh: none drawn, and no distance-rule deep rough
-            for k in ('fair', 'fescue', 'rough'):
+            for k in ('fair', 'fescue', 'golden', 'rough'):
                 self.feat.pop(k, None)
             self.has_fescue, self.painted_deep = False, True
         self.naip = None
@@ -354,7 +357,9 @@ class Course:
         add_polys('sand', self.feat.get('sand', []))
         add_polys('water', self.feat.get('water', []))
         add_polys('creek', self.feat.get('creek', []))
-        add_polys('fescue', self.feat.get('fescue', []))
+        add_polys('golden' if self.all_gold else 'fescue', self.feat.get('fescue', []))
+        if not self.all_gold:
+            add_polys('golden', self.feat.get('golden', []))
         add_polys('rough', self.feat.get('rough', []))
         add_polys('path', self.feat.get('path', []))
         add_polys('bldg', self.bldg)
@@ -513,10 +518,10 @@ class Course:
         paint_mask(crop(ring), '#C8FFC8', 90, '#FFFFFF', 1)
 
         # polygons: fills then outlines
-        order = ['fair', 'tee', 'green', 'fescue', 'rough', 'sand', 'water', 'creek', 'path', 'bldg', 'drain']
-        paintcol = {'rough': '#FFFFFF', 'fair': PAINT['fair'], 'tee': PAINT['tee'], 'green': PAINT['green'], 'fescue': PAINT['fescue'], 'sand': PAINT['sand'],
+        order = ['fair', 'tee', 'green', 'fescue', 'golden', 'rough', 'sand', 'water', 'creek', 'path', 'bldg', 'drain']
+        paintcol = {'rough': '#FFFFFF', 'fair': PAINT['fair'], 'tee': PAINT['tee'], 'green': PAINT['green'], 'fescue': PAINT['fescue'], 'golden': PAINT['golden'], 'sand': PAINT['sand'],
                     'water': PAINT['water'], 'creek': PAINT['creek'], 'path': PAINT['path'], 'bldg': PAINT['bldg'], 'drain': PAINT['drain']}
-        alpha = {'rough': 0, 'fair': 85, 'tee': 130, 'green': 120, 'fescue': 70, 'sand': 140, 'water': 130, 'creek': 140, 'path': 150, 'bldg': 150, 'drain': 120}
+        alpha = {'rough': 0, 'fair': 85, 'tee': 130, 'green': 120, 'fescue': 70, 'golden': 110, 'sand': 140, 'water': 130, 'creek': 140, 'path': 150, 'bldg': 150, 'drain': 120}
         for cat in order:
             for o in objs:
                 if o['cat'] != cat or o['spec']['t'] != 'poly':
@@ -714,9 +719,9 @@ class Course:
         if self.straw is not None:
             lg.append(('E', '#B07838', 'Pine straw (brown shade)', 'from the straw mask (pines.py)', ''))
         elif self.painted_deep and not self.has_fescue:
-            lg.append(('E', PAINT['fescue'], 'Deep rough: NONE on this course yet', 'paint a filled area #FF00FF where deep rough should be', ''))
+            lg.append(('E', PAINT['fescue'], 'Deep rough: NONE on this course yet', 'paint a filled area: #FF00FF regular, #C0A000 golden fescue', ''))
         elif not self.has_fescue and not self.painted_deep:
-            lg.append(('E', '#C040C0', 'Deep rough: 22 m or more from play', 'game rule; paint fescue #FF00FF to override', ''))
+            lg.append(('E', '#C040C0', 'Deep rough: 22 m or more from play', 'game rule; paint #FF00FF regular or #C0A000 fescue to override', ''))
         lg.append(('E', '#202020', 'Darkened = out of bounds', 'outside the cyan line', ''))
         lg.append(('E', PAINT['bnd'], 'Course boundary (out of bounds)', 'tell me if it is wrong', ''))
         if h.get('obl'):

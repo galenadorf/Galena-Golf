@@ -103,8 +103,11 @@ def main():
             rep['boundary'] = f'{p.area / 1e4:.1f} ha ({n} cyan pieces; the largest closed one is the course)'
         else:
             rep['boundary'] = 'no cyan: the OSM outline'
-    if has('fescue', S['fescue']):
-        fe = fescue.from_mask(S['fescue'], fr)
+    deep = S['fescue'] | S['golden']   # all the deep rough; golden.json holds the part that is golden fescue
+    if has('fescue', deep):
+        fe = fescue.from_mask(deep, fr)
+        if 'golden' in M:
+            put('golden.json', fescue.from_mask(S['golden'], fr) if S['golden'].any() else [])
         put('fescue.json', fe)
         rep['fescue'] = f'{len(fe)} areas, {sum(p.area for p in fe) / 1e4:.2f} ha'
     if has('fairway', S['fairway']):

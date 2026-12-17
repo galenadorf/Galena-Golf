@@ -10,6 +10,7 @@ the same pictures again gives the same result.
 
   add (the layer's colour)   areas join their layer (touching areas merge; tee boxes stay apart); a cart path or road is a line along its middle;
                              a filled circle is a tree as wide as it, a big shapeless patch a grove (trees_paint.from_masks)
+  deep rough                 magenta = regular (dark green), gold #C0A000 = golden fescue (golden.json, fescue.py)
   lasso (magenta loop)       a closed loop (gaps under 2 m closed) or a filled patch: trees whose trunk is inside it go; every other layer is cut back
                              to it (the pieces left under MIN_PIECE m2 go too); cart paths are then traced again (cartpaths_read.write_network), road
                              cuts go to out/roads_edit.json, which build.py applies
@@ -45,7 +46,7 @@ import osm
 import paint_read
 import trees_paint
 from common import OUT
-from review_edit import FILES, LAYERS, MAGENTA, RDIR, REMOVE, WHITE, md5, share_dir
+from review_edit import FILES, GOLD, LAYERS, MAGENTA, RDIR, REMOVE, WHITE, md5, share_dir
 
 TOL = 40
 NUM_REACH = 25.0   # m
@@ -171,6 +172,16 @@ def main():
                 new = conv[k](add)
                 L[k] = polys(unary_union(L[k] + new)) if k != 'tee' else L[k] + new
                 got['added'] = f'{len(new)} areas, {round(sum(p.area for p in new))} m2'
+        if k == 'fescue':   # golden fescue (gold paint): deep rough too, and the part of it golden.json keeps; magenta paint makes it regular again
+            gp = near(GOLD)
+            gold_new = fescue_paint.from_mask(gp, fr) if gp.any() else []
+            plain_new = fescue_paint.from_mask(add, fr) if add.any() else []
+            L[k] = polys(unary_union(L[k] + gold_new))
+            golden = polys(unary_union([shape(g).buffer(0) for g in (rd(FILES['golden']) or [])]).difference(unary_union(plain_new)).union(unary_union(gold_new)))
+            if golden or os.path.exists(os.path.join(OUT, FILES['golden'])):
+                json.dump([mapping(p) for p in golden], open(os.path.join(OUT, FILES['golden']), 'w'))
+            if gold_new:
+                got['golden fescue'] = f'{len(gold_new)} areas, {round(sum(p.area for p in gold_new))} m2'
         if num is not None and num.any():
             nums[k] = (num, a)
         rep[name] = got

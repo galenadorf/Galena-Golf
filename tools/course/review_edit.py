@@ -36,7 +36,7 @@ from all_edit import frame
 from common import COURSE_DIR, OUT, KEY, cache, course
 from preview import E0, N1, load_rgb
 
-MAGENTA, WHITE = (255, 0, 255), (255, 255, 255)
+MAGENTA, WHITE, GOLD = (255, 0, 255), (255, 255, 255), (192, 160, 0)
 # layer: (picture's name, colour, what it is, how to add, what a lasso does, what an X does)
 LAYERS = {
     'tree': ('trees', (0, 255, 255), 'trees (all broadleaf)', 'a filled circle as wide as the crown (a big shapeless patch: a grove)',
@@ -56,11 +56,11 @@ LAYERS = {
     'road': ('roads', (255, 255, 128), 'roads and streets', 'a line along its middle',
              'the road inside the loop is cut away', 'the stretch of road under the X goes'),
     # the deep rough picture shows every other layer too (each half see-through), since where deep rough goes depends on all of them
-    'fescue': ('deep_rough', MAGENTA, 'deep rough (tall fescue; unpainted ground is normal rough)', 'paint the area (it joins the deep rough it touches)',
+    'fescue': ('deep_rough', MAGENTA, 'deep rough: regular (unpainted ground is normal rough)', 'paint the area (it joins the deep rough it touches); golden fescue: paint #C0A000 instead',
                'the deep rough inside the loop is cut away', 'the whole patch of deep rough under the X\'s middle goes'),
 }
 REMOVE = dict(fescue=WHITE)   # the lasso and X colour where it is not magenta (the deep rough is painted magenta)
-FILES = dict(fescue='fescue.json', fairway='fairways_painted.json', green='greens_painted.json', tee='tees_painted.json', bunker='bunkers_painted.json', pond='water_painted.json',
+FILES = dict(fescue='fescue.json', fairway='fairways_painted.json', green='greens_painted.json', tee='tees_painted.json', bunker='bunkers_painted.json', golden='golden.json', pond='water_painted.json',
              path='cartpaths.json', tree='trees.json', roads_edit='roads_edit.json')
 ROAD_W = 6.0   # m: how wide a road is drawn
 KEY_W = 1700
@@ -151,6 +151,8 @@ def picture(k, base, L, F, fr):
         blend(np.asarray(tm) > 0, .5, LAYERS['tree'][1])
         blend(np.asarray(te) > 0, .5, (0, 90, 90))   # each crown's edge, so a wood still shows its trees
         blend(ras(L['fescue']))
+        gp = os.path.join(OUT, FILES['golden'])
+        blend(ras([shape(g) for g in json.load(open(gp))] if os.path.exists(gp) else []), c=GOLD)
     elif k == 'tree':
         tm, te, dot = Image.new('L', (W, H), 0), Image.new('L', (W, H), 0), Image.new('L', (W, H), 0)
         dt, de, dd = ImageDraw.Draw(tm), ImageDraw.Draw(te), ImageDraw.Draw(dot)
@@ -224,7 +226,7 @@ def picture(k, base, L, F, fr):
              'fairway': 'To move an edge: lasso off what is too much, paint what is missing.',
              'path': 'Where a path crosses a road it stops at the road\'s edges (the game draws the crossing).',
              'fescue': 'Deep rough may run over the edge of a fairway, green, tee, bunker or pond: those still win where they are. The lasso and X '
-                       'are WHITE on this picture, since magenta paints deep rough.'}
+                       'are WHITE on this picture, since magenta paints regular deep rough (and #C0A000 golden fescue).'}
     para('A loop must be closed (gaps under 2 m are closed for you) and bigger than a small X, or it is read as an X. ' + notes.get(k, ''), x0,
          fill=(195, 195, 195))
     if k == 'fescue':   # what the other colours are (shown only, not paintable here)
