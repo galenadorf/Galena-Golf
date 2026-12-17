@@ -4169,7 +4169,7 @@ function decorGrounds(C, grp) {
   const tuftG = new THREE.ConeGeometry(.2, .5, 6);
   tuftG.translate(0, .2, 0);
   const NT = 700,
-    tufts = new THREE.InstancedMesh(tuftG, lambert(0xffffff), NT);
+    tufts = new THREE.InstancedMesh(...(HX ? HX.tuft() : [tuftG, lambert(0xffffff)]), NT);
   tufts.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NT * 3), 3);
   tufts.count = 0;
   const Mt = new THREE.Matrix4(),
@@ -6584,7 +6584,7 @@ function terrainMatFrom(o) {
 
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
-    if (HX) sh.uniforms.tTurf = HX.turf();
+    if (HX) HX.uniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = position; vWN = normal;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + (HX ? HX.terrain(TERRAIN_GLSL) : TERRAIN_GLSL))
@@ -7034,6 +7034,7 @@ function lifeMat(sway, far, fade) {
       // grows in with distance instead of popping: full size inside uFar - uFade, gone at uFar
       transformed *= 1. - smoothstep( uFar - uFade, uFar, distance( instanceMatrix[3].xz, uCam.xz ) );
       #endif`);
+    if (HX) HX.sway(sh);
   };
   return m;
 }

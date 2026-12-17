@@ -1,7 +1,8 @@
 /* gfx/high.js: "Graphics: High" (the New version only, three.js r187). Loaded before boot when this device has it on (GFX, index.html) and
    never otherwise. It shares the game's global scope and fills in HX, the hooks index.html calls; without it HX is null and the game draws its
    Standard look. Nothing here touches play: the ground, the colliders and the flight are the engine's own.
-   Open points and what to cut first if it runs hot on a phone: shadow map size (mkInit), ambient occlusion (mkPost, mkAO), leaves (mkTree). */
+   What to cut next if it runs hot on a phone: leaves (mkTree), antialiasing (mkPost, samples). Cut on 2026-12-17: the shadow map (4096 to 2048, as in
+   Standard) and the ambient occlusion (16 reads to 8, its softening 16 reads a pixel to 4, nothing past 120 m). */
 /* ===== MATERIALS ===== */
 {
   // colours are kept as the game writes them (sRGB) and made linear in the shaders, so every tint and texture keeps its value; greens lose some blue
@@ -70,8 +71,7 @@ const MK_HAZE = new THREE.Color(0.66, 0.58, 0.46),
 // initThree, once the game's own scene is made: the sky, its light and the sharper shadows
 function mkInit() {
   const ren = W.ren;
-  W.sun.shadow.mapSize.set(4096, 4096);
-  W.sun.shadow.radius = 2.2;
+  W.sun.shadow.radius = 1.5; // (the map is Standard's 2048)
   W.sky.material = mkSkyMat();
   W.cloudIM.visible = false;
   W.mkEnvSc = new THREE.Scene();
@@ -126,15 +126,15 @@ function mkPost() {
     uniform sampler2D tZ; uniform mat4 iP, P; varying vec2 vUv;
     vec3 vp(vec2 u){ vec4 q = iP * vec4(vec3(u, texture2D(tZ, u).r) * 2. - 1., 1.); return q.xyz / q.w; }
     void main(){
-      vec3 p = vp(vUv); if (-p.z > 220.) { gl_FragColor = vec4(1.); return; }
+      vec3 p = vp(vUv); if (-p.z > 120.) { gl_FragColor = vec4(1.); return; }
       vec3 n = normalize(cross(dFdx(p), dFdy(p))); float R = clamp(-p.z * .05, .25, 2.2), o = 0.;
       float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832;
-      for (int i = 0; i < 16; i++) {
-        float fi = float(i) + .5, a = fi * 2.39996 + j, r = sqrt(fi / 16.) * R;
+      for (int i = 0; i < 8; i++) {
+        float fi = float(i) + .5, a = fi * 2.39996 + j, r = sqrt(fi / 8.) * R;
         vec4 c = P * vec4(p + vec3(cos(a), sin(a), 0.) * r, 1.); vec3 q = vp(c.xy / c.w * .5 + .5), v = q - p; float l = length(v);
         o += max(dot(n, v) / (l + 1e-4) - .12, 0.) * smoothstep(R * 2.2, R * .4, l);
       }
-      gl_FragColor = vec4(vec3(clamp(1. - o / 16. * 2.4, 0., 1.)), 1.);
+      gl_FragColor = vec4(vec3(mix(clamp(1. - o / 8. * 2.4, 0., 1.), 1., smoothstep(80., 120., -p.z))), 1.);
     }`
   });
   const mat = new THREE.ShaderMaterial({
@@ -155,7 +155,7 @@ function mkPost() {
     void main(){
       float r = smoothstep(band, band + fall, abs(vUv.y - fy)) * maxR; vec3 c = min(texture2D(tD, vUv).rgb, 12.);
       if (r > .35) { float w = 1.; for (int i = 0; i < 16; i++) { float a = float(i) * 2.39996, rr = sqrt((float(i) + .5) / 16.) * r; c += min(texture2D(tD, vUv + vec2(cos(a), sin(a)) * rr * px).rgb, 12.); w += 1.; } c /= w; }
-      float ao = 0.; for (int i = -2; i < 2; i++) for (int j = -2; j < 2; j++) ao += texture2D(tA, vUv + (vec2(float(i), float(j)) + .5) * 2. * px).r; ao /= 16.;
+      float ao = 0.; for (int i = -1; i < 2; i += 2) for (int j = -1; j < 2; j += 2) ao += texture2D(tA, vUv + vec2(float(i), float(j)) * 2. * px).r; ao /= 4.;   // (each read is already the mean of four)
       c *= mix(vec3(1.), mix(vec3(.10, .13, .16), vec3(1.), ao), .8);
       c = aces(c * .80); c = pow(c, vec3(1. / 2.2));
       c *= 1. - .16 * smoothstep(.45, .95, length(vUv - .5));
@@ -242,7 +242,15 @@ const mkTurf = () => _mkTurf || (_mkTurf = { value: mkTurfTex() });
 const MK_TERR =
   MK_NOISE +
   `
-uniform sampler2D tTurf; vec3 mkN;
+uniform sampler2D tTurf; uniform float mkHayOn; vec3 mkN; float mkHay = 0., mkDeep = 0.;   // mkDeep: regular deep rough, kept a deep green
+// golden fescue from above and afar: looking down into it, at its edges and close to the camera (where the blades stand) the green thatch shows;
+// at a low angle and from a distance the amber seed heads hide it. h: how much of this pixel is fescue
+vec3 mkFescue(vec3 col, float h, float a, float b, float mid, float d){
+  float up = normalize(cameraPosition - vWPos).y, tips = mix(.80, .40, smoothstep(.12, .7, up)) * mix(.35, 1., smoothstep(5., 26., d));
+  tips *= smoothstep(.22, .62, mid * .75 + b * .45);
+  vec3 low = vec3(.23, .36, .13) * (.7 + .6 * a), top = mix(vec3(.65, .55, .28), vec3(.80, .70, .40), b) * (.8 + .4 * a);   // (cooler than wheat: the low sun warms them)
+  return mix(col, mix(low, top, clamp(tips, 0., 1.)), h);
+}
 vec3 mkDetail(vec3 col, float isGreen, float isShort, float isSand, float isPath){
   vec2 p = vWPos.xz; float d = length(cameraPosition - vWPos), rough = (1. - isShort) * (1. - isSand) * (1. - isPath);
   float k = mix(1.1, 2.1, isShort); k = mix(k, 3.2, isGreen);
@@ -250,11 +258,12 @@ vec3 mkDetail(vec3 col, float isGreen, float isShort, float isSand, float isPath
   float a = texture2D(tTurf, q * .5).r, b = texture2D(tTurf, q.yx * .173 + .37).r, big = mf(p * .11), mid = mf(p * .7);
   float ax = texture2D(tTurf, q * .5 + vec2(e, 0.)).r, az = texture2D(tTurf, q * .5 + vec2(0., e)).r, nr = 1. - smoothstep(8., 45., d);
   float amp = mix(1.05, .55, isShort); amp = mix(amp, .32, isGreen); amp *= 1. - isSand; amp *= 1. - isPath;
-  float l = dot(col, vec3(.3, .59, .11)); col = mix(col, vec3(l), .10 * (1. - isSand)); float hay = smoothstep(0., .06, col.r - col.g) * (1. - isShort) * (1. - isSand);
-  col = mix(col, vec3(dot(col, vec3(.3, .59, .11))) * vec3(1.04, .98, .72), hay * .65);
-  col *= mix(mix(mix(vec3(1.04, .80, .66), vec3(.82, .755, .62), isShort), vec3(.86), hay), vec3(1.0, .95, .86), max(isSand, isPath));          // a little less candy green
+  float l = dot(col, vec3(.3, .59, .11)); col = mix(col, vec3(l), .10 * (1. - isSand)); 
+  vec3 wm = mix(vec3(1.04, .80, .66), vec3(.70, .84, .64), smoothstep(-.12, -.02, col.r - col.g)); wm = mix(wm, vec3(.80, .80, .56), mkDeep);   // (dry olive rough is not warmed)
+  col *= mix(mix(wm, vec3(.82, .755, .62), isShort), vec3(1.0, .95, .86), max(isSand, isPath));          // a little less candy green
   vec3 g = col * (1. + amp * ((a - .5) * 1.1 * mix(.25, 1., nr) + (b - .5) * .7));
-  g *= 1. + (big - .48) * mix(.55, .22, isShort); g = mix(g, g * vec3(1.18, 1.04, .72), rough * (1. - smoothstep(0., .06, col.r - col.g)) * smoothstep(.45, .75, mid) * .4);
+  g *= 1. + (big - .48) * mix(.55, .22, isShort); g = mix(g, g * vec3(1.18, 1.04, .72), rough * (1. - mkDeep) * (1. - smoothstep(-.04, .02, col.r - col.g)) * smoothstep(.45, .75, mid) * .4);   // (not on dry, olive rough: it would turn orange)
+  g = mkFescue(g, mkHay * rough, a, b, mid, d);
   float gr = mh(floor(p * 90.)), rk = sin((p.x * .8 + p.y * .6 + mid * .35) * 42.) * .5 + .5;
   vec3 sd = col * (1. + (gr - .5) * .16 * nr + (mid - .48) * .22) * mix(1., .93 + .1 * rk, nr);
   col = mix(g, mix(sd, col * (1. + (gr - .5) * .14 * nr), isPath), max(isSand, isPath));
@@ -440,25 +449,90 @@ const mkTree = k =>
 // water: sky reflection broken by moving ripples
 const MK_T = { value: 0 };
 function mkWater() {
-  const m = new THREE.MeshPhongMaterial({ color: 0x35524c, transparent: true, opacity: 0.93, shininess: 70 });
-  m.roughness = 0.07;
-  m.envMapIntensity = 1.15;
+  const m = new THREE.MeshPhongMaterial({ color: 0x2c5560, transparent: true, opacity: 0.95, shininess: 70 });
+  m.roughness = 0.12;
+  m.envMapIntensity = 0; // (its own sky, below)
   m.onBeforeCompile = sh => {
     sh.uniforms.uT = MK_T;
+    sh.uniforms.uG = W.sky.material.uniforms.uG;
     sh.vertexShader = 'varying vec3 vWw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWw = position;');
     sh.fragmentShader =
-      'varying vec3 vWw; uniform float uT;\n' +
+      'varying vec3 vWw; uniform float uT, uG;\n' +
       MK_NOISE +
-      sh.fragmentShader.replace(
-        '#include <normal_fragment_maps>',
-        `
+      sh.fragmentShader
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
       vec2 w = vWw.xz; float e = .12, t = uT; float d = length( cameraPosition - vWw );
       #define RP(q) ( mn( (q) * 1.3 + vec2( t * .5, t * .3 ) ) + .5 * mn( (q) * 3.1 - vec2( t * .6, -t * .4 ) ) )
       float h0 = RP( w ); vec3 wn = normalize( vec3( ( h0 - RP( w + vec2( e, 0. ) ) ) * .3, 1., ( h0 - RP( w + vec2( 0., e ) ) ) * .3 ) * vec3( 1. / ( 1. + d * .07 ), 1., 1. / ( 1. + d * .07 ) ) );
       normal = normalize( ( viewMatrix * vec4( wn, 0. ) ).xyz );`
-      );
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+      // the sky in the water: a pond seen low mirrors the hazy horizon, which is grey, but its small waves tip most of it toward the blue higher up
+      vec3 Vw = normalize( cameraPosition - vWw ), Rw = reflect( -Vw, wn ); float up = clamp( abs( Rw.y ) * .9 + .14 + ( h0 - .75 ) * .16, 0., 1. );
+      vec3 skyW = mix( vec3( .22, .38, .58 ), vec3( .05, .17, .40 ), smoothstep( .08, .65, up ) ); skyW = mix( skyW, vec3( .34, .38, .42 ), uG );
+      float fr = min( .06 + .94 * pow( 1. - max( dot( Vw, wn ), 0. ), 4. ), .78 );
+      outgoingLight = mix( mix( vec3( .018, .085, .105 ), vec3( .05, .075, .08 ), uG ) + outgoingLight * .22, skyW, fr );
+      #include <opaque_fragment>`
+        );
   };
   return m;
+}
+// golden fescue standing up: green and thick at the ground, amber wheat at the tips. Any sandy-coloured blade (its own colour redder than green)
+// is recoloured by its height over the ground, as a share of `top` (m, or 1 for a unit-high blade); green grass is left as it is
+function mkSway(sh, top) {
+  sh.vertexShader = sh.vertexShader.replace(
+    '#include <project_vertex>',
+    `#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
+      { float hh = clamp( position.y / ${top.toFixed(2)}, 0., 1. ), hay = step( .015, vColor.r - vColor.g ) * step( .06, vColor.g - vColor.b );
+        float l = dot( vColor.rgb, vec3( .3, .59, .11 ) ) / .62;
+        vec3 w = mix( vec3( .17, .32, .10 ), vec3( .40, .47, .19 ), smoothstep( .08, .45, hh ) ); w = mix( w, vec3( .95, .77, .41 ), smoothstep( .34, .78, hh ) );
+        vColor.rgb = mix( vColor.rgb, w * clamp( l, .75, 1.2 ), hay ); }
+    #endif
+    #include <project_vertex>`
+  );
+}
+// the engine's scattered tufts (cones in Standard) as small sheaves of blades
+let _mkTuft = null;
+function mkTuft() {
+  if (!_mkTuft) {
+    const P = [],
+      N = [],
+      r = mulberry32(12);
+    for (let i = 0; i < 22; i++) {
+      const a = r() * TAU,
+        o = r() * 0.14,
+        x = Math.cos(a) * o,
+        z = Math.sin(a) * o,
+        w = 0.012 + r() * 0.008,
+        h = 0.3 + r() * 0.2,
+        b = 0.05 + r() * 0.12;
+      for (const t of [
+        [-Math.sin(a) * w, 0, Math.cos(a) * w],
+        [Math.sin(a) * w, 0, -Math.cos(a) * w],
+        [Math.cos(a) * b, h, Math.sin(a) * b]
+      ]) {
+        P.push(x + t[0], t[1], z + t[2]);
+        N.push(0, 1, 0);
+      }
+    }
+    _mkTuft = new THREE.BufferGeometry();
+    _mkTuft.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    _mkTuft.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  }
+  const m = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  m.onBeforeCompile = sh => {
+    mkSway(sh, 0.45);
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      'float faceDirection = 1.; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'
+    );
+  };
+  m.customProgramCacheKey = () => 'mk-tuft';
+  return [_mkTuft, m];
 }
 // rough with real blades near the camera
 function mkGrassInit() {
@@ -498,6 +572,12 @@ function mkGrassInit() {
       'float faceDirection = 1.; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'
     );
   };
+  const sway = m.onBeforeCompile;
+  m.onBeforeCompile = sh => {
+    sway(sh);
+    mkSway(sh, 1);
+  };
+  m.customProgramCacheKey = () => 'mk-blades';
   const im = new THREE.InstancedMesh(g, m, 26000);
   im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(26000 * 3), 3);
   im.frustumCulled = false;
@@ -541,13 +621,14 @@ function mkGrass() {
         d = Math.hypot(x - fx, z - fz) / R;
       if (d > 1 || hash2(a, b, 3) < d * d || n >= 26000 || Math.hypot(x - B.x, z - B.z) < 0.22) continue;
       const sf = C.surf(x, z),
-        dp = sf === S.DEEP && RDC.fescue;
-      if (sf !== S.ROUGH && !dp) continue;
-      const hh = (dp ? 0.42 : 0.085) * (0.7 + 0.7 * hash2(a, b, 5)) * (1 - d * 0.5);
+        dp = sf === S.DEEP && RDC.fescue,
+        hay = dp && goldAt(C, x, z);
+      if ((sf !== S.ROUGH && !dp) || (hay && Math.hypot(x - c.x, z - c.z) < 1.5)) continue;
+      const hh = (hay ? 0.5 : dp ? 0.3 : 0.085) * (0.7 + 0.7 * hash2(a, b, 5)) * (1 - d * 0.5);
       q.setFromAxisAngle(up, hash2(a, b, 4) * TAU);
       M.compose(V.set(x, groundY(x, z) - 0.005, z), q, Sc.set(1, hh, 1));
       Q.im.setMatrixAt(n, M);
-      if (dp) col.setHSL(0.115 + 0.03 * hash2(a, b, 6), 0.36, 0.52 + 0.2 * (hash2(a, b, 7) - 0.5));
+      if (dp) col.setHex((hay ? FESCUE_COLS : LONG_COLS)[(hash2(a, b, 6) * 9) | 0]).multiplyScalar(0.85 + 0.3 * hash2(a, b, 7));
       else col.setHSL(pc[0] - 0.012 + 0.03 * (hash2(a, b, 6) - 0.5), pc[1] * 0.85, pc[2] * (1.02 + 0.4 * (hash2(a, b, 7) - 0.5)));
       Q.im.setColorAt(n++, col);
     }
@@ -624,15 +705,29 @@ HX = {
     MK_T.value = (performance.now() / 1000) % 1000;
     mkGrass();
   },
-  turf: mkTurf,
+  uniforms(u) {
+    u.tTurf = mkTurf();
+    u.mkHayOn = { value: RDC.fescue && !RDC.longRough ? 1 : 0 }; // (golden fescue; long rough is dark green)
+  },
+  tuft: mkTuft,
+  sway: sh => mkSway(sh, 0.6),
   water: mkWater,
   // the terrain shader with the turf's detail: mkDetail on the finished surface colour, its normal in mkN
   terrain: src =>
     src
-      .replace('vec3 surfaceColor() {', MK_TERR + '\nvec3 surfaceColor() {')
+      // the rest of the course beyond the hole's own fields: the same turf, so the two meet without a seam
+      .replace('mix(mix(cDeep, cGold, goldW), cRough, ins(deep))', 'mix(mix(cDeep, cRough, max(mkHayOn, goldW)), cRough, ins(deep))') // (no old tan showing round a patch)
+      .replace('else if (c < 10.5) col = cDeep; else { col = cGold; goldW = 1.; }', 'else { col = cDeep; mkHay = max(mkHayOn, step(10.5, c)); mkDeep = 1. - mkHay; }')
+      .replace('else if (c < 5.5) col = cSand;', 'else if (c < 5.5) { col = cSand; mkFarS = 1.; }')
+      .replace(
+        'else if (c < 2.5) col = cFairA; else if (c < 3.5) col = cGreenA;',
+        'else if (c < 2.5) { col = cFairA; mkFarF = 1.; } else if (c < 3.5) { col = cGreenA; mkFarF = 1.; }'
+      )
+      .replace('return farColor();', '{ vec3 far = farColor(); return mkDetail(far, 0., mkFarF, mkFarS, 0.); }')
+      .replace('vec3 farColor() {', MK_TERR + '\nfloat mkFarS = 0., mkFarF = 0.;\nvec3 farColor() {')
       .replace(
         /return col;\n}$/,
-        'float shortG = max(max(ins(fw), ins(first)), max(ins(tee), ins(gr - frW)));\ncol = mkDetail(col, ins(gr), shortG, ins(sand), ins(path));\nreturn col;\n}'
+        'mkHay = max(mkHayOn, goldW) * (1. - ins(deep)) * inF * (1. - ins(vWPos.y - (wl + .15)) * hasW);\nmkDeep = (1. - ins(deep)) * inF * (1. - max(mkHayOn, goldW));\nfloat shortG = max(max(ins(fw), ins(first)), max(ins(tee), ins(gr - frW)));\ncol = mkDetail(col, ins(gr), shortG, ins(sand), ins(path));\nreturn col;\n}'
       ),
   // a tree part (buildRealTrees): k is 'bN' 'bF' (round crown, near and far), 'cN' 'cF' (cone), 'trunk'
   tree: (k, geo) => (k === 'trunk' ? [geo, mkBarkMat()] : [mkTree(k), mkLeafMat(k[0] === 'c')]),
