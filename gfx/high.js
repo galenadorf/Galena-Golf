@@ -123,11 +123,13 @@ function mkPost() {
   const off = { depthTest: false, depthWrite: false };
   const aoMat = new THREE.ShaderMaterial({
     ...off,
-    uniforms: { tZ: { value: dt }, iP: { value: new THREE.Matrix4() }, P: { value: new THREE.Matrix4() } },
+    uniforms: { tZ: { value: dt }, iP: { value: new THREE.Matrix4() }, P: { value: new THREE.Matrix4() }, tx: { value: new THREE.Vector2(2 / s.x, 2 / s.y) } },
     vertexShader: vs,
     fragmentShader: `
-    uniform sampler2D tZ; uniform mat4 iP, P; varying vec2 vUv;
-    vec3 vp(vec2 u){ vec4 q = iP * vec4(vec3(u, texture2D(tZ, u).r) * 2. - 1., 1.); return q.xyz / q.w; }
+    uniform sampler2D tZ; uniform mat4 iP, P; uniform vec2 tx; varying vec2 vUv;
+    // a point from the depth, read at the middle of its depth pixel: this target is half size, so each of its pixels sits on the line between two
+    // depth pixels, and which one was read flipped from row to row with rounding, drawing straight lines of shade fixed on the screen
+    vec3 vp(vec2 u){ vec2 S = 2. / tx; u = (floor(u * S) + .5) / S; vec4 q = iP * vec4(vec3(u, texture2D(tZ, u).r) * 2. - 1., 1.); return q.xyz / q.w; }
     void main(){
       vec3 p = vp(vUv); if (-p.z > 120.) { gl_FragColor = vec4(1.); return; }
       vec3 n = normalize(cross(dFdx(p), dFdy(p))); float R = clamp(-p.z * .05, .25, 2.2), o = 0.;
@@ -197,6 +199,7 @@ function mkPost() {
 }
 function mkResize(P) {
   P.ao.setSize(P.rt.width >> 1, P.rt.height >> 1);
+  P.aoMat.uniforms.tx.value.set(2 / P.rt.width, 2 / P.rt.height);
   P.mat.uniforms.maxR.value *= 0.5;
 }
 function mkAO() {
