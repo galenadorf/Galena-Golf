@@ -1119,7 +1119,11 @@ function galleryTick(nowMs, snap) {   // snap: every walk under way ends where i
     if (u >= 1) GAL.moving.delete(o);
   }
   if (ropes.size) for (const g of GAL.segs) if (ropes.has(g.a) || ropes.has(g.b)) galSeg(GAL, g);
-  for (const [im, [a, b]] of GAL.dirty) { const at = im.instanceMatrix; at.updateRange.offset = a * 16; at.updateRange.count = (b - a + 1) * 16; at.needsUpdate = true; }   // (only the stretch that moved goes to the GPU)
+  for (const [im, [a, b]] of GAL.dirty) {   // (only the stretch that moved goes to the GPU; r187 keeps a list of stretches, and empties it itself)
+    const at = im.instanceMatrix, n = (b - a + 1) * 16;
+    if (R187) at.addUpdateRange(a * 16, n); else { at.updateRange.offset = a * 16; at.updateRange.count = n; }
+    at.needsUpdate = true;
+  }
   GAL.dirty.clear();
   if (!GAL.moving.size && GAL.rehash) GAL.rehash();   // everyone has arrived: the collision grid follows them
 }

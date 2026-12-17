@@ -760,6 +760,14 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
 #play .scBtns .scBtn,#btnTitleResume{height:58px;padding:0 14px}
 #btnTitleResume{flex:none;width:auto;margin:3px}
 #play .scStats div{text-align:center}
+/* the admin's two switches (gfxFill): Version and Graphics, side by side over the buttons */
+#gfxRow{display:flex;gap:12px}#gfxRow[hidden]{display:none}
+#gfxRow>div{flex:1 1 40%;min-width:0}#gfxRow>div+div{flex-basis:60%}
+#gfxRow .scLbl{display:block;margin-bottom:4px;font-size:12px}
+#gfxRow .seg{gap:0;padding:0;border:1.5px solid var(--g1);border-radius:4px;background:var(--paper);overflow:hidden}
+#gfxRow .seg button{flex:1;height:44px;padding:0 4px;border-radius:0;color:var(--g1)}
+#gfxRow .seg button.sel{background:var(--g1);color:#fff;box-shadow:none}
+#gfxRow .seg button:disabled{opacity:.4}
 #play .scBtn small,#btnTitleResume small{font-family:var(--body);text-transform:none;letter-spacing:0;font-size:12px}
 .icard canvas{border-radius:0;background:none;box-shadow:none}   /* the hole picture alone, no frame */
 .ic-f{gap:10px}.ic-f b{white-space:nowrap;font-size:19px}
@@ -877,7 +885,9 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
       <div class="scStats" id="playStats"></div>
       <div id="playBlurb"><img id="pbLogo" alt="" hidden><p class="pbJoke" id="pbJoke"></p><p class="pbStat" id="pbStat"></p><p class="pbWin" id="pbWin"></p></div>
     </div>
-    <div class="scFoot scBtns"><button class="scBtn" id="btnResume" style="display:none">Continue<small id="resumeInfo"></small></button><button class="scStamp" id="btnNew">New round</button></div>
+    <div class="scFoot scBtns"><div id="gfxRow" hidden><div><span class="scLbl">Version</span><div class="seg" id="segVer"><button
+      data-v="old">Old</button><button data-v="new">New</button></div></div><div><span class="scLbl">Graphics</span><div class="seg" id="segGfx"><button
+      data-v="std">Standard</button><button data-v="high">High</button></div></div></div><button class="scBtn" id="btnResume" style="display:none">Continue<small id="resumeInfo"></small></button><button class="scStamp" id="btnNew">New round</button></div>
   </div>
 </div>
 <div class="layer" id="intro"><div class="card icard"><canvas id="introMap" width="172" height="288"></canvas><div class="ic-b"><div><div class="ic-k"
@@ -976,9 +986,17 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
 </div></div></div></div>
 <div id="recCard"></div>
 <div id="confetti"></div>
-<script src="vendor/three.r128.min.js"></script>
 <script>
-/* global THREE */
+// Which three.js this device runs (the two switches on the play screen, which only the admin sees: gfxFill). Old = r128, what everyone has;
+// New = r187, drawn Standard (Old's look) or High (gfx/high.js). New that cannot load (offline before it was kept, no WebGL 2) falls back to Old.
+var GFX = { v: 'old', g: 'std' };
+try { GFX = Object.assign(GFX, JSON.parse(localStorage.getItem('ssg-gfx') || '{}')); } catch (e) { }
+if (GFX.v !== 'new' || !window.WebGL2RenderingContext) GFX.v = 'old';
+document.write('<script src="vendor/three.' + (GFX.v === 'new' ? 'r187' : 'r128') + '.min.js"><\/script>');
+</script>
+<script>if (!window.THREE) { GFX.v = 'old'; document.write('<script src="vendor/three.r128.min.js"><\/script>'); }</script>
+<script>
+/* global THREE, GFX */
 'use strict';
 /* ================= UTIL ================= */
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
@@ -3234,7 +3252,7 @@ function realTerrainMat(C) {
 }
 function buildRealWater(C, grp) {
   W.waterMeshes = [];
-  const wm = new THREE.MeshPhongMaterial({ color: 0x9fe0ea, transparent: true, opacity: .84, shininess: 70, specular: 0xeefcff });
+  const wm = HX ? HX.water() : new THREE.MeshPhongMaterial({ color: 0x9fe0ea, transparent: true, opacity: .84, shininess: 70, specular: 0xeefcff });
   const FG = C.fg,
     res = FG.res,
     geos = [];
@@ -3306,6 +3324,7 @@ function pineCrownGeo(seed, near) {
   return g;
 }
 function pineGeos() {
+  if (HX) return HX.pines();
   if (!PINE_GEO.near) { PINE_GEO.near = [11, 23, 37, 53].map(sd => pineCrownGeo(sd, true)); PINE_GEO.far = [71, 89].map(sd => pineCrownGeo(sd, false)); }
   return PINE_GEO;
 }
@@ -3404,7 +3423,8 @@ function buildRealTrees(C, grp) {
   const coneF = new THREE.ConeGeometry(1, 1, 6, 1, true); coneF.translate(0, .5, 0);
   const mk = (geo, cnt, shadow) => {
     const c2 = Math.max(1, cnt);
-    const m = new THREE.InstancedMesh(geo, lambert(0xffffff), c2);
+    const k = geo === blobN ? 'bN' : geo === blobF ? 'bF' : geo === coneG ? 'cN' : geo === coneF ? 'cF' : 'trunk';
+    const m = new THREE.InstancedMesh(...(HX ? HX.tree(k, geo) : [geo, lambert(0xffffff)]), c2);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(c2 * 3), 3);
     m.castShadow = shadow;
     m.count = 0;
@@ -3418,7 +3438,7 @@ function buildRealTrees(C, grp) {
   const PG = pc.near.some(n => n) || pc.far.some(n => n) ? pineGeos() : null;
   const mkP = (geo, cnt, shadow) => {
     const c2 = Math.max(1, cnt),
-      m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), c2);
+      m = new THREE.InstancedMesh(geo, HX ? HX.pineMat() : new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), c2);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(c2 * 3), 3);
     m.castShadow = shadow;
     m.count = 0;
@@ -3426,7 +3446,7 @@ function buildRealTrees(C, grp) {
     return m;
   };
   const piN = PG ? PG.near.map((g, k) => mkP(g, pc.near[k], true)) : [], piF = PG ? PG.far.map((g, k) => mkP(g, pc.far[k], false)) : [];
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), col = new THREE.Color(), tcol = new THREE.Color(0x7d604a), pcol = new THREE.Color(0x6b5244);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), col = new THREE.Color(), tcol = new THREE.Color(HX ? HX.trunkCol : 0x7d604a), pcol = new THREE.Color(0x6b5244);
   let refs = null, ghost = false, wk = 1;   // ghost: the tree is not drawn (put does nothing); wk: a thinned-out wood's survivor, drawn wider (and a little taller)
   const put = (im, x, y, z, sx, sy, sz, c, ry) => {
     if (ghost || im.count >= im.instanceMatrix.count) return;
@@ -5697,6 +5717,10 @@ const SC = {
   galleryClear() { }, galleryLeave() { }, galleryPart(x, z) { }, galleryHit(x, z) { }, galleryTick(now) { },   // the ball placed, struck, at rest, hitting a patron; each frame
   crowdGasp() { }, crowdGroan(x, z) { }, crowdAfterShot(sh, r) { }, crowdTick() { }                          // the crowd's sounds
 };
+// --- Graphics: High (gfx/high.js, the New version only): it sets HX, the hooks the drawing code calls; null = the Standard look ---
+const R187 = GFX.v === 'new', LIGHT_K = R187 ? Math.PI : 1;   // r187's lights are physical: pi times the number gives r128's brightness
+let HX = null;   // (set by gfx/high.js)
+const gfxLoad = () => (R187 && GFX.g === 'high' ? loadScript('gfx/high.js').catch(e => console.error(e)) : null);
 const loadScript = src => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src + '?v=' + BUILD; el.onload = ok; el.onerror = () => no(new Error(src + ' did not load')); document.head.appendChild(el); });
 function courseLoad(key) {
   const c = COURSES[key]; if (!c) return Promise.reject(new Error('no course ' + key)); if (c.defs) return Promise.resolve(c);
@@ -5885,6 +5909,7 @@ const SHADOW_ONLY = () => new THREE.MeshBasicMaterial({ colorWrite: false, depth
 // the band sits on the target line (the aim ring while aiming, the ball in flight), so the line of play stays sharp and the
 // foreground and the far hills fall away into a miniature
 function initTiltShift() {
+  if (HX) { HX.post(); return; }
   const ren = W.ren, gl2 = ren.capabilities.isWebGL2, size = ren.getDrawingBufferSize(new THREE.Vector2());
   const rt = gl2 ? new THREE.WebGLMultisampleRenderTarget(size.x || 2, size.y || 2, { samples: 2, stencilBuffer: true }) : new THREE.WebGLRenderTarget(size.x || 2, size.y || 2, { stencilBuffer: true });
   rt.texture.minFilter = rt.texture.magFilter = THREE.LinearFilter; rt.texture.generateMipmaps = false;
@@ -5930,6 +5955,7 @@ function resizeTiltShift() {
   const P = W.post; if (!P) return;
   const s = W.ren.getDrawingBufferSize(new THREE.Vector2());
   P.rt.setSize(s.x, s.y); P.rt2.setSize(s.x, s.y); P.mat.uniforms.px.value.set(1 / s.x, 1 / s.y); P.mat.uniforms.maxR.value = Math.max(2, s.y * .0070);
+  if (HX) HX.resize(P);
 }
 function renderTiltShift(dt) {
   const P = W.post;
@@ -5956,7 +5982,9 @@ function renderTiltShift(dt) {
   P.t0 = nowT; P.prev.copy(cp);
   const flying = G.state === 'flight' && G.shot && !G.shot.L.putt, wantMb = flying ? smooth(12, 45, P.spd) * .1 : 0;
   P.mb += (wantMb - P.mb) * (1 - Math.exp(-dt * 6));
+  if (HX) HX.frame();
   W.ren.setRenderTarget(P.rt); W.ren.render(W.scene, W.cam);
+  if (HX) HX.ao();
   if (P.mb > .004) {
     P.mbMat.uniforms.k.value = P.mb; W.ren.setRenderTarget(P.rt2); W.ren.render(P.mbSc, P.cam); P.mat.uniforms.tD.value = P.rt2.texture;
   } else P.mat.uniforms.tD.value = P.rt.texture;
@@ -6018,9 +6046,9 @@ function updateWeatherVisuals(dt) {
   const c = clamp(G.cloud, 0, 1),
     g = smooth(.2, 1, c),
     P = WX_WARM;
-  W.sun.intensity = 1.05 * (1 - .68 * g);
+  W.sun.intensity = 1.05 * (1 - .68 * g) * LIGHT_K;
   W.sun.color.copy(P.sunW).lerp(P.sunG, g);
-  W.hemi.intensity = .5 + .16 * g;
+  W.hemi.intensity = (.5 + .16 * g) * LIGHT_K;
   W.hemi.color.copy(P.hemW).lerp(P.hemG, g);
   const bg = W.scene.background;
   bg.copy(P.bg).lerp(P.grey, g * .85);
@@ -6040,6 +6068,7 @@ function updateWeatherVisuals(dt) {
     cl.position.y = cl.userData.y0 * (1 - .3 * g);
   });
   W.cloudT = 0; // (the next frame re-sends the puffs)
+  if (HX) HX.weather(g);
 }
 function updateRainbow(dt) {
   const B = W.rainbow; if (!B) return;
@@ -6069,7 +6098,8 @@ function initThree() {
   ren.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); // battery: 1.5x is plenty on a phone
   ren.debug.checkShaderErrors = BUILD.startsWith('__'); // only a local copy asks for the shader logs: asking makes the page wait for the link
   ren.shadowMap.enabled = true;
-  ren.shadowMap.type = THREE.PCFSoftShadowMap;
+  ren.shadowMap.type = R187 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;   // (r187's PCF is the soft one)
+  if (R187) ren.outputColorSpace = THREE.LinearSRGBColorSpace;   // the shaders' colours go to the screen as they are, as in r128
   ren.shadowMap.autoUpdate = false;
   ren.shadowMap.needsUpdate = true; // the shadow map is redrawn only when needed (see frame)
   const scene = new THREE.Scene();
@@ -6177,6 +6207,7 @@ function initThree() {
     W.rainbow = { grp, mat, v: 0, dir: a.clone() };
   }
   Object.assign(W, { ren, scene, cam, sun });
+  if (HX) HX.init();
   initTiltShift();
   initRain();
   // ball (oversized, faceted)
@@ -6532,16 +6563,18 @@ function terrainMatFrom(o) {
 
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
+    if (HX) sh.uniforms.tTurf = HX.turf();
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = position; vWN = normal;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + TERRAIN_GLSL)
+      .replace('#include <common>', '#include <common>\n' + (HX ? HX.terrain(TERRAIN_GLSL) : TERRAIN_GLSL))
+      .replace('#include <normal_fragment_maps>', HX ? 'normal = normalize((viewMatrix * vec4(normalize(vWN) + mkN, 0.)).xyz);' : '#include <normal_fragment_maps>')
       .replace(
         '#include <color_fragment>',
         (cut ? 'for (int ci = 0; ci < 4; ci++) if (cupP[ci].w > .5 && length(vWPos.xz - cupP[ci].xy) < cupP[ci].z) discard;\n' : '') +
-          'diffuseColor.rgb *= surfaceColor();'
+          (HX ? 'diffuseColor.rgb *= pow(max(surfaceColor(), 0.), vec3(2.2));' : 'diffuseColor.rgb *= surfaceColor();')
       )
       .replace(
-        'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+        R187 ? '#include <opaque_fragment>' : 'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
         'outgoingLight = mix(outgoingLight, cSand * clamp(dot(outgoingLight, vec3(.299, .587, .114)) * 1.5 + .28, 0., 1.), sandW * .85);\noutgoingLight = mix(outgoingLight, sgC, sgA);\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );'
       );
   };
@@ -9411,7 +9444,7 @@ function lifeHitNote(hit) {
 function mergeable(o) {
   if (!o.isMesh || o.isInstancedMesh || o.userData.keep || !o.visible) return false;
   const m = o.material; if (Array.isArray(m) || m.map || m.transparent || (m.vertexColors && !o.geometry.attributes.color) || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return false; // custom shaders (the terrain) stay
-  return !!(m.isMeshLambertMaterial || m.isMeshPhongMaterial);
+  return !!(m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial);
 }
 function mergeStatic(grp) {
   grp.updateMatrixWorld(true);
@@ -12488,7 +12521,26 @@ function playBlurbFill() {
     w.append(t && t.win && t.win.length ? t.win.map(([n, y]) => n + ' ' + y.map(v => '\u2019' + String(v).slice(2)).join(' ')).join(' \u00b7 ') : 'none yet, the Brown Jacket awaits');
   }
 }
+// The admin's switches on the play screen (nobody else sees them): Version Old / New (three.js r128 / r187) and, on New, Graphics Standard / High.
+// The choice is this device's (localStorage ssg-gfx, read before three.js loads), so a change reloads the page and comes back to this screen
+// and course; a saved round is kept and can be continued in any of them.
+function gfxFill() {
+  $('gfxRow').hidden = !isAdmin(); const g = R187 ? GFX.g : 'std';
+  for (const [id, v] of [['segVer', GFX.v], ['segGfx', g]]) for (const b of $(id).children) { b.classList.toggle('sel', b.dataset.v === v); b.setAttribute('aria-pressed', b.dataset.v === v); }
+  $('segGfx').querySelector('[data-v=high]').disabled = !R187;
+}
+function gfxPick(d) {
+  if (!isAdmin() || Object.keys(d).every(k => GFX[k] === d[k])) return;
+  SFX.blip(); lsSet('ssg-gfx', Object.assign({ v: GFX.v, g: GFX.g }, d));
+  try { sessionStorage.setItem('ssg-toplay', COURSE.key); } catch (e) { }
+  location.reload();
+}
+function gfxBack() {   // (boot: back on the play screen after a switch)
+  let k = null; try { k = sessionStorage.getItem('ssg-toplay'); sessionStorage.removeItem('ssg-toplay'); } catch (e) { }
+  if (k && COURSES[k]) withCourse(k, () => { if (COURSE.key !== k) { setCourse(k); showTitleHole(); } $('title').classList.remove('on'); $('play').classList.add('on'); refreshResume(); });
+}
 function playFill() {
+  gfxFill();
   // the course's name on this card: courses.json `card` when it has one (\n for a new line), else the name split before 'at Eagle Ridge' / 'Golf Course'
   playBlurbFill();
   const CO = COURSE; $('playCourse').textContent = CO.card || CO.name.replace(' at Eagle Ridge', '\nat Eagle Ridge').replace(' Golf Course', '\nGolf Course'); $('playPlace').textContent = CO.place;
@@ -13528,7 +13580,8 @@ async function pidSync(force) { // resolves to 'reg', 'guest' (the roster answer
       res = PID.reg ? 'reg' : 'guest';
     } catch (e) { res = 'fail'; }
   }
-  pidUi(); try { syncMenu(); showBest(); updateHUD(); } catch (e) { }
+  if ((res === 'reg' || res === 'guest') && !isAdmin()) lsSet('ssg-gfx', null);   // the switches are the admin's: any other device goes back to Old at its next start
+  pidUi(); try { syncMenu(); showBest(); updateHUD(); gfxFill(); } catch (e) { }
   hcpFill(); loadHcp();
   return res;
 }
@@ -14723,6 +14776,7 @@ function initRoundButtons() {
     $('glb').classList.remove('on');
     $('title').classList.add('on');
   };
+  for (const [id, k] of [['segVer', 'v'], ['segGfx', 'g']]) for (const b of $(id).children) b.onclick = () => gfxPick({ [k]: b.dataset.v });
   $('btnPlayBack').onclick = () => {
     SFX.blip();
     $('play').classList.remove('on');
@@ -15136,6 +15190,7 @@ function boot(data) {
   if (data && data.scores) { G.practice = !!data.practice; G.scores = data.scores; G.putts = data.putts || G.putts; if (data.pins) G.pins = data.pins; titleOff(); startHole(data.hole || 0); }
   try { const h = window.claude && window.claude.hot; if (h && h.snapshot) h.snapshot(() => ({ course: COURSE.key, hole: G.hole, scores: G.scores, putts: G.putts, pins: G.pins, practice: !!G.practice })); } catch (e) { }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { sizeCanvases(); });
+  gfxBack();
   requestAnimationFrame(frame);
   setTimeout(onResize, 300);
 }
@@ -15162,7 +15217,7 @@ window.addEventListener('load', () => { checkUpdate(); });
 if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { }); });
 window.addEventListener('load', () => {
   const h = window.claude && window.claude.hot;
-  const go = d => courseInit(d).then(() => boot(d), e => { console.error('courses', e); $('playCourse').textContent = 'The course could not be loaded.\nCheck the connection and open the game again.'; });
+  const go = d => Promise.all([courseInit(d), gfxLoad()]).then(() => boot(d), e => { console.error('courses', e); $('playCourse').textContent = 'The course could not be loaded.\nCheck the connection and open the game again.'; });
   if (h && h.ready) h.ready(go); else go(h && h.data ? h.data : {});
 });
 

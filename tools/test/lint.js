@@ -10,6 +10,7 @@ const html = fs.readFileSync(path.join(R, 'index.html'), 'utf8');
 const si = html.lastIndexOf('<script>'), core = html.slice(si + 8, html.indexOf('</script>', si));
 const coreLine0 = html.slice(0, si).split('\n').length - 1;   // (to report index.html's own line numbers)
 const scenes = fs.readdirSync(path.join(R, 'scenes')).filter(f => f.endsWith('.js')).map(f => ['scenes/' + f, fs.readFileSync(path.join(R, 'scenes', f), 'utf8')]);
+scenes.push(['gfx/high.js', fs.readFileSync(path.join(R, 'gfx/high.js'), 'utf8')]);   // (Graphics: High shares the game's scope the same way)
 
 const topNames = src => {
   const out = [];
@@ -23,7 +24,7 @@ const linter = new Linter();
 // (no-redeclare: two top-level functions of one name load without an error and the later silently wins)
 const rules = { 'no-undef': 2, 'no-unused-vars': [1, { vars: 'local', args: 'none' }], 'no-redeclare': [2, { builtinGlobals: false }],
   'no-dupe-keys': 2, 'no-dupe-else-if': 2, 'no-duplicate-case': 2, 'no-unreachable': 2, 'no-self-assign': 2, 'no-self-compare': 2 };
-const base = Object.assign({}, globals.browser, { THREE: 'readonly', COURSE_DATA: 'readonly' });
+const base = Object.assign({}, globals.browser, { THREE: 'readonly', GFX: 'readonly', COURSE_DATA: 'readonly' });
 let bad = 0;
 const lint = (name, src, extra, off) => {
   for (const m of linter.verify(src, { parserOptions: { ecmaVersion: 2022 }, env: { es2022: true }, globals: Object.assign({}, base, extra), rules })) {

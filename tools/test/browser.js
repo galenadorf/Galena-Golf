@@ -8,6 +8,7 @@ const ignorable = t => /WebSocket|mqtt|ERR_|net::|Failed to load resource/i.test
 async function open(page = 'index.html', o = {}) {
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
   const p = await browser.newPage({ viewport: { width: 420, height: 860 } });
+  if (process.env.GFX) await p.addInitScript(g => localStorage.setItem('ssg-gfx', g), process.env.GFX);   // '{"v":"new","g":"high"}': the New version, Graphics: High
   const errors = [];
   p.on('pageerror', e => errors.push('pageerror: ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' ')));
   p.on('console', m => { if (m.type() === 'error' && !ignorable(m.text())) errors.push('console: ' + m.text().slice(0, 300)); });
