@@ -13,6 +13,9 @@
 { float gg = clamp( ( diffuseColor.g - max( diffuseColor.r, diffuseColor.b ) ) * 4., 0., 1. ); diffuseColor.rgb *= mix( vec3( 1. ), vec3( 1.04, .88, .66 ), gg ); }
 ` + lin('diffuseColor.rgb');
   C.emissivemap_fragment += lin('totalEmissiveRadiance');
+  // a sliver seen exactly edge-on can come out as no number at all, which the tone map shows as a white flash: it is drawn black instead
+  C.opaque_fragment =
+    'if ( ! ( dot( outgoingLight, vec3( 1. ) ) >= 0. && dot( outgoingLight, vec3( 1. ) ) < 1e4 ) ) outgoingLight = vec3( 0. );\n' + C.opaque_fragment;
   // the game's Lambert and Phong materials become physically based ones, lit by the sky as well as the sun
   const clean = p => {
     const q = { ...p };
@@ -243,12 +246,12 @@ const MK_TERR =
   MK_NOISE +
   `
 uniform sampler2D tTurf; uniform float mkHayOn; vec3 mkN; float mkHay = 0., mkDeep = 0.;   // mkDeep: regular deep rough, kept a deep green
-// golden fescue from above and afar: looking down into it, at its edges and close to the camera (where the blades stand) the green thatch shows;
-// at a low angle and from a distance the amber seed heads hide it. h: how much of this pixel is fescue
+// golden fescue from above and afar: its floor is dark green, so the amber blades standing in it stand out; where they thin out with distance, and
+// at a low angle, the ground takes on the colour of the seed heads itself. h: how much of this pixel is fescue
 vec3 mkFescue(vec3 col, float h, float a, float b, float mid, float d){
-  float up = normalize(cameraPosition - vWPos).y, tips = mix(.80, .40, smoothstep(.12, .7, up)) * mix(.35, 1., smoothstep(5., 26., d));
+  float up = normalize(cameraPosition - vWPos).y, tips = mix(.82, .42, smoothstep(.12, .7, up)) * mix(.05, 1., smoothstep(9., 32., d));
   tips *= smoothstep(.22, .62, mid * .75 + b * .45);
-  vec3 low = vec3(.23, .36, .13) * (.7 + .6 * a), top = mix(vec3(.65, .55, .28), vec3(.80, .70, .40), b) * (.8 + .4 * a);   // (cooler than wheat: the low sun warms them)
+  vec3 low = vec3(.13, .27, .09) * (.65 + .7 * a), top = mix(vec3(.65, .55, .28), vec3(.80, .70, .40), b) * (.8 + .4 * a);   // (cooler than wheat: the low sun warms them)
   return mix(col, mix(low, top, clamp(tips, 0., 1.)), h);
 }
 vec3 mkDetail(vec3 col, float isGreen, float isShort, float isSand, float isPath){
@@ -314,6 +317,13 @@ function mkLeafTex(needle) {
   t.anisotropy = 4;
   return t;
 }
+// the plain crown a stepped-aside tree's faint silhouette is drawn with (userData.ghost, buildRealTrees): the leaf cards have no leaves in that
+// flat see-through material, and their bare overlapping squares tore across each other as the camera moved
+function mkGhost(g, sx, sy, y) {
+  g.scale(sx, sy, sx);
+  g.translate(0, y, 0);
+  return g;
+}
 function mkGeo(core, coreS, coreShade, cards) {
   const P = [],
     N = [],
@@ -335,7 +345,7 @@ function mkGeo(core, coreS, coreShade, cards) {
         n = c.n(q);
       P.push(q.x, q.y, q.z);
       N.push(n.x, n.y, n.z);
-      U.push(i === 1 || i === 2 ? 1 : 0.0, i > 1 ? 1 : 0);
+      U.push(i === 1 || i === 2 ? 0.97 : 0.03, i > 1 ? 0.97 : 0.03); // (inside the edge: the corner holds the cores' opaque texel)
       K.push(c.s, c.s, c.s);
     }
   const o = new THREE.BufferGeometry();
@@ -379,7 +389,9 @@ function mkBlob(n, size, seed) {
       s: (0.72 + 0.28 * (y * 0.5 + 0.5)) * (0.82 + 0.3 * r())
     });
   }
-  return mkGeo(new THREE.IcosahedronGeometry(1, 1), 0.7, 0.46, cards);
+  const o = mkGeo(new THREE.IcosahedronGeometry(1, 1), 0.7, 0.46, cards);
+  o.userData.ghost = mkGhost(new THREE.SphereGeometry(1, 24, 16), 1, 1, 0);
+  return o;
 }
 function mkCone(rows, n0, seed) {
   const r = mulberry32(seed),
@@ -413,9 +425,11 @@ function mkCone(rows, n0, seed) {
       });
     }
   }
-  const core = new THREE.ConeGeometry(1, 1, 8);
+  const core = new THREE.ConeGeometry(1, 1, 8, 1, true); // (open: the middle of a bottom cap has no direction to be lit from, and flashed white edge-on)
   core.translate(0, 0.5, 0);
-  return mkGeo(core, 0.62, 0.3, cards);
+  const o = mkGeo(core, 0.62, 0.3, cards);
+  o.userData.ghost = new THREE.ConeGeometry(1, 1, 24, 1, true).translate(0, 0.5, 0);
+  return o;
 }
 const MK_LEAF = {};
 function mkLeafMat(needle) {
@@ -432,7 +446,16 @@ function mkLeafMat(needle) {
       sh.fragmentShader
         .replace(
           '#include <normal_fragment_begin>',
-          'float faceDirection = 1.; diffuseColor.rgb *= vec3( 2.15, 1.95, 1.6 ); vec3 normal = normalize( normalize( vNormal ) + ( viewMatrix * vec4( uSunW, 0. ) ).xyz * .35 ); vec3 nonPerturbedNormal = normal;'
+          'float faceDirection = 1.; diffuseColor.rgb *= vec3( 2.15, 1.95, 1.6 ); vec3 normal = normalize( vNormal / max( length( vNormal ), 1e-4 ) + ( viewMatrix * vec4( uSunW, 0. ) ).xyz * .35 + 1e-5 ); vec3 nonPerturbedNormal = normal;'
+        )
+        // a card seen edge-on smears its leaves into long streaks that tear as the camera turns: it fades out instead (never the core, whose
+        // map coordinates are the corner texel). Far away the smaller maps thin the leaves, so their cover is kept up by the map's level
+        .replace(
+          '#include <alphatest_fragment>',
+          `{ vec3 fe = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ); float ed = abs( dot( normalize( fe + 1e-9 ), normalize( vViewPosition ) ) );
+          vec2 tx = vMapUv * 256.; float lv = max( 0., .5 * log2( max( dot( dFdx( tx ), dFdx( tx ) ), dot( dFdy( tx ), dFdy( tx ) ) ) + 1e-6 ) );
+          if ( vMapUv.x > .02 ) diffuseColor.a = min( diffuseColor.a * ( 1. + lv * .22 ), 1. ) * smoothstep( .10, .42, ed ); }
+          #include <alphatest_fragment>`
         )
         // light through the leaves when the sun is on the far side
         .replace(
@@ -489,7 +512,7 @@ function mkSway(sh, top) {
     `#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
       { float hh = clamp( position.y / ${top.toFixed(2)}, 0., 1. ), hay = step( .015, vColor.r - vColor.g ) * step( .06, vColor.g - vColor.b );
         float l = dot( vColor.rgb, vec3( .3, .59, .11 ) ) / .62;
-        vec3 w = mix( vec3( .17, .32, .10 ), vec3( .40, .47, .19 ), smoothstep( .08, .45, hh ) ); w = mix( w, vec3( .95, .77, .41 ), smoothstep( .34, .78, hh ) );
+        vec3 w = mix( vec3( .10, .23, .07 ), vec3( .34, .42, .16 ), smoothstep( .06, .34, hh ) ); w = mix( w, vec3( .95, .77, .41 ), smoothstep( .22, .62, hh ) );
         vColor.rgb = mix( vColor.rgb, w * clamp( l, .75, 1.2 ), hay ); }
     #endif
     #include <project_vertex>`
@@ -692,6 +715,7 @@ function mkPine(seed, near) {
     g.setAttribute(k, new THREE.Float32BufferAttribute(A, z));
   }
   g.userData.leaf = 1;
+  g.userData.ghost = mkGhost(new THREE.SphereGeometry(1, 24, 16), 0.85, 0.85, 0.8);
   return g;
 }
 /* ===== HOOKS ===== */

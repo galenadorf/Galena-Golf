@@ -760,14 +760,18 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
 #play .scBtns .scBtn,#btnTitleResume{height:58px;padding:0 14px}
 #btnTitleResume{flex:none;width:auto;margin:3px}
 #play .scStats div{text-align:center}
-/* the admin's two switches (gfxFill): Version and Graphics, side by side over the buttons */
-#gfxRow{display:flex;gap:12px}#gfxRow[hidden]{display:none}
+/* the admin's two switches (gfxFill): Version and Graphics, side by side over the title screen's buttons */
+#gfxRow{display:flex;gap:12px;margin:3px 3px 10px}#gfxRow[hidden]{display:none}
 #gfxRow>div{flex:1 1 40%;min-width:0}#gfxRow>div+div{flex-basis:60%}
 #gfxRow .scLbl{display:block;margin-bottom:4px;font-size:12px}
 #gfxRow .seg{gap:0;padding:0;border:1.5px solid var(--g1);border-radius:4px;background:var(--paper);overflow:hidden}
 #gfxRow .seg button{flex:1;height:44px;padding:0 4px;border-radius:0;color:var(--g1)}
 #gfxRow .seg button.sel{background:var(--g1);color:#fff;box-shadow:none}
 #gfxRow .seg button:disabled{opacity:.4}
+@media (orientation:landscape) and (max-height:500px){   /* a phone on its side: Continue and Tee off share a line, so the name stays in view */
+  #title .scFoot:has(#gfxRow:not([hidden])){display:flex;flex-flow:row wrap;gap:4px}#gfxRow{flex:1 1 100%;margin:0 3px 4px}
+  #title .scFoot:has(#gfxRow:not([hidden])) :is(.scBtn,.scStamp){flex:1 1 40%;width:auto;margin:3px;letter-spacing:.1em}
+}
 #play .scBtn small,#btnTitleResume small{font-family:var(--body);text-transform:none;letter-spacing:0;font-size:12px}
 .icard canvas{border-radius:0;background:none;box-shadow:none}   /* the hole picture alone, no frame */
 .ic-f{gap:10px}.ic-f b{white-space:nowrap;font-size:19px}
@@ -861,6 +865,9 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
       <div id="scLast"></div><p class="scCap" id="scLastCap"></p>
     </div>
     <div class="scFoot">
+      <div id="gfxRow" hidden><div><span class="scLbl">Version</span><div class="seg" id="segVer"><button
+      data-v="old">Old</button><button data-v="new">New</button></div></div><div><span class="scLbl">Graphics</span><div class="seg" id="segGfx"><button
+      data-v="std">Standard</button><button data-v="high">High</button></div></div></div>
       <button class="scBtn" id="btnTitleResume" style="display:none">Continue<small id="titleResumeInfo"></small></button>
       <button class="scStamp" id="btnPlay">Tee off ›</button>
     </div>
@@ -885,9 +892,7 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
       <div class="scStats" id="playStats"></div>
       <div id="playBlurb"><img id="pbLogo" alt="" hidden><p class="pbJoke" id="pbJoke"></p><p class="pbStat" id="pbStat"></p><p class="pbWin" id="pbWin"></p></div>
     </div>
-    <div class="scFoot scBtns"><div id="gfxRow" hidden><div><span class="scLbl">Version</span><div class="seg" id="segVer"><button
-      data-v="old">Old</button><button data-v="new">New</button></div></div><div><span class="scLbl">Graphics</span><div class="seg" id="segGfx"><button
-      data-v="std">Standard</button><button data-v="high">High</button></div></div></div><button class="scBtn" id="btnResume" style="display:none">Continue<small id="resumeInfo"></small></button><button class="scStamp" id="btnNew">New round</button></div>
+    <div class="scFoot scBtns"><button class="scBtn" id="btnResume" style="display:none">Continue<small id="resumeInfo"></small></button><button class="scStamp" id="btnNew">New round</button></div>
   </div>
 </div>
 <div class="layer" id="intro"><div class="card icard"><canvas id="introMap" width="172" height="288"></canvas><div class="ic-b"><div><div class="ic-k"
@@ -987,7 +992,7 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
 <div id="recCard"></div>
 <div id="confetti"></div>
 <script>
-// Which three.js this device runs (the two switches on the play screen, which only the admin sees: gfxFill). Old = r128, what everyone has;
+// Which three.js this device runs (the two switches on the title screen, which only the admin sees: gfxFill). Old = r128, what everyone has;
 // New = r187, drawn Standard (Old's look) or High (gfx/high.js). New that cannot load (offline before it was kept, no WebGL 2) falls back to Old.
 var GFX = { v: 'old', g: 'std' };
 try { GFX = Object.assign(GFX, JSON.parse(localStorage.getItem('ssg-gfx') || '{}')); } catch (e) { }
@@ -3703,7 +3708,7 @@ function buildRealTrees(C, grp) {
   // a stepped-aside tree is still drawn as a faint, flat silhouette
   const ghostMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .22, depthWrite: false }), ghosts = new Map();
   for (const m of [trN, trF, blN, blF, coN, coF, ...piN]) {
-    const gm = new THREE.InstancedMesh(m.geometry, ghostMat, 96); gm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(96 * 3), 3);
+    const gm = new THREE.InstancedMesh(m.geometry.userData.ghost || m.geometry, ghostMat, 96); gm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(96 * 3), 3);
     gm.count = 0; gm.renderOrder = 2; gm.userData.keep = true; grp.add(gm); ghosts.set(m, gm);
   }
   // in patches, so the trees out of view are not drawn; a tree that can step aside finds its pieces in them
@@ -12545,9 +12550,9 @@ function playBlurbFill() {
     w.append(t && t.win && t.win.length ? t.win.map(([n, y]) => n + ' ' + y.map(v => '\u2019' + String(v).slice(2)).join(' ')).join(' \u00b7 ') : 'none yet, the Brown Jacket awaits');
   }
 }
-// The admin's switches on the play screen (nobody else sees them): Version Old / New (three.js r128 / r187) and, on New, Graphics Standard / High.
-// The choice is this device's (localStorage ssg-gfx, read before three.js loads), so a change reloads the page and comes back to this screen
-// and course; a saved round is kept and can be continued in any of them.
+// The admin's switches on the title screen (nobody else sees them): Version Old / New (three.js r128 / r187) and, on New, Graphics Standard / High.
+// The choice is this device's (localStorage ssg-gfx, read before three.js loads), so a change reloads the page and comes back to the title
+// screen on the same course; a saved round is kept and can be continued in any of them.
 function gfxFill() {
   $('gfxRow').hidden = !isAdmin(); const g = R187 ? GFX.g : 'std';
   for (const [id, v] of [['segVer', GFX.v], ['segGfx', g]]) for (const b of $(id).children) { b.classList.toggle('sel', b.dataset.v === v); b.setAttribute('aria-pressed', b.dataset.v === v); }
@@ -12556,15 +12561,14 @@ function gfxFill() {
 function gfxPick(d) {
   if (!isAdmin() || Object.keys(d).every(k => GFX[k] === d[k])) return;
   SFX.blip(); lsSet('ssg-gfx', Object.assign({ v: GFX.v, g: GFX.g }, d));
-  try { sessionStorage.setItem('ssg-toplay', COURSE.key); } catch (e) { }
+  try { sessionStorage.setItem('ssg-gfxc', COURSE.key); } catch (e) { }
   location.reload();
 }
-function gfxBack() {   // (boot: back on the play screen after a switch)
-  let k = null; try { k = sessionStorage.getItem('ssg-toplay'); sessionStorage.removeItem('ssg-toplay'); } catch (e) { }
-  if (k && COURSES[k]) withCourse(k, () => { if (COURSE.key !== k) { setCourse(k); showTitleHole(); } $('title').classList.remove('on'); $('play').classList.add('on'); refreshResume(); });
+function gfxBack() {   // (boot: the switches, and back on the same course after a change)
+  gfxFill(); let k = null; try { k = sessionStorage.getItem('ssg-gfxc'); sessionStorage.removeItem('ssg-gfxc'); } catch (e) { }
+  if (k && COURSES[k] && COURSE.key !== k) withCourse(k, () => { setCourse(k); showTitleHole(); refreshResume(); });
 }
 function playFill() {
-  gfxFill();
   // the course's name on this card: courses.json `card` when it has one (\n for a new line), else the name split before 'at Eagle Ridge' / 'Golf Course'
   playBlurbFill();
   const CO = COURSE; $('playCourse').textContent = CO.card || CO.name.replace(' at Eagle Ridge', '\nat Eagle Ridge').replace(' Golf Course', '\nGolf Course'); $('playPlace').textContent = CO.place;
