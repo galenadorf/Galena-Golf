@@ -94,8 +94,7 @@ Sky and weather
   - Wind: the flag flutters and a wind arrow shows on screen. Wind changes every hole.
 
 Ground-level scenery
-  - Grass blades and tufts around the camera; in the deep rough, tan and amber fescue (all of Woodbine's, and any area painted as fescue on another course: none yet) or dark green long rough (every other golf course).
-  - Wildflowers: small daisies in drifts (white, yellow, pink, lilac, orange, pale blue).
+  - Grass blades and tufts around the camera; in the deep rough, tan and amber fescue (all of Woodbine's, and any area painted as fescue on another course: none yet; its clumps and tufts about 18 in tall, half as many again as in regular deep rough) or dark green long rough (every other golf course).
   - Short, sparse reeds round ponds, creeks and ditches (clumps 0.9-1.7 m tall, one rough cell in 7 beside a pond and one in 12 beside a creek).
   - Trees from the lidar data; they block the ball. Broadleaf: the bigger half oaks (broad, deep green), the smaller half maples (compact, livelier
     green). Conifer: the bigger half northern pines (tall bare trunk, tufted crown), the smaller half blue Norwegian spruces (blue-green cones).
@@ -740,7 +739,7 @@ Namesake and landmark plants, always, hand-placed (`course.SPECIMENS`, `pines.sp
     the green (half yellow, the end of its bloom); 14 Chinese firs left (with brown old foliage); 15 firethorn (ESTIMATE: by the green, creamy-white
     flowers); 16 redbuds (ESTIMATE: on the tree line nearest the green, orchid pink); 17 nandina left (bronze-red new growth); 18 hollies both sides of
     the tee and along the fairway (a few red berries).
-  - Every conifer is a loblolly pine (`engine.conifer`); no blue spruces. No long grass or wild daisies anywhere but the deep rough (none here): the second
+  - Every conifer is a loblolly pine (`engine.conifer`); no blue spruces. No long grass anywhere but the deep rough (none here): the second
     cut is short turf and the floor under the pines is straw.
 Landmarks, always (scene keys in courses.json; `buildClubhouseANGC`, `buildCabinANGC`, `buildGroundsANGC`):
   - The clubhouse (`scene.clubhouse.style` 'augusta', after a photograph from Founders Circle): the white 1854 house with two-storey verandas all round, square

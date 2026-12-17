@@ -765,7 +765,7 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
 #gfxRow>div{flex:1 1 40%;min-width:0}#gfxRow>div+div{flex-basis:60%}
 #gfxRow .scLbl{display:block;margin-bottom:4px;font-size:12px}
 #gfxRow .seg{gap:0;padding:0;border:1.5px solid var(--g1);border-radius:4px;background:var(--paper);overflow:hidden}
-#gfxRow .seg button{flex:1;height:44px;padding:0 4px;border-radius:0;color:var(--g1)}
+#gfxRow .seg button{flex:1;height:31px;padding:0 4px;border-radius:0;color:var(--g1)}
 #gfxRow .seg button.sel{background:var(--g1);color:#fff;box-shadow:none}
 #gfxRow .seg button:disabled{opacity:.4}
 @media (orientation:landscape) and (max-height:500px){   /* a phone on its side: Continue and Tee off share a line, so the name stays in view */
@@ -4173,27 +4173,39 @@ function decorGrounds(C, grp) {
   // grass tufts in the deep rough
   const tuftG = new THREE.ConeGeometry(.2, .5, 6);
   tuftG.translate(0, .2, 0);
-  const NT = 700,
+  const NT = 1050,
     tufts = new THREE.InstancedMesh(...(HX ? HX.tuft() : [tuftG, lambert(0xffffff)]), NT);
   tufts.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NT * 3), 3);
   tufts.count = 0;
   const Mt = new THREE.Matrix4(),
     cc = new THREE.Color(),
     SV = new THREE.Vector3();
-  for (let k = 0; k < 9000 && tufts.count < NT; k++) {
+  let nMain = 0; // (700 as before; in golden fescue half as many again beside them)
+  for (let k = 0; k < 9000 && nMain < 700 && tufts.count < NT; k++) {
     const x = lerp(I.minX, I.maxX, r()),
       z = lerp(I.minZ, I.maxZ, r());
     if (C.surf(x, z) !== S.DEEP || strawAt(C, x, z) > .3 || onPad(C, x, z)) continue;
     const y = C.h(x, z),
-      s2 = .8 + r() * .9;
+      s2 = .8 + r() * .9,
+      gold = RDC.fescue && goldAt(C, x, z);
     Mt.makeRotationY(r() * TAU);
-    Mt.scale(SV.set(s2, s2 * 1.5, s2));
+    Mt.scale(SV.set(s2, s2 * (gold ? FESCUE_TUFT_H : 1.5), s2));
     Mt.setPosition(x, y, z);
     tufts.setMatrixAt(tufts.count, Mt);
-    if (RDC.fescue) cc.setHex((goldAt(C, x, z) ? FESCUE_COLS : LONG_COLS)[(r() * 9) | 0]);
+    nMain++;
+    if (RDC.fescue) cc.setHex((gold ? FESCUE_COLS : LONG_COLS)[(r() * 9) | 0]);
     else cc.setHex(LEAF_COLS[(r() * LEAF_COLS.length) | 0]).offsetHSL(RDC.dry ? -.04 : 0, RDC.dry ? -.08 : -.05, RDC.dry ? .06 : -.01);
     tufts.setColorAt(tufts.count, cc);
     tufts.count++;
+    if (gold && hash2(k, 7, 71) < .5 && tufts.count < NT) {
+      const x2 = x + (hash2(k, 7, 72) - .5) * 3, z2 = z + (hash2(k, 7, 73) - .5) * 3, s3 = .8 + hash2(k, 7, 74) * .9;
+      if (C.surf(x2, z2) !== S.DEEP || !goldAt(C, x2, z2) || onPad(C, x2, z2)) continue;
+      Mt.makeRotationY(hash2(k, 7, 75) * TAU);
+      Mt.scale(SV.set(s3, s3 * FESCUE_TUFT_H, s3));
+      Mt.setPosition(x2, C.h(x2, z2), z2);
+      tufts.setMatrixAt(tufts.count, Mt);
+      tufts.setColorAt(tufts.count++, cc.setHex(FESCUE_COLS[(hash2(k, 7, 76) * 9) | 0]));
+    }
   }
   tufts.instanceMatrix.needsUpdate = true;
   tufts.instanceColor.needsUpdate = true;
@@ -4435,7 +4447,7 @@ function buildPhrag(C, grp) {
   }
   if (!spots.length) return;
   const cells = new Set(); for (const s of spots) cells.add(Math.round(s[0]) * 73856 + Math.round(s[2]));
-  C.phragAt = (x, z) => cells.has(Math.round(x) * 73856 + Math.round(z));   // no long grass or wildflowers among them (groundJob)
+  C.phragAt = (x, z) => cells.has(Math.round(x) * 73856 + Math.round(z));   // no long grass among them (groundJob)
   const im = new THREE.InstancedMesh(phragGeo(), phragMat(), spots.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), c = new THREE.Color();
   im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(spots.length * 3), 3);
   spots.forEach((s, i) => {
@@ -7022,7 +7034,7 @@ function updateFountains(t) {
   }
 }
 
-/* ---------- life on the course: long grass and wildflowers, wild turkeys, birds that land, walk and flock, a low flyby plane, a landing paraglider ---------- */
+/* ---------- life on the course: long grass, wild turkeys, birds that land, walk and flock, a low flyby plane, a landing paraglider ---------- */
 const LIFE_T = { value: 0 };
 const _lm = new THREE.Matrix4(), _lm2 = new THREE.Matrix4(), _ld = new THREE.Object3D(), _lc = new THREE.Color(), _le = new THREE.Euler();
 // vertex-coloured lambert; the instanced grass sways in the wind
@@ -7097,7 +7109,7 @@ const lsp = (sx, sy, sz, x, y, z, c, det) => {
 const lmesh = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; return m; };
 const LIFE_MAT = () => lifeMat(false);
 
-/* --- long grass and wildflowers: scattered on a world grid around the camera, so it never pops and costs nothing far away --- */
+/* --- long grass: scattered on a world grid around the camera, so it never pops and costs nothing far away --- */
 function grassGeo() {
   const r = mulberry32(31), P = [], K = [], tri = (a, b, c, ca, cb, cc) => { P.push(...a, ...b, ...c); K.push(ca, ca, ca, cb, cb, cb, cc, cc, cc); };
   for (let i = 0; i < 14; i++) {
@@ -7109,34 +7121,23 @@ function grassGeo() {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.computeVertexNormals(); return g;
 }
-function flowerGeos() {
-  const stem = new THREE.BufferGeometry(), P = [], K = [];
-  for (const s of [-1, 1]) { P.push(-.012 * s, 0, 0, .012 * s, 0, 0, 0, .3, .02); for (let i = 0; i < 3; i++) K.push(.2, .42, .16); }
-  stem.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); stem.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); stem.computeVertexNormals();
-  const parts = []; // a small daisy: six petals round a centre, tilted up a little
-  const petal = new THREE.CircleGeometry(.085, 6).rotateX(-Math.PI / 2 + .35).translate(0, .3, .02), ctr = new THREE.CircleGeometry(.03, 6).rotateX(-Math.PI / 2 + .35).translate(0, .306, .02);
-  parts.push({ g: petal, c: [1, 1, 1] }, { g: ctr, c: [1, .86, .2] });
-  return { stem, head: mergeParts(parts) };
-}
 function initGround(L, grp) {
-  const NG = 7000, NF = 1500, gm = lifeMat(true, 120, 42);
+  const NG = 10500, gm = lifeMat(true, 120, 42);
   L.gMesh = new THREE.InstancedMesh(grassGeo(), gm, NG); L.gMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NG * 3), 3); L.gMesh.count = 0; L.gMesh.frustumCulled = false;
-  const fg = flowerGeos(), fm = lifeMat(true, 60, 24), fm2 = lifeMat(true, 60, 24);
-  L.sMesh = new THREE.InstancedMesh(fg.stem, fm, NF); L.sMesh.count = 0; L.sMesh.frustumCulled = false;
-  L.hMesh = new THREE.InstancedMesh(fg.head, fm2, NF); L.hMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NF * 3), 3); L.hMesh.count = 0; L.hMesh.frustumCulled = false;
-  for (const m of [L.gMesh, L.sMesh, L.hMesh]) { m.userData.keep = true; grp.add(m); }
-  L.gx = 1e9; L.gz = 1e9; L.gT = -9; L.gBall = [1e9, 1e9]; L.NG = NG; L.NF = NF; L.job = null;
+  L.gMesh.userData.keep = true; grp.add(L.gMesh);
+  L.gx = 1e9; L.gz = 1e9; L.gT = -9; L.gBall = [1e9, 1e9]; L.NG = NG; L.job = null;
   // the next scatter is built in the background a slice per frame, then swapped in whole
-  L.st = { gM: new Float32Array(NG * 16), gC: new Float32Array(NG * 3), sM: new Float32Array(NF * 16), hC: new Float32Array(NF * 3) };
+  L.st = { gM: new Float32Array(NG * 16), gC: new Float32Array(NG * 3) };
 }
 // golden fescue (all of Woodbine's deep rough, and any painted feat.golden elsewhere; goldAt): tan and amber, the ground colour and the blades and tufts standing on it
+// golden fescue's clumps (the long grass, grassGeo, about .65 m before scaling, and the deep rough's tufts) are drawn about 18 in (.46 m) tall
+const FESCUE_CLUMP_H = .62, FESCUE_TUFT_H = .5;
 const FESCUE_HSL = [.155, .36, .64], FESCUE_COLS = [0xb9a95c, 0xc4b46a, 0xaa9c52, 0xcdbd78, 0x9d9448, 0xbcad5e, 0xc0ad5e, 0x969048, 0xd0c07c];
 // regular deep rough (engine longRough, every course but Woodbine): dark green long grass (9 colours, like FESCUE_COLS)
 const LONG_HSL = [.29, .40, .33], LONG_COLS = [0x3f7a2c, 0x4a8534, 0x356d27, 0x55903a, 0x3c7530, 0x2f6424, 0x4d8a3c, 0x44802f, 0x52883a];
 const GRASS_COLS_DRY = [0xa4b848, 0xb2c04c, 0x98ae40, 0xbfc858, 0x8aa844, 0xcad266, 0xa6b84c, 0xb8c254, 0xd2d46e];
 const GRASS_COLS = [0x5f9a36, 0x72ad3f, 0x4f8a30, 0x84b447, 0x6aa33a, 0x8db84e, 0x5a9440, 0x9aaa45, 0xb7b565];
-const FLOWER_COLS = [0xffffff, 0xffffff, 0xfff3a6, 0xffd23f, 0xff9fb8, 0xd9b8ff, 0xffffff, 0xff7a3d, 0xb9d7ff];
-// grass out to ~128 m round the camera: a fine lattice near, a coarser one with bigger clumps further out; wildflowers within ~78 m.
+// grass out to ~128 m round the camera: a fine lattice near, a coarser one with bigger clumps further out. No wildflowers: nothing grows in the rough a golfer plays from.
 // Everything is keyed to world cells (stable) and shrinks to nothing at its range in the shader, so nothing pops in or out.
 function* groundJob(L, fx, fz) {
   const C = L.C,
@@ -7149,10 +7150,9 @@ function* groundJob(L, fx, fz) {
     sl2 = Math.max(.01, sdx * sdx + sdz * sdz),
     ST = L.st,
     M = new THREE.Matrix4(),
-    Q = new THREE.Matrix4(),
     sc = new THREE.Vector3(),
     col = new THREE.Color();
-  let ng = 0, nf = 0, budget = 0; const flying = G.state === 'flight';
+  let ng = 0, budget = 0; const flying = G.state === 'flight';
   for (const ring of [{ cell: cell0, r0: 0, r1: 72, mul: 1, dm: 1, tag: 0 }, { cell: 3.4, r0: 72, r1: 134, mul: 1.75, dm: .8, tag: 1 }]) {
     const cell = ring.cell, R1 = ring.r1, gi0 = Math.floor((fx - R1) / cell), gi1 = Math.floor((fx + R1) / cell), gj0 = Math.floor((fz - R1) / cell), gj1 = Math.floor((fz + R1) / cell);
     for (let gj = gj0; gj <= gj1; gj++) for (let gi = gi0; gi <= gi1; gi++) {
@@ -7162,7 +7162,7 @@ function* groundJob(L, fx, fz) {
       if (d2 > R1 * R1 || d2 < ring.r0 * ring.r0) continue;
       const h1 = hash2(gi, gj, 47 + ring.tag); if (h1 > .93) continue;
       const sf = C.surf(x, z), deep = sf === S.DEEP; if (!deep && (sf !== S.ROUGH || RDC.fescue)) continue; // (fescue courses: tall grass only in the fescue)
-      if (!deep && GC.straw) continue; // (a pine-straw course, Augusta: the second cut is short turf and the floor under the pines is straw, no long grass or wild daisies)
+      if (!deep && GC.straw) continue; // (a pine-straw course, Augusta: the second cut is short turf and the floor under the pines is straw, no long grass)
       if (onPad(C, x, z)) continue;
       if (!C.inBounds(x, z)) continue;
       if (C.phragAt && C.phragAt(x, z)) continue;   // (the tall reeds stand there instead)
@@ -7172,30 +7172,31 @@ function* groundJob(L, fx, fz) {
       const cl = flying ? 1 : Math.min(smooth(.8, 3.2, bd) * .65 + .35, smooth(.6, 2.4, cdist) * .7 + .3) * (Math.hypot(x - cam.x, z - cam.z) < 7 ? .5 : 1);
       const patch = hash2(Math.floor(gi * cell / 13), Math.floor(gj * cell / 13), 5), dens = (deep ? .55 + patch * .45 : .22 + patch * .4) * ring.dm; if (h1 > dens) continue;
       const y = groundY(x, z), s = (deep ? .85 + hash2(gi, gj, 49) * .6 : .55 + hash2(gi, gj, 49) * .45) * cl * ring.mul; if (s < .05) continue;
-      M.makeRotationY(hash2(gi, gj, 51) * TAU); M.scale(sc.set(s, s * (.9 + patch * .6), s)); M.setPosition(x, y - .02, z); M.toArray(ST.gM, ng * 16);
+      // golden fescue: clumps about 18 in tall at any distance (FESCUE_CLUMP_H), and half as many again (a second clump in half the cells)
+      const gold = deep && RDC.fescue && goldAt(C, x, z), sy = gold ? (s / ring.mul) * FESCUE_CLUMP_H : s * (.9 + patch * .6);
+      M.makeRotationY(hash2(gi, gj, 51) * TAU); M.scale(sc.set(s, sy, s)); M.setPosition(x, y - .02, z); M.toArray(ST.gM, ng * 16);
       const GC2 = RDC.dry ? GRASS_COLS_DRY : GRASS_COLS;
-      if (deep && RDC.fescue) col.setHex((goldAt(C, x, z) ? FESCUE_COLS : LONG_COLS)[(hash2(gi, gj, 53) * 9) | 0]);
+      if (deep && RDC.fescue) col.setHex((gold ? FESCUE_COLS : LONG_COLS)[(hash2(gi, gj, 53) * 9) | 0]);
       else {
         col.setHex(GC2[(hash2(gi, gj, 53) * GC2.length) | 0]);
         if (deep) col.offsetHSL(0, -.05, 0);
       }
       col.multiplyScalar(.85 + hash2(gi, gj, 55) * .3);
       ST.gC[ng * 3] = col.r; ST.gC[ng * 3 + 1] = col.g; ST.gC[ng * 3 + 2] = col.b; ng++;
-      // wildflowers in drifts, mostly where the rough is lush
-      if (!ring.tag && nf < L.NF - 3 && patch > .5 && hash2(gi, gj, 57) < (deep ? .38 : .24) * (patch - .3) * 2) {
-        const k = 2 + ((hash2(gi, gj, 59) * 3) | 0);
-        for (let q = 0; q < k && nf < L.NF; q++) {
-          const fx2 = x + (hash2(gi, gj, 60 + q) - .5) * 1.3, fz2 = z + (hash2(gi, gj, 70 + q) - .5) * 1.3, fy = groundY(fx2, fz2), fs = (.75 + hash2(gi, gj, 80 + q) * .7) * cl;
-          Q.makeRotationY(hash2(gi, gj, 90 + q) * TAU); Q.scale(sc.set(fs, fs, fs)); Q.setPosition(fx2, fy, fz2); Q.toArray(ST.sM, nf * 16);
-          col.setHex(FLOWER_COLS[(hash2(gi + (patch * 7 | 0), gj, 100 + q) * FLOWER_COLS.length) | 0]); ST.hC[nf * 3] = col.r; ST.hC[nf * 3 + 1] = col.g; ST.hC[nf * 3 + 2] = col.b; nf++;
+      if (gold && hash2(gi, gj, 63) < .5 && ng < L.NG - 1) {
+        const x2 = x + (hash2(gi, gj, 64) - .5) * cell * .8, z2 = z + (hash2(gi, gj, 65) - .5) * cell * .8;
+        if (C.surf(x2, z2) === S.DEEP && goldAt(C, x2, z2) && C.inBounds(x2, z2) && Math.hypot(x2 - bx0, z2 - bz0) > .8) {
+          const s2 = s * (.8 + .4 * hash2(gi, gj, 66));
+          M.makeRotationY(hash2(gi, gj, 67) * TAU); M.scale(sc.set(s2, (s2 / ring.mul) * FESCUE_CLUMP_H, s2)); M.setPosition(x2, groundY(x2, z2) - .02, z2); M.toArray(ST.gM, ng * 16);
+          col.setHex(FESCUE_COLS[(hash2(gi, gj, 68) * 9) | 0]).multiplyScalar(.85 + hash2(gi, gj, 69) * .3);
+          ST.gC[ng * 3] = col.r; ST.gC[ng * 3 + 1] = col.g; ST.gC[ng * 3 + 2] = col.b; ng++;
         }
       }
     }
   }
   // swap in
   L.gMesh.instanceMatrix.array.set(ST.gM.subarray(0, ng * 16)); L.gMesh.instanceColor.array.set(ST.gC.subarray(0, ng * 3)); L.gMesh.count = ng;
-  L.sMesh.instanceMatrix.array.set(ST.sM.subarray(0, nf * 16)); L.hMesh.instanceMatrix.array.set(ST.sM.subarray(0, nf * 16)); L.hMesh.instanceColor.array.set(ST.hC.subarray(0, nf * 3)); L.sMesh.count = L.hMesh.count = nf;
-  L.gMesh.instanceMatrix.needsUpdate = true; L.gMesh.instanceColor.needsUpdate = true; L.sMesh.instanceMatrix.needsUpdate = true; L.hMesh.instanceMatrix.needsUpdate = true; L.hMesh.instanceColor.needsUpdate = true;
+  L.gMesh.instanceMatrix.needsUpdate = true; L.gMesh.instanceColor.needsUpdate = true;
   L.gx = fx; L.gz = fz; L.gBall = [bx0, bz0];
 }
 
