@@ -46,7 +46,7 @@ TEE_MOVED = [((141.3, 55.2), [[139.15, 42.28], [148.82, 66.34], [140.75, 69.58],
 TEE_SHIFT = {16: {k: (20, 0) for k in ('green', 'gold', 'blue', 'orange')}}   # its tee markers pushed to the left side of the box (snap_to_tee keeps them inside it)
 FAIRWAY_DROP = [2, 3, 5, 6, 7, 9, 10, 11, 14, 15, 16, 18]   # 2026-12-18: the mapped fairways on these holes are wrong; only what is painted by hand (out/fairways_added.json) is kept
 FAIRWAY_LINK_CLOSE = 12   # 2026-12-18: each fairway joins its green by a closing of 8 m (curved sides into the green), not the convex hull's straight tangents
-FAIRWAY_APRON = True   # 2026-12-18: every fairway gets a 3 m apron round its green, as hole 4 has
+FAIRWAY_APRON = True   # 2026-12-18: every fairway gets a 2 m apron round its green, as hole 4 has
 FINAL_SMOOTH = dict(fair=3.5, fescue=(2.5, 1.5), sand=1.0)   # 2026-12-18: the last area-keeping smoothing of fairways, deep rough and bunkers, as at Woodbine and Lacoma Blue
 FINAL_ROUND = dict(fair=(3, 3), water=(2.5, 0), fescue=(3, 1.5), bound=(3, 3))
 SMOOTH_PAINTED = True

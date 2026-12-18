@@ -546,8 +546,8 @@ def link_fairways(fair, F, reach=18.0):
                 bridge = unary_union([near, g.buffer(.8)]).buffer(r, quad_segs=8).buffer(-r, quad_segs=8).difference(g.buffer(-1))
             else:
                 bridge = unary_union([near, g.buffer(.8)]).convex_hull.difference(g.buffer(-1))  # runs 1 m into the green, not over it
-            if gap > 3 or getattr(course, 'FAIRWAY_APRON', 0):   # a fairway that stops well short of its green (Maxwelton 4), or course.FAIRWAY_APRON: a 3 m apron round the green too
-                bridge = unary_union([bridge, g.buffer(3)])
+            if gap > 3 or getattr(course, 'FAIRWAY_APRON', 0):   # a fairway that stops well short of its green (Maxwelton 4), or course.FAIRWAY_APRON: a 2 m apron round the green too
+                bridge = unary_union([bridge, g.buffer(2)])
             fair[k] = unary_union([f, bridge]).buffer(.6).buffer(-.6)
             report.append((hh['ref'], round(gap, 1), round(fair[k].area - f.area)))
     merged = unary_union(fair)
