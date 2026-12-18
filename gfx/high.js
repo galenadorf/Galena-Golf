@@ -23,9 +23,13 @@
     delete q.shininess;
     return q;
   };
+  // matte things (leaves, turf, bark, everything the game made Lambert) keep only a trace of the sun's sheen: facing a low sun, the full sheen of a
+  // rough surface at a grazing angle washed whole crowns and the rough out to beige
+  C.lights_fragment_end += '\n#ifdef MK_MATTE\nreflectedLight.directSpecular *= .12;\n#endif\n';
   THREE.MeshLambertMaterial = class extends THREE.MeshStandardMaterial {
     constructor(p) {
       super({ roughness: 0.92, metalness: 0, ...clean(p) });
+      this.defines = { MK_MATTE: '' };
     }
   };
   THREE.MeshPhongMaterial = class extends THREE.MeshStandardMaterial {
