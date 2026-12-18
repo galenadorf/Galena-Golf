@@ -1378,6 +1378,27 @@ def tree_edits(F, trees, fair):
     return trees
 
 
+def drop_doubles(trees):
+    """A broadleaf on a conifer's own trunk (within 1 m) is the same tree found twice (on the map and in the aerial): it goes, the conifer stays.
+    Its round crown showed through the spruce's open boughs in the High graphics. With TREE_DROP_KEEP_ORDER the last tree takes its place."""
+    con = [t for t in trees if t['kind'] in (2, 4)]
+    if not con:
+        return trees
+    from scipy.spatial import cKDTree
+    kd = cKDTree([(t['e'], t['n']) for t in con])
+    drop = sorted((i for i, t in enumerate(trees) if t['kind'] in (0, 8) and kd.query_ball_point((t['e'], t['n']), 1.0)), reverse=True)
+    for i in drop:
+        if getattr(course, 'TREE_DROP_KEEP_ORDER', False):
+            last = trees.pop()
+            if i < len(trees):
+                trees[i] = last
+        else:
+            del trees[i]
+    if drop:
+        print(f'drop_doubles: {len(drop)} broadleaves on a conifer\'s trunk taken out')
+    return trees
+
+
 def creek_trees(F, trees, water, creek, fair, paths, bound):
     """Trees out of the creek onto its banks (CREEK_TREES_BANK) and the undergrowth in front of its tree line (CREEK_UNDERGROWTH); undergrowth: the deep rough under it."""
     if getattr(course, 'TREES_OFF_PONDS', False) and water:   # no trunk stands in a pond: out in the water it was a false lidar return, within 2 m of the shore it goes onto the bank
@@ -1687,6 +1708,7 @@ def main():
     if paths and getattr(course, 'TREES_OFF_PATHS', 0):
         trees = trees_off_paths(trees, paths, course.TREES_OFF_PATHS)
     trees, undergrowth = creek_trees(F, trees, water, creek, fair, paths, bound)
+    trees = drop_doubles(trees)
     json.dump(trees, open(os.path.join(OUT, 'trees_final.json'), 'w'))   # every tree the game gets (to look one up by position)
     tq = tree_quads(trees)
     fescue, clumps, drains = deep_rough(F, fescue, fair, trees, bound, undergrowth, pr, course_poly, paths)
