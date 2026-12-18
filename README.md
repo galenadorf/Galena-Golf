@@ -12,7 +12,7 @@ This pals golf game was inspired by and is dedicated Andy in honor of his first 
 
 ## Milestones
 
-**v1.5.0.** 2026-12-17. The version now shows at the foot of Settings.
+**v1.5.0.** Build `7d4d54c`, 2026-12-17. The version now shows at the foot of Settings.
 
 - **A total graphics overhaul and library update.** The 3D library moves from three.js r128 to r187 (WebGL), with a new High look: realistic lighting with sky light, a painted sky, leafy tree crowns and pine boughs, grass blades, golden fescue on a dark green floor, rippling blue water that reflects the sky, contact shading and softer depth of field. Every player runs the new library; the Graphics switch on the title screen picks Standard (the default, the familiar look) or High. A phone without WebGL 2 keeps the old library and the Standard look.
 - **Deep rough, two kinds.** All of Woodbine's is golden fescue; every other course's is regular dark green deep rough. They have their own paint colours, so fescue can be painted anywhere. Fescue clumps stand about 18 in tall, and no wildflowers grow anywhere in play.
