@@ -12,6 +12,14 @@ This pals golf game was inspired by and is dedicated Andy in honor of his first 
 
 ## Milestones
 
+**v1.5.0.** 2026-12-17. The version now shows at the foot of Settings.
+
+- **A total graphics overhaul and library update.** The 3D library moves from three.js r128 to r187 (WebGL), with a new High look: realistic lighting with sky light, a painted sky, leafy tree crowns and pine boughs, grass blades, golden fescue on a dark green floor, rippling blue water that reflects the sky, contact shading and softer depth of field. Every player runs the new library; the Graphics switch on the title screen picks Standard (the default, the familiar look) or High. A phone without WebGL 2 keeps the old library and the Standard look.
+- **Deep rough, two kinds.** All of Woodbine's is golden fescue; every other course's is regular dark green deep rough. They have their own paint colours, so fescue can be painted anywhere. Fescue clumps stand about 18 in tall, and no wildflowers grow anywhere in play.
+- **Courses.** Chalet Hills and Lacoma Blue are full courses; Stonehenge, Eagle Ridge North, Augusta and Legends got hand-painted fixes; course logos on every play page. Steep ground holds a rolling ball on every course (no more 60 yd roll-backs). Alpha courses are hidden until they are ready. Trees mapped twice are cleaned out of the course data.
+- **The caddie** always suggests a safe tee shot: on short grass, clear of trees, water and out of bounds, even with a slight miss.
+- **Feel and fixes.** Good swings are no longer dropped or ruined by a pause or a lost touch; replays follow the ball down its own line; audio never sleeps while a shot is in play, so the cup drop is on time; silent home screens; new confetti and splash sounds; trees out of view are not drawn.
+
 **v1.4.** Build `512b876`, 2026-11-21.
 
 - **A new look.** The game now looks like a paper scorecard. The title screen shows your name on a pen line and your last card, with birdies circled and bogeys boxed. Each course gets its own scorecard page with yards, par, handicap and your best on every hole. Settings, Practice, Leaderboard, Stats, Hole by hole and How to play are full pages with a back arrow, and the hole-done card and confirmation cards are paper too. New type throughout: bold serif titles, handwriting for your name and scores, typewriter course descriptions and engraved buttons. The fonts are stored in the game, so it still works offline.

@@ -760,9 +760,9 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
 #play .scBtns .scBtn,#btnTitleResume{height:58px;padding:0 14px}
 #btnTitleResume{flex:none;width:auto;margin:3px}
 #play .scStats div{text-align:center}
-/* the admin's two switches (gfxFill): Version and Graphics, side by side over the title screen's buttons */
+/* the Graphics switch (gfxFill) over the title screen's buttons, on the left, 60 % of the card's width */
 #gfxRow{display:flex;gap:12px;margin:3px 3px 10px}#gfxRow[hidden]{display:none}
-#gfxRow>div{flex:1 1 40%;min-width:0}#gfxRow>div+div{flex-basis:60%}
+#gfxRow>div{flex:0 0 auto;width:calc(60% - 7px);min-width:0}
 #gfxRow .scLbl{display:block;margin-bottom:4px;font-size:12px}
 #gfxRow .seg{gap:0;padding:0;border:1.5px solid var(--g1);border-radius:4px;background:var(--paper);overflow:hidden}
 #gfxRow .seg button{flex:1;height:31px;padding:0 4px;border-radius:0;color:var(--g1)}
@@ -865,8 +865,7 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
       <div id="scLast"></div><p class="scCap" id="scLastCap"></p>
     </div>
     <div class="scFoot">
-      <div id="gfxRow" hidden><div><span class="scLbl">Version</span><div class="seg" id="segVer"><button
-      data-v="old">Old</button><button data-v="new">New</button></div></div><div><span class="scLbl">Graphics</span><div class="seg" id="segGfx"><button
+      <div id="gfxRow"><div><span class="scLbl">Graphics</span><div class="seg" id="segGfx"><button
       data-v="std">Standard</button><button data-v="high">High</button></div></div></div>
       <button class="scBtn" id="btnTitleResume" style="display:none">Continue<small id="titleResumeInfo"></small></button>
       <button class="scStamp" id="btnPlay">Tee off ›</button>
@@ -944,7 +943,7 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
         placeholder="Code" enterkeyhint="go"><button class="mpb" id="mpJoin">Join</button></div></div>
     <div class="mpInfo" id="mpInfo">Play live with friends: everyone in the same room sees the others' balls fly on the same hole, and the scores.<div
         class="mpBtns"><button class="mpb" id="mpNew">New room</button><button class="mpb" id="mpShare">Share link</button></div></div>
-    <div id="buildNo" style="font:500 13px var(--sans,system-ui);color:#b4b4b4;padding:6px 4px 2px;text-align:center;font-variant-numeric:tabular-nums">Build …</div>
+    <div id="buildNo" style="font:500 13px var(--sans,system-ui);color:#b4b4b4;padding:6px 4px 2px;text-align:center;font-variant-numeric:tabular-nums">v1.5.0</div>
   </div>
 </div></div></div>
 <div class="sheet page" id="practiceSheet"><div class="scTop"><button class="playBack pageBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none"
@@ -992,11 +991,11 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
 <div id="recCard"></div>
 <div id="confetti"></div>
 <script>
-// Which three.js this device runs (the two switches on the title screen, which only the admin sees: gfxFill). Old = r128, what everyone has;
-// New = r187, drawn Standard (Old's look) or High (gfx/high.js). New that cannot load (offline before it was kept, no WebGL 2) falls back to Old.
-var GFX = { v: 'old', g: 'std' };
-try { GFX = Object.assign(GFX, JSON.parse(localStorage.getItem('ssg-gfx') || '{}')); } catch (e) { }
-if (GFX.v !== 'new' || !window.WebGL2RenderingContext) GFX.v = 'old';
+// Which three.js this device runs: r187 (v 'new', since v1.5.0 every player's), drawn Standard (the default) or High (gfx/high.js), the Graphics
+// switch on the title screen (gfxFill). A device with no WebGL 2, or where r187 cannot load, falls back to r128 (v 'old'), Standard only.
+var GFX = { v: 'new', g: 'std' };
+try { if ((JSON.parse(localStorage.getItem('ssg-gfx') || '{}') || {}).g === 'high') GFX.g = 'high'; } catch (e) { }
+if (!window.WebGL2RenderingContext) GFX.v = 'old';
 document.write('<script src="vendor/three.' + (GFX.v === 'new' ? 'r187' : 'r128') + '.min.js"><\/script>');
 </script>
 <script>if (!window.THREE) { GFX.v = 'old'; document.write('<script src="vendor/three.r128.min.js"><\/script>'); }</script>
@@ -9714,7 +9713,7 @@ function songProbe() {
     const a = SONG.ctx, an = a.createAnalyser(), buf = new Float32Array(an.fftSize); SONG.gain.connect(an); let m = 0, k = 0;
     const iv = setInterval(() => {
       an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; m = Math.max(m, Math.sqrt(s / buf.length));
-      if (++k >= 20) { clearInterval(iv); const el = $('buildNo'); if (el) el.textContent = 'Build ' + (BUILD.startsWith('__') ? 'local' : BUILD.slice(0, 7)) + ' · song ' + (m < 1e-5 ? 'silent' : Math.round(20 * Math.log10(m)) + ' dB'); }
+      if (++k >= 20) { clearInterval(iv); const el = $('buildNo'); if (el) el.textContent = buildLine() + ' · song ' + (m < 1e-5 ? 'silent' : Math.round(20 * Math.log10(m)) + ' dB'); }
     }, 100);
   } catch (e) { }
 }
@@ -12551,17 +12550,17 @@ function playBlurbFill() {
     w.append(t && t.win && t.win.length ? t.win.map(([n, y]) => n + ' ' + y.map(v => '\u2019' + String(v).slice(2)).join(' ')).join(' \u00b7 ') : 'none yet, the Brown Jacket awaits');
   }
 }
-// The admin's switches on the title screen (nobody else sees them): Version Old / New (three.js r128 / r187) and, on New, Graphics Standard / High.
+// The Graphics switch on the title screen, every player's: Standard / High (High needs r187; a device that fell back to r128 has Standard only).
 // The choice is this device's (localStorage ssg-gfx, read before three.js loads), so a change reloads the page and comes back to the title
 // screen on the same course; a saved round is kept and can be continued in any of them.
 function gfxFill() {
-  $('gfxRow').hidden = !isAdmin(); const g = R187 ? GFX.g : 'std';
-  for (const [id, v] of [['segVer', GFX.v], ['segGfx', g]]) for (const b of $(id).children) { b.classList.toggle('sel', b.dataset.v === v); b.setAttribute('aria-pressed', b.dataset.v === v); }
+  const g = R187 ? GFX.g : 'std';
+  for (const b of $('segGfx').children) { b.classList.toggle('sel', b.dataset.v === g); b.setAttribute('aria-pressed', b.dataset.v === g); }
   $('segGfx').querySelector('[data-v=high]').disabled = !R187;
 }
 function gfxPick(d) {
-  if (!isAdmin() || Object.keys(d).every(k => GFX[k] === d[k])) return;
-  SFX.blip(); lsSet('ssg-gfx', Object.assign({ v: GFX.v, g: GFX.g }, d));
+  if (!R187 || GFX.g === d.g) return;
+  SFX.blip(); lsSet('ssg-gfx', { g: d.g });
   try { sessionStorage.setItem('ssg-gfxc', COURSE.key); } catch (e) { }
   location.reload();
 }
@@ -13609,7 +13608,6 @@ async function pidSync(force) { // resolves to 'reg', 'guest' (the roster answer
       res = PID.reg ? 'reg' : 'guest';
     } catch (e) { res = 'fail'; }
   }
-  if ((res === 'reg' || res === 'guest') && !isAdmin()) lsSet('ssg-gfx', null);   // the switches are the admin's: any other device goes back to Old at its next start
   pidUi(); try { syncMenu(); showBest(); updateHUD(); gfxFill(); } catch (e) { }
   hcpFill(); loadHcp();
   return res;
@@ -14805,7 +14803,7 @@ function initRoundButtons() {
     $('glb').classList.remove('on');
     $('title').classList.add('on');
   };
-  for (const [id, k] of [['segVer', 'v'], ['segGfx', 'g']]) for (const b of $(id).children) b.onclick = () => gfxPick({ [k]: b.dataset.v });
+  for (const b of $('segGfx').children) b.onclick = () => gfxPick({ g: b.dataset.v });
   $('btnPlayBack').onclick = () => {
     SFX.blip();
     $('play').classList.remove('on');
@@ -15226,7 +15224,10 @@ function boot(data) {
 // Updates: GitHub Pages lets browsers keep the page for 10 minutes, and a home-screen app much longer. The deploy stamps BUILD and
 // writes version.txt; when the two differ the page reloads itself through a fresh URL.
 const BUILD = '__BUILD__';
-window.addEventListener('load', () => { const el = $('buildNo'); if (el) el.textContent = 'Build ' + (BUILD.startsWith('__') ? 'local' : BUILD.slice(0, 7)); }); // the commit this copy of the game was built from (Settings)
+// the version the user names (README and CLAUDE.md milestones), shown with the build at the foot of Settings
+const APP_VERSION = '1.5.0';
+const buildLine = () => 'v' + APP_VERSION + ' · build ' + (BUILD.startsWith('__') ? 'local' : BUILD.slice(0, 7));
+window.addEventListener('load', () => { const el = $('buildNo'); if (el) el.textContent = buildLine(); }); // the commit this copy of the game was built from (Settings)
 // true once the page is reloading into a newer build; waits at most `wait` ms for the server
 function newBuild(wait) {
   if (BUILD.startsWith('__')) return Promise.resolve(false);
