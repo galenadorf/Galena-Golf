@@ -6101,7 +6101,8 @@ function updateWeatherVisuals(dt) {
     cl.scale.setScalar(sc);
     cl.position.y = cl.userData.y0 * (1 - .3 * g);
   });
-  W.cloudT = 0; // (the next frame re-sends the puffs)
+  // the puffs are re-sent to the GPU (syncClouds, 4 times a second) only when the cover has really moved: clearing the timer every frame sent them every frame
+  if (Math.abs(c - (W.cloudC == null ? -1 : W.cloudC)) > .01) { W.cloudC = c; W.cloudT = 0; }
   if (HX) HX.weather(g);
 }
 function updateRainbow(dt) {
@@ -6117,7 +6118,7 @@ function updateRainbow(dt) {
 function updateRain(now) {
   const R = W.rain; if (!R) return; const L = G.rainLvl || 0, on = L > .015 && !!G.C; R.mesh.visible = on; if (!on) return;
   const U = R.U, cam = W.cam.position, C = G.C;
-  U.uTime.value = (now / 1000) % 600; U.uCam.value.copy(cam); U.uLevel.value = L; U.uAlpha.value = .62 * (.45 + .55 * L); U.uFall.value = 9 + 7 * L;
+  U.uTime.value = (now / 1000) % 600; U.uCam.value.copy(cam); U.uLevel.value = 1; R.mesh.geometry.setDrawRange(0, Math.ceil(7000 * L) * 6); U.uAlpha.value = .62 * (.45 + .55 * L); U.uFall.value = 9 + 7 * L;
   const s = W.ren.getDrawingBufferSize(_rv); U.uRes.value.set(s.x, s.y); U.uWidth.value = Math.max(1.2, s.y / 520) * (.8 + .2 * L);
   U.uWind.value.set(G.wind[0] * .5, G.wind[1] * .5);
   U.uGround.value = C.h(cam.x, cam.z) - 8; U.uH.value = 8 + Math.max(30, cam.y - C.h(cam.x, cam.z) + 14);
