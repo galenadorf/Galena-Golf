@@ -24,7 +24,7 @@ HIGHWAY = dict(ref='WI 57', ways=1)
 SIDE_ROADS = []
 ROUND_ROADS = True
 ALL_ROADS = True
-OSM_CARTPATHS = True
+OSM_CARTPATHS = False   # 2026-12-18: OSM's cart paths dropped (the course has none until they are painted, #FF80FF strokes on the course picture)
 
 # the scorecard (18birdies.com, 2026), yards. Men's stroke index. Par 72 (OSM tags holes 4 and 12 as par 4; the card has par 5s, 456 and 453 yd).
 # Ratings: green 69.5/119, gold 69.5/119, white 69.5/119, blue 66.5/108, orange 66.5/108. Green is the back tee and is the one played.
@@ -42,6 +42,11 @@ RELIEF_OFF_WATER = True
 PAINT = ('fairway', 'green', 'tee', 'bunker', 'tee_dot')
 TREES_OFF_TEES_GREENS = True
 SMOOTH_MORE = True
+TEE_MOVED = [((141.3, 55.2), [[139.15, 42.28], [148.82, 66.34], [140.75, 69.58], [131.08, 45.52]])]   # 2026-12-18: hole 16's tee box 5 ft (1.524 m) to the player's left
+TEE_SHIFT = {16: {k: (20, 0) for k in ('green', 'gold', 'blue', 'orange')}}   # its tee markers pushed to the left side of the box (snap_to_tee keeps them inside it)
+FAIRWAY_DROP = [2, 3, 5, 6, 7, 9, 10, 11, 14, 15, 16, 18]   # 2026-12-18: the mapped fairways on these holes are wrong; only what is painted by hand (out/fairways_added.json) is kept
+FAIRWAY_LINK_CLOSE = 8   # 2026-12-18: each fairway joins its green by a closing of 8 m (curved sides into the green), not the convex hull's straight tangents
+FINAL_SMOOTH = dict(fair=3.5, fescue=(2.5, 1.5), sand=1.0)   # 2026-12-18: the last area-keeping smoothing of fairways, deep rough and bunkers, as at Woodbine and Lacoma Blue
 FINAL_ROUND = dict(fair=(3, 3), water=(2.5, 0), fescue=(3, 1.5), bound=(3, 3))
 SMOOTH_PAINTED = True
 

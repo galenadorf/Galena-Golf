@@ -5,35 +5,28 @@
   hole_pairs.py read <course> [--share ...] [--write]
 
 draw: for each pair of holes (1-2, 3-4, ... 17-18) renders both holes with hole_images.py (bare: no numbers), turns each map so its
-hole runs up the page, puts them side by side with an upright title, north arrow and 50 m bar per hole, and a key of the paint colours.
-Writes <share>/<course>/pair_01_02.png ... and keeps exact copies plus each hole's north-up render in the course's out/hole_pairs/
-(the baseline the reader compares against: never edit those).
+hole runs up the page, puts them side by side with an upright title, north arrow and 50 m bar per hole, and THE paint key (paint_key.py: the same
+colours on every picture and every course) in two columns. Writes <share>/<course>/pair_01_02.png ... and keeps exact copies plus each hole's
+north-up render in the course's out/hole_pairs/ (the baseline the reader compares against: never edit those).
 
-read: every pixel of a pair picture that differs from its baseline is paint. Each panel's paint is turned back to north-up and then:
-  tee box  #8000FF  a filled area: a new tee box; one painted OVER an existing tee box replaces it (the old one is deleted)
-  bunker   #FF8000  a filled area: a new bunker; one painted OVER an existing bunker replaces it (deleted and redrawn as painted)
-                    -> tees_painted.json / bunkers_painted.json: the course's whole set (they replace OSM's in build.py)
-  everything else (tree X's and circles, white = regular rough, lime fairway, cyan OB line) goes to hole_images_read.py unchanged.
-Deep rough: on a course whose deep rough is painted only (courses.json engine.paintedDeep: Lacoma) the key offers a filled magenta area
-= deep rough, joined to what is on file. Elsewhere deep rough paint (big magenta areas) is refused when the course has no painted fescue map:
-one painted area would switch the course to painted deep rough everywhere. A #008000 area is always trees here, never deep rough. Without --write it only reports. Then build.py and install.py.
+read: every pixel of a pair picture that differs from its baseline is paint. It is turned back to north-up, put on the whole-course picture's
+grid and read by course_paint.read, the one reader for the whole key (see its docstring for what each colour does). Without --write it only reports.
+Then build.py and install.py.
 """
 import json
 import math
 import os
 import shutil
-import subprocess
 import sys
 
 import numpy as np
 from PIL import Image, ImageDraw
 from rasterio import features
-from rasterio.transform import Affine
-from shapely.geometry import mapping, shape
+from shapely.geometry import shape
 from shapely.ops import unary_union
-from scipy import ndimage as ndi
 
 import hole_images as HI
+import paint_key as PK
 
 Image.MAX_IMAGE_PIXELS = None
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,33 +34,8 @@ M = 45            # metres round the hole line, tees and green
 GAP = 24          # px between panels
 TOP = 64          # px of the picture's title bar
 PH = 44           # px of each panel's own title
-KEY_W = 430       # px of the key column
-TEE_C, BUNK_C, WATER_C = (128, 0, 255), (255, 128, 0), (0, 128, 255)
+KEY_W = 940       # px of the key columns (two columns of paint_key's key)
 WATER_SMOOTH = 2.5   # m: painted pond edges are low-passed this much (area kept), as build.py does OSM's ponds
-KEY = [   # (colour, title, how): what read takes
-    ('#8000FF', 'tee box', 'a filled area; over an old tee box = it replaces it'),
-    ('#FF8000', 'bunker', 'a filled area; over an old bunker = it replaces it'),
-    ('#FF00FF', 'X = remove a tree', 'a thin X over the tree'),
-    ('#008000', 'add broadleaf', 'a filled circle as wide as the crown'),
-    ('#008080', 'add conifer', 'a filled circle'),
-    ('#000080', 'add shrub', 'a filled circle'),
-    ('#FFFFFF', 'cut deep rough', 'over deep rough: it becomes regular rough'),
-    ('#00FF00', 'add fairway', 'a filled area'),
-    ('#0080FF', 'pond / lake', 'a filled area: water, added to the ponds on file'),
-    ('#00FFFF', 'OB line, this hole only', 'a line; out of bounds is the side away from the hole'),
-]
-
-
-DEEP_KEY = [('#FF00FF', 'area = deep rough: regular', 'a filled area (a thin X in the same colour is a tree out)'),
-            ('#C0A000', 'area = deep rough: fescue', 'a filled area: golden fescue')]
-
-
-def painted_deep(key):
-    """courses.json engine.paintedDeep: the course's deep rough is only what is painted, so painting it is how it gets any."""
-    L = json.load(open(os.path.join(HERE, '..', '..', 'courses', 'courses.json')))
-    L = L if isinstance(L, list) else L.get('courses', L)
-    L = L if isinstance(L, list) else [dict(key=k, **v) for k, v in L.items()]
-    return any(c['key'] == key and (c.get('engine') or {}).get('paintedDeep') for c in L)
 
 
 def out_dir(key):
@@ -128,7 +96,7 @@ def draw(key, share, only=None):
         # the picture
         HH = max(p['H'] for p in panels)
         WW = sum(p['W'] for p in panels) + GAP * (len(panels) + 1) + KEY_W
-        pic = Image.new('RGB', (WW, TOP + PH + HH + GAP), (24, 28, 24))
+        pic = Image.new('RGB', (WW, max(TOP + PH + HH + GAP, PK.key_height(cols=2) + 330 + TOP + PH)), (24, 28, 24))
         d = ImageDraw.Draw(pic)
         name = C.meta.get('name')
         d.text((GAP, TOP / 2), f'{name}  -  Holes ' + ' & '.join(str(p['hole']) for p in panels), font=HI.font(28, True), fill=(255, 255, 255), anchor='lm')
@@ -140,7 +108,7 @@ def draw(key, share, only=None):
             d.text((x, TOP + PH / 2), f'Hole {p["hole"]}   par {h["par"]}   {h["yd"]} yd', font=HI.font(20, True), fill=(255, 230, 120), anchor='lm')
             decorate(d, p)
             x += p['W'] + GAP
-        legend(d, x, TOP + PH, sc, KEY[:3] + DEEP_KEY + KEY[3:] if painted_deep(key) else KEY)
+        legend(d, x, TOP + PH, sc)
         fn = 'pair_' + '_'.join(f'{p["hole"]:02d}' for p in panels) + '.png'
         pic.save(os.path.join(od, fn), compress_level=3)
         shutil.copyfile(os.path.join(od, fn), os.path.join(sd, fn))
@@ -183,18 +151,10 @@ def decorate(d, p):
     d.text((bx + 25 * sc, by - 12), '50 m', font=HI.font(14, True), fill=(255, 255, 255), anchor='mm')
 
 
-def legend(d, x, y, sc, key=KEY):
+def legend(d, x, y, sc):
+    """paint_key's key (the same on every picture and course) in two columns, then the rules of the picture."""
     x += 6
-    d.text((x, y + 10), 'PAINT WITH EXACTLY THESE COLOURS', font=HI.font(15, True), fill=(255, 230, 120), anchor='lm')
-    y += 34
-    for col, title, how in key:
-        d.rectangle([x, y, x + 22, y + 22], fill=HI.hx(col), outline=(255, 255, 255))
-        d.text((x + 32, y + 11), f'{col}  {title}', font=HI.font(15, True), fill=(255, 255, 255), anchor='lm')
-        y += 26
-        for ln in HI.textwrap.wrap(how, 44):
-            d.text((x + 32, y + 8), ln, font=HI.font(13), fill=(170, 200, 255), anchor='lm'); y += 18
-        y += 10
-    y += 8
+    y = PK.draw_key(d, x, y, HI.font, cols=2, col_w=460, wrap=46) + 14
     for ln in ('Solid colours, hard edges. Never resize or crop.', 'Save over the same file.', 'Each hole is turned: tee at the bottom,',
                'green at the top; the arrow points north.', f'Scale {sc:.2f} px per metre.'):
         d.text((x, y), ln, font=HI.font(13), fill=(200, 210, 200)); y += 19
@@ -228,109 +188,47 @@ def replace_in(old, new, what, notes, smooth=None):
 
 
 def read(key, share, write):
+    """Every changed pixel of every pair picture is turned back to north-up, put on the whole-course picture's grid (3 px per metre, course_paint.py's
+    baseline, made here if missing) and the result read by course_paint.read: one reader for every colour of paint_key's key."""
     od = out_dir(key)
     info = json.load(open(os.path.join(od, 'pairs.json')))
     os.environ['GALENA_COURSE'] = key
     sys.argv = [sys.argv[0], '--course', key]
-    from build import smooth_poly
-    from common import OUT
-    rd = HI.load_course(key)[0]
-    tees_old = [HI.poly_geom(p) for p in HI.dec_polys(rd['feat'].get('tee', ''))]
-    bp = os.path.join(OUT, 'bunkers_painted.json')
-    bunk_old = [shape(g) for g in json.load(open(bp))] if os.path.exists(bp) else [HI.poly_geom(p) for p in HI.dec_polys(rd['feat'].get('sand', ''))]
-    tees_new, bunk_new, water_new, notes = [], [], [], []
-    syn = os.path.join(od, '_read'); shutil.rmtree(syn, ignore_errors=True)
-    os.makedirs(os.path.join(syn, 'share', key)); os.makedirs(os.path.join(syn, 'base', key))
-    frames, other = {}, False
+    import course_paint as CP
+    cdir = CP.out_dir(key)
+    if not os.path.exists(os.path.join(cdir, 'course.json')):
+        CP.draw(key, None, lines=False)
+    fr = json.load(open(os.path.join(cdir, 'course.json')))
+    stamped = np.asarray(Image.open(os.path.join(cdir, 'course.png')).convert('RGB')).copy()
+    res = 1 / CP.SCALE
+    n_px = 0
     for fn, panels in info.items():
         sp = os.path.join(share, key, fn)
         im = np.asarray(Image.open(sp).convert('RGB')).astype(int); bm = np.asarray(Image.open(os.path.join(od, fn)).convert('RGB')).astype(int)
         if im.shape != bm.shape:
-            notes.append(f'{fn}: picture size changed ({im.shape[1]}x{im.shape[0]}, drawn {bm.shape[1]}x{bm.shape[0]}): skipped, never resize or crop')
+            print(f'{fn}: picture size changed ({im.shape[1]}x{im.shape[0]}, drawn {bm.shape[1]}x{bm.shape[0]}): skipped, never resize or crop')
             continue
         ch = np.abs(im - bm).sum(2) > 0
         for p in panels:
             sl = (slice(p['y0'], p['y0'] + p['H']), slice(p['x0'], p['x0'] + p['W']))
-            pch = ch[sl]
-            if not pch.any():
+            if not ch[sl].any():
                 continue
             # the paint, turned back to north-up (nearest: colours stay exact)
-            rgba = np.zeros((p['H'], p['W'], 4), np.uint8); rgba[..., :3] = im[sl]; rgba[..., 3] = pch * 255
+            rgba = np.zeros((p['H'], p['W'], 4), np.uint8); rgba[..., :3] = im[sl]; rgba[..., 3] = ch[sl] * 255
             nw = p['north']
             back = np.asarray(Image.fromarray(rgba, 'RGBA').transform((nw['W'], nw['H']), Image.AFFINE, north_to_panel(p), resample=Image.NEAREST))
-            pm = back[..., 3] > 0; pc = back[..., :3].astype(int)
-            tr = Affine(1 / p['sc'], 0, nw['e0'], 0, -1 / p['sc'], nw['n1'])
-            tm = pm & (np.abs(pc - TEE_C).sum(2) <= 40); bmk = pm & (np.abs(pc - BUNK_C).sum(2) <= 40)
-            if tm.any() or bmk.any():   # an old outline of the same colour crossing the paint is unchanged there: count it where paint is on both sides
-                bn = np.asarray(Image.open(os.path.join(od, nw['file'])).convert('RGB')).astype(int)
-                for m, col in ((tm, TEE_C), (bmk, BUNK_C)):
-                    if m.any():
-                        m |= ndi.binary_closing(m, iterations=3) & (np.abs(bn - col).sum(2) <= 120)
-            t_ = areas(tm, tr, .3, 6); b_ = areas(bmk, tr, .5, 4)
-            tees_new += t_; bunk_new += b_
-            wm = pm & (np.abs(pc - WATER_C).sum(2) <= 40)
-            w_ = areas(wm, tr, .5, 10)
-            water_new += w_
-            if w_:
-                notes.append(f'hole {p["hole"]}: {len(w_)} pond(s) painted')
-            if t_ or b_:
-                notes.append(f'hole {p["hole"]}: {len(t_)} tee box(es), {len(b_)} bunker(s) painted')
-            # the rest of the paint, stamped on the north-up baseline, for hole_images_read.py
-            base = np.asarray(Image.open(os.path.join(od, nw['file'])).convert('RGB')).copy()
-            rest = pm & ~tm & ~bmk & ~wm
-            if rest.sum() >= 30:
-                other = True
-                stamped = base.copy(); stamped[rest] = pc[rest].astype(np.uint8)
-                nm = f'hole_{p["hole"]:02d}.png'
-                Image.fromarray(stamped).save(os.path.join(syn, 'share', key, nm)); Image.fromarray(base).save(os.path.join(syn, 'base', key, nm))
-                frames[str(p['hole'])] = dict(frame=dict(file=nm, hole=p['hole'], px_per_m=p['sc'], map_origin_px=[0, 0], map_size_px=[nw['W'], nw['H']],
-                                                         top_left_enu=[nw['e0'], nw['n1']]), objects=[])
-    print('\n'.join(notes) if notes else 'no tee box or bunker paint')
-    rep = []
-    tees_out = replace_in(tees_old, tees_new, 'tee box', rep) if tees_new else None
-    bunk_out = replace_in(bunk_old, bunk_new, 'bunker', rep, smooth=lambda g: smooth_poly(g, BUNK_SMOOTH)) if bunk_new else None
-    if rep:
-        print('\n'.join(rep))
-    if tees_out is not None:
-        print(f'tee boxes {len(tees_old)} -> {len(tees_out)}')
-    if bunk_out is not None:
-        print(f'bunkers {len(bunk_old)} -> {len(bunk_out)}')
-    wp = os.path.join(OUT, 'water_added.json')
-    water_out = None
-    if water_new:   # a pond painted on both panels is one pond; joined to the ponds already added
-        u = unary_union([shape(g) for g in json.load(open(wp))] + water_new if os.path.exists(wp) else water_new)
-        water_out = [smooth_poly(g, WATER_SMOOTH) for g in getattr(u, 'geoms', [u]) if g.geom_type == 'Polygon']
-        print(f'ponds: {len(water_out)} on file after this read (' + ', '.join(f'E{g.centroid.x:.0f} N{g.centroid.y:.0f} {g.area:.0f} m2' for g in water_out) + ')')
-    ok = True
-    if other:
-        os.environ['GREEN_IS_TREE'] = '1'   # the key offers #008000 only as trees
-        json.dump(frames, open(os.path.join(syn, 'share', key, '_frames_and_objects.json'), 'w'))
-        cmd = [sys.executable, os.path.join(HERE, 'hole_images_read.py'), key, '--baseline', os.path.join(syn, 'base'), '--share', os.path.join(syn, 'share'),
-               '--holes', ','.join(sorted(frames, key=int, reverse=True))]
-        rep = subprocess.run(cmd, capture_output=True, text=True, cwd=HERE)
-        print('--- other paint (hole_images_read.py):\n' + rep.stdout.strip() + ('\n' + rep.stderr.strip() if rep.returncode else ''))
-        fesc = os.path.exists(os.path.join(OUT, 'fescue.json'))
-        if 'deep rough painted' in rep.stdout and not fesc and not painted_deep(key):
-            print('REFUSED: deep rough was painted, and this course has no painted deep rough map: one painted area would make it the only deep rough on the '
-                  'course. Nothing written. Take the magenta / #C0A000 areas off (or say to switch the course to painted deep rough).')
-            ok = False
-        if rep.returncode:
-            ok = False
-    if not write or not ok:
-        if ok and not other:
-            print('(report only: nothing written; add --write)')
-        return
-    if tees_out is not None:
-        json.dump([mapping(p) for p in tees_out], open(os.path.join(OUT, 'tees_painted.json'), 'w'))
-    if bunk_out is not None:
-        json.dump([mapping(p) for p in bunk_out], open(bp, 'w'))
-    if water_out is not None:
-        json.dump([mapping(p) for p in water_out], open(wp, 'w'))
-    if other:
-        r = subprocess.run(cmd + ['--write'], capture_output=True, text=True, cwd=HERE)
-        print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr)
-    shutil.rmtree(syn, ignore_errors=True)
-    print('written to', OUT, '- now run build.py and install.py for', key)
+            # each course-grid pixel the panel's north-up picture covers takes that picture's pixel under its centre (no gaps, whatever the scales)
+            c0 = max(0, int(np.floor((nw['e0'] - fr['e0']) / res))); c1 = min(fr['w'], int(np.ceil((nw['e0'] + nw['W'] / p['sc'] - fr['e0']) / res)))
+            r0 = max(fr['top'], int(np.floor(fr['top'] + (fr['n1'] - nw['n1']) / res))); r1 = min(fr['top'] + fr['h'], int(np.ceil(fr['top'] + (fr['n1'] - nw['n1'] + nw['H'] / p['sc']) / res)))
+            cc, rr = np.meshgrid(np.arange(c0, c1), np.arange(r0, r1))
+            e = fr['e0'] + (cc + .5) * res; n = fr['n1'] - (rr - fr['top'] + .5) * res
+            X = np.floor((e - nw['e0']) * p['sc']).astype(int); Y = np.floor((nw['n1'] - n) * p['sc']).astype(int)
+            ok = (X >= 0) & (X < nw['W']) & (Y >= 0) & (Y < nw['H'])
+            ok[ok] = back[Y[ok], X[ok], 3] > 0
+            stamped[rr[ok], cc[ok]] = back[Y[ok], X[ok], :3]
+            n_px += int(ok.sum())
+    print(f'{n_px} painted pixels from the pair pictures, put on the course grid')
+    CP.read(key, share, write, stamped=stamped.astype(int))
 
 
 def main():

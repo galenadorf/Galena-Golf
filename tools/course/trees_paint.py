@@ -59,7 +59,7 @@ def split_discs(blob, fr):
     return [(fr['e0'] + (x + .5) * res, fr['n1'] - (y + .5) * res, 2 * r * res) for x, y, r in discs]
 
 
-def from_masks(masks, fr, old, one_round=False):
+def from_masks(masks, fr, old, one_round=False, min_m2=2):
     """Trees from boolean masks {kind: mask} on the grid `fr`, kept off the lidar trees `old` (also used by all_read.py).
     one_round: a round blob (a painted circle, filling 70 %+ of the disc across its widest extent) is ONE tree as wide as the circle,
     up to ROUND_MAX m, however big (the share-folder hole pictures: a big circle is a big tree, not a grove)."""
@@ -71,7 +71,7 @@ def from_masks(masks, fr, old, one_round=False):
         lab, n = ndi.label(m)
         sizes = ndi.sum(m, lab, range(1, n + 1))
         for i, s in enumerate(sizes):
-            if s * fr['res'] ** 2 < 2:
+            if s * fr['res'] ** 2 < min_m2:
                 continue
             blob = lab == i + 1
             polys = [shape(g).buffer(0) for g, v in features.shapes(blob.astype(np.uint8), mask=blob, transform=tr) if v]

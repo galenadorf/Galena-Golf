@@ -815,6 +815,10 @@ def main():
         i = a.index('--out'); outroot = a[i + 1]; del a[i:i + 2]
     if '--holes' in a:
         i = a.index('--holes'); holes = [int(x) for x in a[i + 1].split(',')]; del a[i:i + 2]
+    if '--legacy' not in a:
+        sys.exit('hole_images.py no longer makes pictures to paint on (its key was custom). Use the standard ones, which carry paint_key.py\'s one key and are all read by '
+                 'course_paint.read: course_paint.py draw <course> (the whole course) or hole_pairs.py draw <course> (two holes a picture). Add --legacy to make the old single-hole pictures anyway.')
+    a = [x for x in a if x != '--legacy']
     blank = '--blank-turf' in a
     a = [x for x in a if x not in ('--own', '--blank-turf')]
     keys = a

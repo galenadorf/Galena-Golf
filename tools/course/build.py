@@ -925,6 +925,10 @@ def load_features():
     if os.path.exists(bdp) or os.path.exists(bdd):
         nb = [shape(g) for pth in (bdp, bdd) if os.path.exists(pth) for g in json.load(open(pth))]
         F['building'] = [b for b in F['building'] if not any(b['poly'].intersection(q).area > .5 * b['poly'].area for q in nb)] + [dict(poly=q, tags={'painted': 'yes'}) for q in nb]
+    rap = os.path.join(OUT, 'removed_areas.json')   # buildings under ground painted REMOVE on the course picture (course_paint.py)
+    if os.path.exists(rap) and json.load(open(rap)).get('building'):
+        cut = unary_union([shape(g) for g in json.load(open(rap))['building']])
+        F['building'] = [b for b in F['building'] if b['poly'].intersection(cut).area <= 1]
     for at in getattr(course, 'BUILDINGS_DROP', []):   # course.BUILDINGS_DROP = [(e, n)]: a building within 3 m of the spot is left out (a mapped building that is really a prop the game draws itself)
         gone = [b for b in F['building'] if b['poly'].distance(Point(*at)) < 3]
         F['building'] = [b for b in F['building'] if b not in gone]
@@ -1059,6 +1063,10 @@ def build_fairways(F):
         fair = out
     json.dump([mapping(q) for q in fair], open(os.path.join(OUT, 'fairways_final.json'), 'w'))   # the fairways as the game gets them (to check an outline by eye)
     print('fairway -> green links (hole, gap m, area added m2):', rep)
+    rap = os.path.join(OUT, 'removed_areas.json')   # fairway ground painted REMOVE on the course picture (course_paint.py): cut out last
+    if os.path.exists(rap) and json.load(open(rap)).get('fairway'):
+        cut = unary_union([shape(g) for g in json.load(open(rap))['fairway']])
+        fair = [q for f in fair for g in [f.difference(cut)] for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 2]
     return fair
 
 
