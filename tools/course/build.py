@@ -529,9 +529,8 @@ def link_fairways(fair, F, reach=18.0):
     the fairway. Bunkers, water and the green itself still take precedence in the game. Returns the new fairways and a report."""
     fair = [f for f in fair]
     report = []
+    apron_w = getattr(course, 'FAIRWAY_APRON', 2.0)   # every course (2026-12-18): a 2 m apron of fairway round each green; course.FAIRWAY_APRON = 0 or another width m
     for hh in F['hole']:
-        if getattr(course, 'NO_FAIRWAY_HULL', False):   # the painted fairway already runs up to the green (Legends): no hull, which would fill the notches and cross water
-            break
         L = hh['line']
         g = min(F['green'], key=lambda q: q['poly'].distance(Point(L.coords[-1])))['poly']
         idx = [k for k, f in enumerate(fair) if f.distance(L) < 12 and f.distance(g) < 15]  # (a fairway further off is not this hole's approach)
@@ -541,13 +540,13 @@ def link_fairways(fair, F, reach=18.0):
             near = f.intersection(g.buffer(gap + reach))
             if near.is_empty:
                 near = f
-            r = getattr(course, 'FAIRWAY_LINK_CLOSE', 0)
+            r = getattr(course, 'FAIRWAY_LINK_CLOSE', 12)   # every course (2026-12-18): a closing of 12 m (curved sides into the green); 0 = the old convex hull
             if r and gap < r:   # course.FAIRWAY_LINK_CLOSE = m (ER North): a closing by that radius instead of the hull, so the fairway keeps its curved sides into the green
                 bridge = unary_union([near, g.buffer(.8)]).buffer(r, quad_segs=8).buffer(-r, quad_segs=8).difference(g.buffer(-1))
             else:
                 bridge = unary_union([near, g.buffer(.8)]).convex_hull.difference(g.buffer(-1))  # runs 1 m into the green, not over it
-            if gap > 3 or getattr(course, 'FAIRWAY_APRON', 0):   # a fairway that stops well short of its green (Maxwelton 4), or course.FAIRWAY_APRON: a 2 m apron round the green too
-                bridge = unary_union([bridge, g.buffer(2)])
+            if apron_w:
+                bridge = unary_union([bridge, g.buffer(apron_w)])
             fair[k] = unary_union([f, bridge]).buffer(.6).buffer(-.6)
             report.append((hh['ref'], round(gap, 1), round(fair[k].area - f.area)))
     merged = unary_union(fair)

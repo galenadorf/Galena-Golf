@@ -45,7 +45,6 @@ RELIEF_OFF_WATER = True   # build.py leaves the lidar relief off the ponds, cree
 PAINT = ('fairway', 'green', 'tee', 'bunker', 'tee_dot')
 # fairways join their greens by a 6 m closing, not the convex hull: the hull ran straight lines past the greenside bunkers (2026-12-15);
 # the real approaches are painted lime on the pair pictures (hole_pairs.py)
-FAIRWAY_LINK_CLOSE = 6
 # the game's four tee-marker slots: w is the set played, y/b/r the others (tee set, marker colour)
 OVERTURE_REACH = 2000     # buildings_overture.py, buildings_lidar.py: every building of the mapped area, not only those along a hole
 OVERTURE_MIN_M2 = 30

@@ -182,10 +182,7 @@
       "blurb": "Gordon Cunningham’s rolling layout in the wooded hills of the Mississippi valley above East Dubuque, the toughest of the club’s three regulation courses, with sand on nearly every hole and a par 71 of about 6,300 yards from the white tees (70.7/120). Two visits, 2010 (the Dwarf house) and 2021 (Pandemic Galena!!! part 2), and Nick and Craig each took the jacket.",
       "engine": { "alt": 212, "fescue": true, "longRough": true, "paintedDeep": true, "z0": 200, "gr": { "e0": -950, "n0": -900, "res": 2, "W": 950, "H": 900 } },
       "scene": { "fall": 0.3, "turkeys": 0.4, "bannerPlane": true, "groundhog": true, "deer": 0.25,
-        "teeShot": { "1": { "club": "Dr", "at": [58, 560] }, "3": { "club": "Dr", "at": [175, 300] }, "4": { "club": "3W", "at": [343, 70] },
-          "8": { "club": "3W", "at": [0, -158] }, "11": { "club": "5W", "at": [79, -364] }, "13": { "club": "3W", "at": [7, -494] },
-          "15": { "club": "5W", "at": [207, -586] }, "18": { "club": "Dr", "at": [64, 34] } },
-        "playsShort": { "7": 9, "17": 8 } }
+                "playsShort": { "7": 9, "17": 8 } }
     },
     {
       "key": "eagle_general",
