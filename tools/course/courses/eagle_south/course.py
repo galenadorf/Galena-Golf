@@ -70,3 +70,12 @@ MARKERS = {'w': ('gold', 0xd9b23a), 'y': ('black', 0x26282b), 'b': ('white', 0xe
 
 SMOOTH_MORE = True   # build.py low-passes every mapped line and outline (creeks, roads, cart paths; bunkers, tees, fairways, greens, ponds), area kept
 FINAL_SMOOTH = dict(fair=2.0, fescue=(2.5, 1.5), sand=1.0)   # build.py: a last area-keeping smoothing of the finished fairways, deep rough and bunkers (sigma m); the deep rough was repainted by hand 2026-11-19
+
+# buildings (2026-12-18): every building Overture maps in the detail area, the roof finder (buildings_detect.py) for the rest, and no tree or shrub on a roof
+OVERTURE_REACH = 2000     # buildings_overture.py, buildings_lidar.py: every building of the mapped area, not only those along a hole
+OVERTURE_MIN_M2 = 30
+TREES_OFF_BUILDINGS = True    # build.py: a tree or shrub the lidar saw where a building stands was its roof
+ROOF_TRAIN = (300, -100, 800, 250)   # buildings_detect.py: the housing east of holes 10-12, where every roof has a footprint: what the roof finder learns from
+# buildings_lidar.py: roofs Overture lacks, picked by eye from out/buildings_lidar_check_*.png (2026-12-18); the colour classifier's own hits were mostly ponds, drives and fairway
+ROOFS_PICKED = [(477, 833), (778, 823), (-538, 845), (-393, 705), (-411, 683), (783, 191), (449, 131), (180, 100), (231, 72), (439, -156), (818, -212),
+                (630, -180), (-282, -430), (258, -626), (706, -794), (396, -509), (-309, 304), (-315, 20)]
