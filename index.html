@@ -943,7 +943,7 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
         placeholder="Code" enterkeyhint="go"><button class="mpb" id="mpJoin">Join</button></div></div>
     <div class="mpInfo" id="mpInfo">Play live with friends: everyone in the same room sees the others' balls fly on the same hole, and the scores.<div
         class="mpBtns"><button class="mpb" id="mpNew">New room</button><button class="mpb" id="mpShare">Share link</button></div></div>
-    <div id="buildNo" style="font:500 13px var(--sans,system-ui);color:#b4b4b4;padding:6px 4px 2px;text-align:center;font-variant-numeric:tabular-nums">v1.5.0</div>
+    <div id="buildNo" style="font:500 13px var(--sans,system-ui);color:#b4b4b4;padding:6px 4px 2px;text-align:center;font-variant-numeric:tabular-nums">v1.5.1</div>
   </div>
 </div></div></div>
 <div class="sheet page" id="practiceSheet"><div class="scTop"><button class="playBack pageBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none"
@@ -12654,7 +12654,20 @@ function sheetOpen() { return !!document.querySelector('.sheet.on'); }
 // new one (shown only when there is something to go back to) shows it again as it was. Opening a sheet that is already on the stack pops back to it
 // instead of stacking it twice; closing (X, tap outside, a button that ends the menu) clears the stack.
 const SHEET_BACK = [];
-function hideSheets() { const hv = $('howVid'); if (hv && !hv.paused) hv.pause(); document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on')); }
+// leaving the map after an aim point was set: the club that matches its distance (the caddie's rule: the shortest club whose carry plus most of its
+// roll reaches it), unless the player picked the club in hand themselves (a club that is not the caddie's last suggestion)
+function mapClubFit() {
+  if (!G.mapAimed) return; G.mapAimed = false;
+  if (!G.target || G.state !== 'address' || G.pg || isDisc() || isPutt() || G.club !== G.suggested) return;
+  const d = Math.hypot(G.target[0] - G.ball.x, G.target[1] - G.ball.z); let ci = PUTTER - 1;
+  for (let k = PUTTER - 1; k >= 0; k--) {
+    const c = CLUBS[k]; if (G.surf !== S.TEE && c.id === 'Dr') continue; ci = k;
+    if (lieCarryOf(k) + c.roll * .6 >= d) break;
+  }
+  if (ci === G.club) return;
+  G.club = ci; G.suggested = ci; G.carryKey = ''; updateAim(true);
+}
+function hideSheets() { if ($('mapSheet').classList.contains('on')) mapClubFit(); const hv = $('howVid'); if (hv && !hv.paused) hv.pause(); document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on')); }
 function syncBack() { const on = document.querySelector('.sheet.on'); document.querySelectorAll('.sheet').forEach(s => s.classList.toggle('hasBack', s === on && SHEET_BACK.length > 0)); }
 function openSheet(id) {
   const cur = document.querySelector('.sheet.on'), cid = cur && cur.id;
@@ -13028,7 +13041,7 @@ function mapPick(e) {
     G.pg.cup = bi; pgPlace(wpt[0], wpt[1], { x: wpt[0], z: wpt[1] }); mapFit = drawPlan($('mapCv'), { pad: 10, pg: true });
     $('mapInfo').textContent = fmtDistShort(distToPin()) + ' to cup ' + (bi + 1); return;
   }
-  G.target = wpt; G.yaw = Math.atan2(wpt[0] - G.ball.x, -(wpt[1] - G.ball.z)); settings.aimed = true;
+  G.target = wpt; G.yaw = Math.atan2(wpt[0] - G.ball.x, -(wpt[1] - G.ball.z)); settings.aimed = true; G.mapAimed = true;
   if (!isPutt()) { G.carry = predictCarry(); } placeAimGeo(); updateHUD();
   mapFit = drawPlan($('mapCv'), { aim: true, pad: 10 });
 }
@@ -15226,7 +15239,7 @@ function boot(data) {
 // writes version.txt; when the two differ the page reloads itself through a fresh URL.
 const BUILD = '__BUILD__';
 // the version the user names (README and CLAUDE.md milestones), shown with the build at the foot of Settings
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.5.1';
 const buildLine = () => 'v' + APP_VERSION + ' · build ' + (BUILD.startsWith('__') ? 'local' : BUILD.slice(0, 7));
 window.addEventListener('load', () => { const el = $('buildNo'); if (el) el.textContent = buildLine(); }); // the commit this copy of the game was built from (Settings)
 // true once the page is reloading into a newer build; waits at most `wait` ms for the server
