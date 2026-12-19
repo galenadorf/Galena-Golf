@@ -76,6 +76,7 @@ const CORE = [
   'sounds/crowdpolite1.mp3',
   'sounds/crowdpolite2.mp3',
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].map(i => `sounds/fart${i}.mp3`),
+  'sounds/outhouse.mp3',
   'vendor/three.r187.min.js',
   'vendor/three.r128.min.js',
   'gfx/high.js',

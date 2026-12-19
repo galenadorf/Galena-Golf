@@ -10,6 +10,7 @@ Around_the_world.mp3 -> sounds/cartmusic.mp3: the radio on the moving golf cart 
 -12 dBFS (the game scales it by distance from the cart and by the Song volume setting), leading and trailing silence cut, a short fade at the end.
 Fart_01..07.m4a, Penis.m4a, then Fart_08..18.m4a -> sounds/fart1..19.mp3: trimmed like the strikes, mono at 96 kbps, the playing level baked in (FART_RMS_DB: the same loudness as the
 hole-7 song at its Med setting, measured as RMS over the trimmed clip), so the game plays them at gain 1 (a pool, one picked at random: `fartTick`).
+Outhouse.caf -> sounds/outhouse.mp3: Woodbine hole 14's outhouse (`outhouseSwing`), mono 96 kbps, cut at 11.3 s (room tone after), the farts' baked loudness, played at gain 1 (`outhouse`).
 Bird_sounds_01..05.m4a -> sounds/bird1..5.mp3: the ambient birdsong pool (`birdTick`). Each is a 7-11 s bed of birds, kept whole (the ends have no silence to cut),
 with a 0.3 s fade at each end, downsampled to 32 kHz, mono at 64 kbps, the playing level baked in (BIRD_RMS_DB), so the game plays them at gain ~1.
 Augusta_birds_01..04.m4a -> sounds/augbird1..4.mp3: Augusta's own birdsong pool (`AUG_BIRD_POOL`, played by `birdTick` in place of the generic birds; stereo recordings mixed down to
@@ -127,6 +128,22 @@ def farts():
         assert np.abs(y).max() < 10 ** (-12 / 20), p
         d = os.path.join(DEST, f'fart{i}.mp3'); write(y, d)
         print(f'{nm} -> sounds/fart{i}.mp3  kept {a:.2f}-{b:.2f} s  (peak {20 * np.log10(np.abs(y).max()):.1f} dB, {os.path.getsize(d) / 1024:.1f} KB)')
+
+
+OUTHOUSE_END = 11.3   # s: the recording runs to 18.7 s, but after the burst at 10-10.5 s only room tone (-52 dB, 15 dB under the sound) is left
+
+
+def outhouse():
+    """sounds_raw/Outhouse.caf (mono Opus, 18.7 s) -> sounds/outhouse.mp3: Woodbine hole 14's outhouse (`outhouseSwing`), played in place of a fart, so it
+    is made like them: mono 96 kbps, the playing level baked in (the RMS of the kept clip is FART_RMS_DB, the farts' loudness), played at gain 1. It is cut
+    at OUTHOUSE_END with a 0.4 s fade, a 0.05 s lead kept."""
+    p = os.path.join(SOUNDS_RAW, 'Outhouse.caf')
+    if not os.path.exists(p):
+        print('missing', p); return
+    x = load(p)[:int(OUTHOUSE_END * SR)].copy(); f = int(.4 * SR); x[-f:] *= np.linspace(1, 0, f) ** 2
+    y = x / np.sqrt((x ** 2).mean()) * 10 ** (FART_RMS_DB / 20)
+    d = os.path.join(DEST, 'outhouse.mp3'); write(y, d)
+    print(f'Outhouse -> sounds/outhouse.mp3  ({len(y) / SR:.1f} s, peak {20 * np.log10(np.abs(y).max()):.1f} dB, {os.path.getsize(d) / 1024:.1f} KB)')
 
 
 def birds():
@@ -301,6 +318,7 @@ def main():
     music()
     cartmusic()
     farts()
+    outhouse()
     birds()
     augusta_birds()
     crowd_polite()

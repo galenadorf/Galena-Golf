@@ -9790,9 +9790,74 @@ function fartSwing() {
   if (RDC.scene && RDC.scene.plain) return;   // (not at Augusta)
   if (G.hole !== FART.hole) { FART.hole = G.hole; FART.n = 0; FART.at = ((G.fartHole === G.hole && !G.fartDone) || Math.random() < 1 / HOLE_DEFS.length) ? 1 + Math.floor(Math.random() * 3) : 0; }
   FART.n++;
+  if (outhouseSwing()) { if (FART.at && FART.n >= FART.at) { FART.at = 0; if (G.hole === G.fartHole) G.fartDone = true; } return; }   // (the outhouse takes the fart's place on this swing)
   if (!FART.at || FART.n < FART.at || !settings.sound || document.hidden) return;
   const fk = poolReady(FART_POOL);
   if (fk && play(fk, 1, 1)) { poolUsed(FART_POOL); FART.at = 0; if (G.hole === G.fartHole) G.fartDone = true; } // (a chance one on another hole does not use up the dealt one)
+}
+// ---- Woodbine hole 14's outhouse (sounds/outhouse.mp3, 11 s): on the tee shot there it plays with OUTHOUSE_ODDS (25 %), in place of a fart ----
+// It rides on fartSwing (the same moment, the start of the backswing): the roll is made once for the hole's tee shot, a swing that cannot play it (sound off, the
+// recording not loaded yet) leaves it due for the next swing from the tee, and when it plays a fart that was due on that swing is spent. Cartoon green fumes
+// (makeFumes) rise from the porta-potty ahead and to the right of the tee for as long as it sounds. A registered admin device gets it every time (testing).
+const OUTHOUSE_ODDS = .25, OUT = { hole: -1, due: false, done: false, ld: false };
+const outhouseHole = () => COURSE.key === 'woodbine' && G.hole === 13 && !G.pg;
+function outhouseSwing() {
+  if (!outhouseHole() || !G.teed || G.strokes !== 0) return false;
+  if (G.hole !== OUT.hole) { OUT.hole = G.hole; OUT.due = isAdmin() || Math.random() < OUTHOUSE_ODDS; OUT.done = false; OUT.ld = false; }
+  if (!OUT.due || OUT.done || !settings.sound || document.hidden || !SND.s_outhouse || !play('s_outhouse', 1, 1)) return false;
+  OUT.done = true; delete SND.s_outhouse;
+  const L = W.life, b = L && L.C === G.C && realProps(G.C).find(q => q.k === 'potty');
+  if (b) { if (!L.fumes) { L.fumes = makeFumes(L); L.ents.push(L.fumes); } L.fumes.go(b.X, b.Z); }
+  return true;
+}
+let FUME_TEX = null;
+function fumeTextures() {   // three cartoon pictures, drawn once: a puffy cloud, a wavy stink line, a small bubble puff (dark green outline, sickly green fill)
+  if (FUME_TEX) return FUME_TEX;
+  const mk = draw => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'); x.lineJoin = x.lineCap = 'round'; draw(x); const t = new THREE.CanvasTexture(cv); t.needsUpdate = true; return t; };
+  const blob = (x, cs, ol) => {   // circles drawn thick dark first, then filled light: the outline of their union
+    for (const [px, py, r] of cs) { x.beginPath(); x.arc(px, py, r, 0, TAU); x.lineWidth = ol; x.strokeStyle = '#3d6b14'; x.stroke(); }
+    for (const [px, py, r] of cs) { x.beginPath(); x.arc(px, py, r, 0, TAU); x.fillStyle = '#a6d93f'; x.fill(); }
+    for (const [px, py, r] of cs) { x.beginPath(); x.arc(px - r * .25, py - r * .3, r * .55, Math.PI * 1.05, Math.PI * 1.65); x.lineWidth = 4; x.strokeStyle = 'rgba(235,255,170,.85)'; x.stroke(); }
+  };
+  FUME_TEX = [
+    mk(x => blob(x, [[40, 74, 24], [66, 52, 30], [92, 76, 24], [64, 86, 24], [42, 94, 14], [88, 96, 14]], 9)),
+    mk(x => { for (const [px, w] of [[40, 0], [64, 1], [88, 0]]) { x.beginPath(); for (let y = 14; y <= 114; y += 4) { const xx = px + Math.sin(y * .13 + w * 2) * 9; y === 14 ? x.moveTo(xx, y) : x.lineTo(xx, y); } x.lineWidth = 15; x.strokeStyle = '#3d6b14'; x.stroke(); x.lineWidth = 7; x.strokeStyle = '#b9e84c'; x.stroke(); } }),
+    mk(x => blob(x, [[64, 64, 30], [88, 84, 15]], 8))
+  ];
+  return FUME_TEX;
+}
+function makeFumes(L) {
+  const T = fumeTextures(), g = new THREE.Group(), ps = [];
+  for (let i = 0; i < 26; i++) {
+    const m = new THREE.SpriteMaterial({ map: T[i % 3 === 1 ? 1 : i % 3 === 2 ? 2 : 0], transparent: true, depthWrite: false, opacity: 0 }), sp = new THREE.Sprite(m);
+    sp.visible = false; sp.renderOrder = 6; g.add(sp); ps.push({ sp, m, a: 99, T: 1, ph: 0, ox: 0, oz: 0, vy: 0, s0: 1, s1: 1, tex: i % 3 });
+  }
+  L.grp.add(g);
+  const e = { kind: 'fumes', g, ps, t: 0, on: false, x: 0, y: 0, z: 0, acc: 0 };
+  e.go = (x, z) => { e.x = x; e.z = z; e.y = groundY(x, z) + 2.9; e.t = 0; e.on = true; e.acc = 0; g.visible = true; };   // from the vent on the roof
+  const spawn = n => {
+    for (let k = 0; k < n; k++) {
+      const p = ps.find(q => q.a >= q.T); if (!p) return; const stink = p.tex === 1;
+      p.a = 0; p.T = stink ? 2.6 + Math.random() * 1.2 : 3.6 + Math.random() * 1.8; p.ph = Math.random() * TAU; p.ox = (Math.random() - .5) * 1.2; p.oz = (Math.random() - .5) * 1.2;
+      p.vy = stink ? 2.6 + Math.random() : 1.7 + Math.random() * 1.1; p.s0 = (stink ? 2.2 : 2.8) + Math.random(); p.s1 = stink ? 5.5 + Math.random() * 2 : 9.5 + Math.random() * 4.5;
+    }
+  };
+  e.update = dt => {
+    if (!e.on) return; e.t += dt;
+    const rate = e.t < 6.2 ? 2.4 : e.t < 9.6 ? .9 : e.t < 10.7 ? 7 : 0;   // the long run of it, a lull, the burst at the end
+    if (rate) { e.acc += rate * dt; const n = Math.floor(e.acc); e.acc -= n; spawn(n); }
+    const wx = G.wind ? G.wind[0] * .22 : 0, wz = G.wind ? -G.wind[1] * .22 : 0; let live = 0;
+    for (const p of ps) {
+      if (p.a >= p.T) { if (p.sp.visible) { p.sp.visible = false; } continue; }
+      p.a += dt; live++; const u = p.a / p.T, up = 1 - (1 - u) * (1 - u);   // eases out: it rises fast, then hangs
+      const sz = lerp(p.s0, p.s1, up), sq = Math.sin(p.a * 8 + p.ph) * .07;   // a little squash and stretch
+      p.sp.position.set(e.x + p.ox + Math.sin(p.a * 1.9 + p.ph) * .9 * (.3 + u) + wx * p.a * (.5 + u), e.y + p.vy * p.T * up * .85, e.z + p.oz + wz * p.a * (.5 + u));
+      p.sp.scale.set(sz * (1 + sq), sz * (1 - sq), 1); p.m.rotation = Math.sin(p.a * 1.6 + p.ph) * .32;
+      p.m.opacity = Math.min(1, p.a / .2) * (u > .6 ? 1 - (u - .6) / .4 : 1) * .92; p.sp.visible = true;
+    }
+    if (e.t > 11.5 && !live) { e.on = false; g.visible = false; }
+  };
+  return e;
 }
 // ---- soft birdsong: on every hole without a song, a recording of unseen birds plays now and then (sounds/bird1-5.mp3, picked at random) ----
 // Each clip is a 7-11 s bed of birds with its level baked in (quiet), panned to its own side; the next one comes after it ends plus a pause, never the same twice running.
@@ -9802,6 +9867,7 @@ const BIRD = { next: 0, hole: -1, chk: 0, hold: 0 };
 function birdTick(now) {
   if (now - BIRD.chk < 300) return; BIRD.chk = now;
   const BS = RDC && RDC.scene && RDC.scene.birds, BP = BS ? AUG_BIRD_POOL : BIRD_POOL;
+  if (AC && settings.sound && !document.hidden && outhouseHole() && !SND.s_outhouse && !OUT.ld && !OUT.done) { OUT.ld = true; sndFetch(AC, 'outhouse', () => { OUT.ld = false; }); }   // (only on its hole, dropped once played)
   if (settings.sound && !document.hidden) { poolNext(FART_POOL, now); poolNext(BP, now); if (GC.hw) poolNext(TRUCK_POOL, now); }   // one of each kind ready (the truck only on a course with a road)
   if (G.hole !== BIRD.hole) { BIRD.hole = G.hole; BIRD.next = now + 1500 + Math.random() * 2500; }
   if (now < BIRD.next) return;
@@ -10830,7 +10896,7 @@ function startHole(i) {
   closeSheets(); $('done').classList.remove('on'); $('readout').classList.remove('on'); UI.readT = 0;
   document.body.classList.remove('flight', 'swing');
   if (i !== G.hole && G.fartHole === G.hole && !G.fartDone && i + 1 < HOLE_DEFS.length) G.fartHole = i + 1 + Math.floor(Math.random() * (HOLE_DEFS.length - i - 1)); // the dealt hole went by without it: deal it again, further on
-  G.hole = i; FART.hole = -1; if (G.rig) G.rig.arr = null; songHole(i);
+  G.hole = i; FART.hole = -1; OUT.hole = -1; if (G.rig) G.rig.arr = null; songHole(i);
   if (G.practice && G.pins) G.pins[i] = ((G.pins[i] | 0) + 1 + Math.floor(Math.random() * 3)) % 4; // practice: a different pin every time the hole is played
   G.C = courseFor(i);
   buildHole(G.C);
