@@ -10984,7 +10984,15 @@ const TEE_OFFS = [[0, 1.5, -1.5, 3, -3, 4.5, -4.5, 6, -6, 8, -8, 10, -10, 13, -1
 // pure shot finishes on the short grass, clear of trees, water and out of bounds; `sure`: also no tree on a wood's line within 180 m and no hit
 // on a 2 degree miss either side. The second round, only when the first finds nothing, turns up to 50 degrees (a pond across the line, a
 // layup round it). Without a sure one, a pure-safe one (the longest club's), else null (the caddie keeps its own pick)
-function teeSafe(ci, aimFor) {
+// a tee shot is only "safe" on this hole's own ground: it must finish within 32 m of the hole's centre line, not on the next hole's fairway
+// (Eagle Ridge South 8 was aimed over the creek onto the 2nd fairway); with no such line the search runs again without the rule
+function ownLine(r) {
+  const C = G.C, f = r.final; if (!f || !C.center) return true;
+  let bd = 1e9; for (let s2 = 0; s2 <= C.center.L; s2 += 4) { const p = polyAt(C.center, s2), dd = Math.hypot(p[0] - f.x, p[1] - f.z); if (dd < bd) bd = dd; }
+  return bd <= 32;
+}
+function teeSafe(ci, aimFor) { return teeSafeRun(ci, aimFor, true) || teeSafeRun(ci, aimFor, false); }
+function teeSafeRun(ci, aimFor, own) {
   const hit = r => r.water || r.ob || r.events.some(e => e.type === 'tree'), wood = G.C.def.par > 3;
   let weak = null;
   for (let rd = 0; rd < 2; rd++) {
@@ -10992,7 +11000,7 @@ function teeSafe(ci, aimFor) {
       const y0 = aimFor(k);
       for (const off of TEE_OFFS[rd]) {
         const y = y0 + off * DEG, r = pureShot(k, y);
-        if (hit(r) || !TEE_OK.has(r.finalSurf)) continue;
+        if (hit(r) || !TEE_OK.has(r.finalSurf) || (own && !ownLine(r))) continue;
         if (!weak) weak = { k, y, sure: false };
         if (wood && CLUBS[k].type === 'wood' && treeOnLine(y, 180)) continue;
         if (hit(pureShot(k, y + 2 * DEG)) || hit(pureShot(k, y - 2 * DEG))) continue;
