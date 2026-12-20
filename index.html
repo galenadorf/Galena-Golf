@@ -3918,7 +3918,16 @@ function decorFlags(C, grp) {
     fx.fillText(String(C.cups ? ci + 1 : C.idx + 1), 64, 44);
     const fg = new THREE.PlaneGeometry(1.1, .7, 8, 2);
     fg.translate(.55, 0, 0);
-    const flag = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(fc), side: THREE.DoubleSide }));
+    // the cloth has two faces, each lit and drawn on its own so the number reads the right way round from either side: the back face is the same
+    // vertices (shared, so the wave moves both) with the picture's u turned about and the triangles and normals reversed
+    const ftex = new THREE.CanvasTexture(fc), flag = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ map: ftex, side: THREE.FrontSide }));
+    const bg = new THREE.BufferGeometry(), bu = fg.attributes.uv.array.slice(), bn = fg.attributes.normal.array.slice(), bi = Array.from(fg.index.array);
+    for (let i = 0; i < bu.length; i += 2) bu[i] = 1 - bu[i];
+    for (let i = 0; i < bn.length; i++) bn[i] = -bn[i];
+    for (let i = 0; i < bi.length; i += 3) { const t = bi[i + 1]; bi[i + 1] = bi[i + 2]; bi[i + 2] = t; }
+    bg.setAttribute('position', fg.attributes.position); bg.setAttribute('uv', new THREE.BufferAttribute(bu, 2)); bg.setAttribute('normal', new THREE.BufferAttribute(bn, 3)); bg.setIndex(bi);
+    const flagBack = new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ map: ftex, emissive: 0x666666, emissiveMap: ftex, side: THREE.FrontSide }));   // light shines through the cloth
+    flagBack.userData.keep = true; flag.add(flagBack);
     if (C.noCup) flag.scale.setScalar(RANGE_K);
     else if (isDisc()) flag.scale.setScalar(.45);
     flag.position.set(cp.x, cp.y + (isDisc() ? BASKET_HI + .62 : (PIN_H - .38) * (C.noCup ? RANGE_K : 1)), cp.z);
