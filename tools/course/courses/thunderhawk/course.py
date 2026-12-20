@@ -45,3 +45,13 @@ PAINT = ('fairway', 'green', 'tee', 'bunker', 'tee_dot')
 MARKERS = {'w': ('bronze', 0xc0682a), 'y': ('black', 0x26282b), 'b': ('silver', 0xc8ccd2), 'r': ('auburn', 0xa8323c)}
 
 SMOOTH_MORE = True   # build.py low-passes every mapped line and outline (creeks, roads, cart paths; bunkers, tees, fairways, greens, ponds), area kept
+
+# buildings (2026-12-20): every building Overture maps in the detail area, the roof finder for the rest, and no tree or shrub on a roof
+OVERTURE_REACH = 2000     # buildings_overture.py, buildings_lidar.py: every building of the mapped area, not only those along a hole
+OVERTURE_MIN_M2 = 30
+TREES_OFF_BUILDINGS = True    # build.py: a tree or shrub the lidar saw where a building stands was its roof
+ROOF_TRAIN = (-700, 260, 500, 650)   # buildings_detect.py: the houses north of the road across the top, where nearly every roof has a footprint: what the roof finder learns from
+# buildings_lidar.py: roofs Overture lacks, picked by eye from out/buildings_lidar_check_*.png (2026-12-20); the colour classifier's hits (new) and the other lidar
+# candidates were car parks, road markings, gravel, sand and parts of roofs already outlined
+ROOFS_PICKED = [(745, 646), (-590, 645), (499, 642), (557, 642), (-262, 627), (-1013, 602), (941, 475), (1145, 442), (-360, 369), (1146, 366), (122, 355), (-1102, 348),
+                (1143, 234), (1144, -177), (117, -266), (-47, -338), (8, -343), (670, -440), (437, -443), (631, -451), (222, -472), (501, -479), (-72, -427)]

@@ -33,7 +33,7 @@ SPEC = [
     ('broad', (0, 128, 0), 'add broadleaf tree', 'a filled circle as wide as the crown; a big blob is a grove'),
     ('conifer', (0, 128, 128), 'add conifer', 'a filled circle as wide as the crown; a big blob is a stand'),
     ('shrub', (0, 0, 128), 'add shrub', 'a filled circle'),
-    ('inside', (0, 255, 255), 'inside the boundary', 'a filled area: this ground joins the course'),
+    ('inside', (0, 255, 255), 'inside the boundary', 'filled areas: the painted ground REPLACES the boundary'),
     ('outside', (128, 0, 0), 'out of bounds', 'a filled area: this ground becomes out of bounds'),
     ('holeob', (0, 192, 255), 'OB line, one hole', 'a line: out of bounds for the hole it is nearest, on the side away from the hole'),
     ('remove', (255, 0, 0), 'REMOVE', 'a filled area over any object: whole objects only (bunker, pond, tree, building, clump, drain, fence, prop)'),

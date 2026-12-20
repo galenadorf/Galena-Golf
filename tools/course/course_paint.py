@@ -28,7 +28,7 @@ at its end; made by tools/test/caddy_lines.js, run by draw) and the paint key on
         #FF6060  a filled area = a rock-lined drainage hazard, deep rough under it (out/drains_painted.json)
         #80FF00  a filled area = a parking lot (stalls and 8 cars are laid out), #FF0080 a rectangle = a washroom, #C080FF a dot = a porta-potty,
                  #804040 a solid rectangle = a shed, #00FF80 a dot = a signpost (its text is by the nearest hole in out/signs.txt) (these join out/site_props.json)
-        #00FFFF  a filled area = inside the boundary: this ground joins the course (out/boundary.json)
+        #00FFFF  filled areas = THE boundary: the painted ground replaces the old boundary (paint the whole course; out/boundary.json)
         #800000  a filled area = outside the boundary: out of bounds
         #008000  a filled circle = one broadleaf tree as wide as the circle; #008080 a conifer; #000080 a shrub (touching circles are one tree
                  each; a big blob of paint = a grove). Added to out/trees_x_added.json, which build.py reads. REMOVE over an added tree takes it out
@@ -361,16 +361,18 @@ def read(key, share, write, pic=None, stamped=None):
         fair_out = [g for g in getattr(u, 'geoms', [u]) if g.geom_type == 'Polygon']
         notes.append(f'fairway painted: {len(new_fair)} areas, {sum(p.area for p in new_fair):.0f} m2 (fairways_added.json: {len(old_fa)} -> {len(fair_out)} areas)')
     print('\n'.join(notes))
-    # boundary: the current out-of-bounds line, plus the ground painted inside, minus the ground painted outside
+    # boundary: cyan paint REDEFINES it (the painted ground is the course; the old line is not kept), then the ground painted red is taken out of it;
+    # with cyan unpainted, red alone cuts the old line back
+
     bj = os.path.join(OUT, 'boundary.json')
     bnd0 = shape(json.load(open(bj if os.path.exists(bj) else os.path.join(OUT, 'boundary_final.json'))))
     nb = None
     if b_in or b_out:
-        nb = unary_union([bnd0] + b_in)
+        nb = unary_union(b_in) if b_in else bnd0
         if b_out:
             nb = nb.difference(unary_union(b_out))
         nb = max(getattr(nb, 'geoms', [nb]), key=lambda q: q.area).buffer(0).simplify(.5)
-        print(f'boundary: {bnd0.area / 1e4:.1f} ha -> {nb.area / 1e4:.1f} ha ({len(b_in)} areas in, {len(b_out)} out)')
+        print(f'boundary: {bnd0.area / 1e4:.1f} ha -> {nb.area / 1e4:.1f} ha ({len(b_in)} areas in{" (redefined)" if b_in else ""}, {len(b_out)} out)')
     if not write:
         print('(report only: nothing written; add --write)')
         return

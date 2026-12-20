@@ -82,3 +82,14 @@ EXTRA_PROPS = [
     ('cartgarage', -531.7, -186.7, 190.8, 35.0, 7.0, ''),
     ('cartgarage', -520.3, -184.5, 10.8, 35.0, 7.0, ''),
 ]
+
+# buildings (2026-12-20): every building Overture maps in the detail area, the roof finder for the rest, and no tree or shrub on a roof
+OVERTURE_REACH = 2000     # buildings_overture.py, buildings_lidar.py: every building of the mapped area, not only those along a hole
+OVERTURE_MIN_M2 = 30
+TREES_OFF_BUILDINGS = True    # build.py: a tree or shrub the lidar saw where a building stands was its roof
+ROOF_TRAIN = (-640, -120, 320, 260)   # buildings_detect.py: the housing strip along the road through the middle, where nearly every roof has a footprint: what the roof finder learns from
+# buildings_lidar.py: roofs Overture lacks, picked by eye from out/buildings_lidar_check_*.png and 4 px/m crops (2026-12-20); the colour classifier's hits and the other
+# lidar candidates were field stubble, dirt, car parks, drives and fairway. A house east of the road (55, 149) and the pavilion by the clubhouse (-578, -214).
+ROOFS_PICKED = []
+ROOFS_TRACED = [[(58.1, 170), (70, 168.8), (73.1, 149.6), (68.1, 146), (58.1, 146.3), (48.8, 148.4), (48.8, 152.1), (51.9, 157.8), (58.8, 161.5)],
+                [(-582, -218), (-574, -218), (-574, -210), (-582, -210)]]
