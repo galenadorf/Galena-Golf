@@ -961,6 +961,13 @@ def load_features():
         F['bunker'] = [f for f in F['bunker'] if f not in gone]
         if len(gone) > 1 or (not gone and not os.path.exists(bpn)):
             print(f'BUNKERS_DROP {at}: {len(gone)} bunkers dropped')
+    for ring in getattr(course, 'BUNKER_CUTS', []):   # course.BUNKER_CUTS = [[(e, n), ...]]: sand is taken out of every bunker inside the polygon (Maxwelton: the sand painted up
+        # the lidar's smoothed ramp past a retaining wall, which scene.tieWalls then stands on); a bunker that falls apart keeps its largest piece
+        cut, hit = Polygon(ring), 0
+        for f in F['bunker']:
+            if f['poly'].intersects(cut):
+                q = f['poly'].difference(cut); f['poly'] = max(getattr(q, 'geoms', [q]), key=lambda g: g.area); hit += 1
+        print(f'BUNKER_CUTS: {hit} bunkers trimmed')
     tpn = os.path.join(OUT, 'tees_painted.json')  # hand-edited tee boxes (tee_boxes_paint.py) replace the OSM ones
     if os.path.exists(tpn):
         F['tee'] = [dict(poly=shape(g), tags={'painted': 'yes'}) for g in json.load(open(tpn))]

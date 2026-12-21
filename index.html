@@ -1293,7 +1293,7 @@ function simulateShot(C, o) {
   }
   const swA = C.swirl || 0;
   let mode = o.putt ? 1 : 0; // 0 air, 1 roll
-  let t = 0, step = 0, bounces = 0, bite = 1, pinHit = false, lastTree = -1, lastTreeT = -9, drops = 0;
+  let t = 0, step = 0, bounces = 0, bite = 1, pinHit = false, lastTree = -1, lastTreeT = -9, drops = 0, bid = -1;
   const fr = [t, x, y, z, mode], ev = [];
   let apex = y, land = null, lastDry = [x, z], res = { holed: false, water: false, ob: false };
   const sx = x, sz = z;
@@ -1468,10 +1468,10 @@ function simulateShot(C, o) {
       const nvx = vx + ax * dt, nvz = vz + az * dt;
       if (nvx * vx + nvz * vz < 0 && slopeA < mu * GRAV) { vx = 0; vz = 0; } else { vx = nvx; vz = nvz; }
       x += vx * dt; z += vz * dt; y = C.h(x, z);
-      if (C.treeHit && !o.noTrees && sp > .05 && C.treeHit(x, y + .25, z, true) >= 0 && HIT.kind === 'board') {
+      if (C.treeHit && !o.noTrees && sp > .05 && (bid = C.treeHit(x, y + .25, z, true)) >= 0 && HIT.kind === 'board') {
         // rolling into a scoreboard's post: back off it at 60 % of its pace
         const vn = vx * HIT.nx + vz * HIT.nz; if (vn < 0) { vx -= 2 * vn * HIT.nx; vz -= 2 * vn * HIT.nz; } vx *= .6; vz *= .6; x = HIT.px; z = HIT.pz; y = C.h(x, z);
-        if (t - lastTreeT > .25) { ev.push({ t, type: 'tree', x, y, z, s: sp, id: 400004, board: true }); lastTreeT = t; }
+        if (t - lastTreeT > .25) { ev.push({ t, type: 'tree', x, y, z, s: sp, id: bid, board: true }); lastTreeT = t; }
       } else if (C.treeHit && !o.noTrees && sp > .05 && C.treeHit(x, y + .25, z, (x - sx) ** 2 + (z - sz) ** 2 < 4) >= 0 && HIT.kind === 'trunk') {
         // rolling into a trunk: it bounces back off it at 85 % of its pace
         let nx = x - HIT.x, nz = z - HIT.z; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
@@ -2486,6 +2486,7 @@ function makeRealCourse(idx, pin) {
   rcWater(M);
   rcRelief(M);
   rcBunkers(M);
+  rcTerraces(M, idx);   // scene.tieWalls: the ground behind a retaining wall levelled up to its top (after the bunker dig, whose lip would raise it)
   rcQueries(C, M, idx, H0);
   rcCup(C, M, idx, H0, pin);
   rcStart(C, M, def, H0);
@@ -2779,6 +2780,30 @@ function rcRelief(M) {
         const iu = u | 0, iv = v | 0, fu = u - iu, fv = v - iv, k = iv * RL.w + iu, A = RL.a;
         Hg[j * w + i] += ((A[k] * (1 - fu) + A[k + 1] * fu) * (1 - fv) + (A[k + RL.w] * (1 - fu) + A[k + RL.w + 1] * fu) * fv) * (1 - GM[j * w + i]);
       }
+    }
+  }
+}
+// the ground behind a retaining wall (scene.tieWalls with topAt): the strip from the wall back to `depth` m (default 6.5, to the 4th tee box at Maxwelton) is brought up level with the
+// ground at topAt, so the wall's flat top meets the grass there; it eases into the ground over 2.5 m past each end of the wall and over the strip's last 2 m. The 2.4 m in front of the wall is set `face` m under the top (the lidar's height of the wall), else to the bunker's floor there. After the bunkers are dug.
+function rcTerraces(M, idx) {
+  const { loc, res, x0, z0, w, h, Hg } = M;
+  for (const wl of (RDC.scene.tieWalls || [])) {
+    if (!wl.topAt || !wl.holes.includes(idx + 1)) continue;
+    const xz = p => { const q = loc(p[0], p[1]); return [q[0], -q[1]]; }, A = xz(wl.pts[0]), B = xz(wl.pts[wl.pts.length - 1]), T = xz(wl.topAt), D = wl.depth || 6.5;
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L; let nx = -uz, nz = ux; if ((T[0] - A[0]) * nx + (T[1] - A[1]) * nz < 0) { nx = -nx; nz = -nz; }
+    const FD = 2.4, floorAt = s => { const fx = A[0] + ux * s - nx * FD, fz = A[1] + uz * s - nz * FD; return Hg[Math.round((fz - z0) / res) * w + Math.round((fx - x0) / res)]; };   // (the floor 2.4 m out from the wall)
+    const ti = Math.round((T[0] - x0) / res), tj = Math.round((T[1] - z0) / res), topY = Hg[tj * w + ti], ext = 2.5;
+    const i0 = Math.max(0, Math.floor((Math.min(A[0], B[0]) - D - ext - x0) / res)), i1 = Math.min(w - 1, Math.ceil((Math.max(A[0], B[0]) + D + ext - x0) / res));
+    const j0 = Math.max(0, Math.floor((Math.min(A[1], B[1]) - D - ext - z0) / res)), j1 = Math.min(h - 1, Math.ceil((Math.max(A[1], B[1]) + D + ext - z0) / res));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const X = x0 + i * res, Z = z0 + j * res, dx = X - A[0], dz = Z - A[1], s = dx * ux + dz * uz, v = dx * nx + dz * nz;
+      if (v < -FD || v > D) continue;
+      const ws = s < 0 ? 1 - smooth(0, ext, -s) : s > L ? 1 - smooth(0, ext, s - L) : 1, wv = v > D - 2 ? 1 - smooth(0, 2, v - (D - 2)) : 1, k = j * w + i;
+      if (v < 0) {   // in front: the floor right up to the face (`face` m under the top, else the bunker's own), eased into the bunker's floor over the outer 1 m
+        if (v < -.4) { const wf = v < 1 - FD ? smooth(0, 1, v + FD) : 1; Hg[k] += ((wl.face ? topY - wl.face : floorAt(s)) - Hg[k]) * ws * wf; }
+        continue;
+      }
+      Hg[k] += (topY - Hg[k]) * ws * wv;
     }
   }
 }
@@ -4175,6 +4200,7 @@ function decorGrounds(C, grp) {
   buildProps(C, grp);
   realBuildingMeshes(C, grp);
   SC.buildScene(C, grp); // the course's own scenery (scenes/<key>.js: Augusta's grounds, the Masters dressing and its scoreboards)
+  buildTieWalls(C, grp);   // scene.tieWalls: railroad-tie retaining walls (Maxwelton 3 and 4), solid like the boards
   if (C.boards) boardColliders(C);
   realSiteMeshes(C, grp);
   realRanges(C, grp);
@@ -5392,6 +5418,52 @@ function buildClubhouseMN(C, grp, b, ch) {
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.0, 6, 1), new THREE.MeshLambertMaterial({ map: flagTexture(), side: THREE.DoubleSide })); fl.geometry.translate(.95, 0, 0);
     fl.position.set(cx, groundY(cx, cz) + 10.2, cz); fl.rotation.y = -1.2; fl.castShadow = false; grp.add(fl);
   }
+}
+// railroad-tie retaining walls (scene.tieWalls: [{holes: [3, 4], pts: [[e, n], ...], t}]; Maxwelton's behind the bunker beside the 4th tee). The wall stands on the line, its
+// front on the low side: its foot is the ground there (the bunker's floor) and its top the high side's ground plus a cap, so its height follows the lidar's step (about 1.1 m
+// at Maxwelton). Courses of 7 in ties laid flat, 8 ft (2.44 m) long and staggered, dark creosote brown, a rebar spike in each, and a cap tie on top. Each 2.4 m piece is a solid box for
+// the ball (C.boards, bounced off like a board; with `topAt: [e, n]` the top is flat, level with the ground at that spot (the 4th tee box); id 400005 thuds instead of clanging); a piece lower than .35 m is left out.
+const TIE_COL = [0x3a2c22, 0x45342a, 0x30241c, 0x4e3c2f, 0x2f2620, 0x574636];
+function buildTieWalls(C, grp) {
+  const list = (RDC.scene.tieWalls || []).filter(w => w.holes.includes(G.hole + 1) && !G.pg);
+  if (!list.length) return;
+  const parts = [], rw = mulberry32(C.def.seed + 5151), TH = .178, B = C.boards || (C.boards = []);
+  C.colNames = C.colNames || {}; C.colNames[400005] = 'Thud! Off the railroad ties';
+  for (const w of list) {
+    const P = w.pts.map(p => { const q = C.loc(p[0], p[1]); return [q[0], -q[1]]; }), t = w.t || .22, cap = w.cap == null ? .2 : w.cap, TQ = w.topAt && C.loc(w.topAt[0], w.topAt[1]), topY = TQ ? C.h(TQ[0], -TQ[1]) : null;   // topAt: a flat top at the ground of that spot (the 4th tee)
+    for (let i = 1; i < P.length; i++) {
+      const [x0, z0] = P[i - 1], [x1, z1] = P[i], L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, ry = Math.atan2(-uz, ux), nx = -uz, nz = ux;
+      const np = Math.max(1, Math.round(L / 2.4)), TL = 2.44, OFF = [0, .5, .25, .75];   // ties 8 ft; each course's joints start TL * OFF[c % 4] along: no two within four courses share a seam
+      const prof = s0 => {   // the wall's foot, top and front side at s0 along the segment
+        const x = x0 + ux * s0, z = z0 + uz * s0, a = groundY(x + nx * 1.4, z + nz * 1.4), b = groundY(x - nx * 1.4, z - nz * 1.4), lo = Math.min(a, b), hi = Math.max(a, b);
+        const top = topY != null ? topY : hi + cap;
+        return { x, z, fs: a < b ? 1 : -1, base: lo - .12, top, hgt: top - lo + .12 };
+      };
+      let foot = 1e9; for (let s0 = 0; s0 <= L; s0 += .5) foot = Math.min(foot, prof(s0).base);   // one foot for the whole wall: where the ground is higher the lower ties are buried
+      for (let m = 0; m < np; m++) {   // the solid pieces the ball meets
+        const q = prof((m + .5) * L / np); if (q.hgt < .47) continue;
+        B.push({ x: q.x, z: q.z, c: Math.cos(ry), s: Math.sin(ry), hw: L / np / 2, hd: t / 2 + .05, y0: q.base, y1: q.top, t: 400005 });
+      }
+      for (let c = 0; c < 10; c++) {   // courses from the top to the foot, laid in one running bond along the whole segment (ties cut only where the wall ends)
+        const E = [0]; for (let j = 0, sm = OFF[c % 4] * TL; sm < L - .05; j++, sm = (j + OFF[c % 4]) * TL) if (sm > .05) E.push(sm); E.push(L);
+        for (let k = 1; k < E.length; k++) {
+          const a0 = E[k - 1], end = E[k];
+          if (end - a0 < .15) continue;
+          const mid = (a0 + end) / 2, q = prof(mid), y1 = q.top - c * TH, y0 = Math.max(y1 - TH, foot);   // (courses of one tie height laid from the top down: the part course is the buried bottom one)
+          if (q.hgt >= .47 && y1 - y0 > .06) {
+            const yy = (y0 + y1) / 2, ch = y1 - y0;
+            parts.push(lbx(end - a0 - .02, ch - .018, t, q.x, yy, q.z, TIE_COL[(rw() * TIE_COL.length) | 0], 0, ry, 0));
+            if (end - a0 > 1 && ch > .15) for (const e of [a0 + .25, end - .25]) {   // a rebar spike head near each end, on the front face
+              parts.push(lbx(.05, .05, .02, x0 + ux * e + nx * q.fs * (t / 2 + .005), yy, z0 + uz * e + nz * q.fs * (t / 2 + .005), 0x16120f, 0, ry, 0));
+            }
+          }
+        }
+      }
+    }
+  }
+  if (!parts.length) return;
+  const mesh = new THREE.Mesh(mergeParts(parts), new THREE.MeshLambertMaterial({ vertexColors: true }));
+  mesh.castShadow = true; mesh.receiveShadow = true; grp.add(mesh);
 }
 // the leader boards (Augusta): solid steel. A ball inside a board's or post's box is pushed back out through the nearest face (HIT.n*, HIT.p*) and
 // bounces off it ('board' in simulateShot), with a clang (SFX.clang)
@@ -11573,7 +11645,11 @@ function updateFlight(dt) {
     }
     else if (e.type === 'tree') {
       const wall = e.id >= 100000;
-      if (e.board) {
+      if (e.board && e.id === 400005) {
+        SFX.tree();
+        readoutNote((G.C.colNames && G.C.colNames[e.id]) || 'Thud! Off the railroad ties', 'bad');
+        burst(e.x, e.y, e.z, 0, 0, [0x3a2c22, 0x574636, 0x8a7a66], 10, 1.4, 1);
+      } else if (e.board) {
         SFX.clang(e.s);
         SC.crowdGasp();
         readoutNote((G.C.colNames && G.C.colNames[e.id]) || 'Clang! Off the scoreboard', 'bad');

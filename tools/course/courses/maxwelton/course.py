@@ -54,3 +54,7 @@ MARKERS = {'w': ('green', 0x2e8b3d), 'y': ('gold', 0xd9b23a), 'b': ('blue', 0x2f
 
 # OSM maps 7 of the fairways as ways and the rest as multipolygon relations (golf=fairway): osm.py reads those relations too
 OSM_GOLF_RELATIONS = True
+
+# hole 3's greenside bunker has a railroad-tie retaining wall along its back, against the 4th tee (courses.json scene.tieWalls; the lidar's step there is about 1.1 m).
+# The painted bunker runs 2.5 m past the wall up the lidar's smoothed ramp, so the sand north of the wall's line is cut away (the wall runs (171, 381.5) to (184.3, 383.21), the whole width of the sand along it, inside it at both ends (the game's sand along the line, 0.4 m in front, runs 2.0 to 15.0 m of the way from (169.5, 381.3) to (186.5, 383.5): tools/test/tiewall_probe.js), and the cut is the same line carried on both ways, 0.3 m south of it, which leaves the rendered sand ending at the ties' front face, no grass between).
+BUNKER_CUTS = [[(160, 379.9), (192, 384.0), (192, 395), (160, 395)]]
