@@ -391,7 +391,7 @@ OBJECTS
 White-tailed deer (`scene.deer` = .4) and squirrels (3 per hole): as at Stonehenge.
 Highway with an 18-wheeler and 4 cars: WI 57, which runs diagonally through the middle of the course.
 Side roads (out of bounds, looks only, no traffic): every OSM road near a hole (County Trunk E along the north edge).
-A railroad-tie retaining wall (`scene.tieWalls`, 2026-12-20) along the back of the bunker at hole 3's green, against the 4th tee: about 0.95 m (3 ft) high (the lidar's height), 13 m long, its top flat and level with the 4th tee box,
+A railroad-tie retaining wall (`scene.tieWalls`, 2026-12-20) along the back of the bunker at hole 3's green, against the 4th tee: about 0.95 m (3 ft) high (the lidar's height), 13 m long, its top flat and level with the 4th tee box, the turf behind it coming up so only the top edge shows from the tee,
   five and a bit courses of 8 ft dark creosote ties in a running bond (no joints line up) with spike heads; solid (a ball bounces off it: "Thud! Off the railroad ties", the tree thud). The sand stops at the wall.
 NOT here: turkeys, gopher, banner plane, clubhouse model, parked carts, moving cart, hot dog, fountain, signs, songs.
 

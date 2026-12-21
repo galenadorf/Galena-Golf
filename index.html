@@ -3069,7 +3069,7 @@ function buildRealHole(C, grp) {
   for (let t = 0; t < q; t += 3) { const a = index[t], b = index[t + 1], c = index[t + 2]; if (nearCup(a) || nearCup(b) || nearCup(c)) near.push(a, b, c); else { index[nf++] = a; index[nf++] = b; index[nf++] = c; } }
   index.set(near, nf);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); g.computeVertexNormals();
-  const tm = realTerrainMat(C); g.addGroup(0, nf, 0); g.addGroup(nf, near.length, 1);
+  const tm = realTerrainMat(C); W.tmat = tm; g.addGroup(0, nf, 0); g.addGroup(nf, near.length, 1);
   const terrain = new THREE.Mesh(g, [tm, tm.userData.cutMat]);
   terrain.receiveShadow = true; terrain.userData.keep = true; grp.add(terrain);
   buildRealWater(C, grp);
@@ -5424,6 +5424,35 @@ function buildClubhouseMN(C, grp, b, ch) {
 // at Maxwelton). Courses of 7 in ties laid flat, 8 ft (2.44 m) long and staggered, dark creosote brown, a rebar spike in each, and a cap tie on top. Each 2.4 m piece is a solid box for
 // the ball (C.boards, bounced off like a board; with `topAt: [e, n]` the top is flat, level with the ground at that spot (the 4th tee box); id 400005 thuds instead of clanging); a piece lower than .35 m is left out.
 const TIE_COL = [0x3a2c22, 0x45342a, 0x30241c, 0x4e3c2f, 0x2f2620, 0x574636];
+// The turf behind a wall with topAt: the 1.25 m lattice (rcTerraces) leaves a ramp down to the floor there, which showed the back of the ties from the tee.
+// A strip of ground at `y`, from the ties back to where the lattice is level again, drawn with the terrain's own material (it colours by world position)
+// and laid over C.h and groundY as a bridge deck is (addDecks), so a ball lies on it.
+const TIE_PROUD = .03, TURF_V = [.08, .3, .6, 1, 1.4, 1.8], TURF_END = .6;
+function tieTurf(C, grp, A, B, T, y) {
+  const L = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L; let nx = -uz, nz = ux;
+  if ((T[0] - A[0]) * nx + (T[1] - A[1]) * nz < 0) { nx = -nx; nz = -nz; }
+  const h0 = C.h, grad0 = C.grad, dy0 = C.deckY, V1 = TURF_V[TURF_V.length - 1];
+  const lift = (x, z, g) => {   // g: the ground without the strip; past the wall's ends it falls away over TURF_END, and back to the ground at its front edge
+    const s = (x - A[0]) * ux + (z - A[1]) * uz, v = (x - A[0]) * nx + (z - A[1]) * nz, out = Math.max(-s, s - L, 0);
+    return v < TURF_V[0] - .005 || v > V1 || out > TURF_END || g >= y ? null : g + (y - g) * (1 - out / TURF_END) * (out ? clamp((v - TURF_V[0]) * TURF_END / out, 0, 1) : 1);
+  };
+  const ns = Math.ceil((L + 2 * TURF_END) / .3), m = TURF_V.length, pos = [], idx = [];
+  for (let i = 0; i <= ns; i++) for (const v of TURF_V) {
+    const s = -TURF_END + (L + 2 * TURF_END) * i / ns, x = A[0] + ux * s + nx * v, z = A[1] + uz * s + nz * v, g = facetY(x, z), up = lift(x, z, g);
+    pos.push(x, (up == null ? g : up) + .004, z);
+  }
+  const flip = ux * nz - uz * nx < 0;   // (the faces wound to look up whichever way the wall runs)
+  for (let i = 0; i < ns; i++) for (let j = 0; j < m - 1; j++) {
+    const a = i * m + j, b = a + m;
+    if (flip) idx.push(a, b, a + 1, a + 1, b, b + 1); else idx.push(a, a + 1, b, a + 1, b + 1, b);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((p, k) => +(k % 3 === 1)), 3));   // (lit as level ground: the tapers at the ends would catch the sun)
+  const mesh = new THREE.Mesh(g, W.tmat); mesh.receiveShadow = true; mesh.userData.keep = true; grp.add(mesh);
+  C.h = (x, z) => { const g0 = h0(x, z), up = lift(x, z, g0); return up == null ? g0 : up; };
+  C.grad = (x, z, o) => { if (lift(x, z, h0(x, z)) == null) return grad0(x, z, o); o[0] = o[1] = 0; return o; };
+  C.deckY = (x, z) => { const d = dy0 ? dy0(x, z) : null; if (d != null) return d; return lift(x, z, facetY(x, z)); };   // (the drawn facets are coarser than C.h, so judged on their own)
+}
 function buildTieWalls(C, grp) {
   const list = (RDC.scene.tieWalls || []).filter(w => w.holes.includes(G.hole + 1) && !G.pg);
   if (!list.length) return;
@@ -5431,6 +5460,7 @@ function buildTieWalls(C, grp) {
   C.colNames = C.colNames || {}; C.colNames[400005] = 'Thud! Off the railroad ties';
   for (const w of list) {
     const P = w.pts.map(p => { const q = C.loc(p[0], p[1]); return [q[0], -q[1]]; }), t = w.t || .22, cap = w.cap == null ? .2 : w.cap, TQ = w.topAt && C.loc(w.topAt[0], w.topAt[1]), topY = TQ ? C.h(TQ[0], -TQ[1]) : null;   // topAt: a flat top at the ground of that spot (the 4th tee)
+    if (TQ) tieTurf(C, grp, P[0], P[P.length - 1], [TQ[0], -TQ[1]], topY - TIE_PROUD);
     for (let i = 1; i < P.length; i++) {
       const [x0, z0] = P[i - 1], [x1, z1] = P[i], L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, ry = Math.atan2(-uz, ux), nx = -uz, nz = ux;
       const np = Math.max(1, Math.round(L / 2.4)), TL = 2.44, OFF = [0, .5, .25, .75];   // ties 8 ft; each course's joints start TL * OFF[c % 4] along: no two within four courses share a seam
@@ -6715,6 +6745,9 @@ function _triY(g, a, b, c, x, z) {
 const _gyOff = [0, -1, 1];
 function groundY(x, z) {
   const dk = G.C && G.C.deckY; if (dk) { const y = dk(x, z); if (y != null) return y; }   // (on a bridge deck: addDecks)
+  return facetY(x, z);
+}
+function facetY(x, z) {   // the terrain mesh alone, without what is laid over it
   const g = W.tgrid; if (!g) return G.C.h(x, z);
   const i0 = _bsearch(g.xs, x), j0 = _bsearch(g.zs, z), nx = g.nx;
   for (let dj = 0; dj < 3; dj++) for (let di = 0; di < 3; di++) {
