@@ -9973,12 +9973,12 @@ function fartSwing() {
 // ---- Woodbine hole 14's outhouse (sounds/outhouse.mp3, 11 s): on the tee shot there it plays with OUTHOUSE_ODDS (25 %), in place of a fart ----
 // It rides on fartSwing (the same moment, the start of the backswing): the roll is made once for the hole's tee shot, a swing that cannot play it (sound off, the
 // recording not loaded yet) leaves it due for the next swing from the tee, and when it plays a fart that was due on that swing is spent. Cartoon green fumes
-// (makeFumes) rise from the porta-potty ahead and to the right of the tee for as long as it sounds. A registered admin device gets it every time (testing).
-const OUTHOUSE_ODDS = .25, OUT = { hole: -1, due: false, done: false, ld: false };
+// (makeFumes) rise from the porta-potty ahead and to the right of the tee for as long as it sounds. Andy (player P005, OUTHOUSE_ALWAYS) gets it every time.
+const OUTHOUSE_ODDS = .25, OUTHOUSE_ALWAYS = 'P005', OUT = { hole: -1, due: false, done: false, ld: false };
 const outhouseHole = () => COURSE.key === 'woodbine' && G.hole === 13 && !G.pg;
 function outhouseSwing() {
   if (!outhouseHole() || !G.teed || G.strokes !== 0) return false;
-  if (G.hole !== OUT.hole) { OUT.hole = G.hole; OUT.due = isAdmin() || Math.random() < OUTHOUSE_ODDS; OUT.done = false; OUT.ld = false; }
+  if (G.hole !== OUT.hole) { OUT.hole = G.hole; OUT.due = (isReg() && PID.reg.pid === OUTHOUSE_ALWAYS) || Math.random() < OUTHOUSE_ODDS; OUT.done = false; OUT.ld = false; }
   if (!OUT.due || OUT.done || !settings.sound || document.hidden || !SND.s_outhouse || !play('s_outhouse', 1, 1)) return false;
   OUT.done = true; delete SND.s_outhouse;
   const L = W.life, b = L && L.C === G.C && realProps(G.C).find(q => q.k === 'potty');
@@ -14571,11 +14571,12 @@ function openBoard(key) {
 // the top of the swing zone (screen y)
 const zoneY = () => VH() * (VH() > window.innerWidth ? .42 : .34);
 // ---- TEMPORARY touch log (admin devices only; Settings > Touch log): why a thumb was ignored, dropped or cancelled, a line per swing, and long
-// frames with a thumb down. Added to track down lost touches on a phone with High graphics; remove with its row once that is settled.
+// frames with a thumb down. Added to track down lost touches on a phone with High graphics. Switched off: set TLOG_ON to true to use it again.
+const TLOG_ON = false;
 const TLOG = { lines: lsGet('ssg-touchlog', []), blind: new Map(), tr: new Map(), sw: null, frameT: 0, liftT: 0, save: 0 };
 const TLOG_MAX = 200, TLOG_GAP = 120; // lines kept; a frame longer than this (ms) with a thumb down is noted
 function tlog(msg) {
-  if (!isAdmin()) return;
+  if (!TLOG_ON || !isAdmin()) return;
   const at = new Date().toTimeString().slice(0, 8), gfx = HX ? 'High' : 'Std';
   TLOG.lines.push(`${at} ${COURSE.key} ${G.hole + 1} ${gfx} ${msg}`);
   if (TLOG.lines.length > TLOG_MAX) TLOG.lines.splice(0, TLOG.lines.length - TLOG_MAX);
@@ -14679,10 +14680,11 @@ function tlogFrame(now) {
   if (gap > TLOG_GAP) tlog(`long frame ${Math.round(gap)} ms, ${swingState()}`);
 }
 function tlogFill() {
-  $('tlogRow').hidden = $('tlogTxt').hidden = !isAdmin();
+  $('tlogRow').hidden = $('tlogTxt').hidden = !TLOG_ON || !isAdmin();
   $('tlogTxt').textContent = TLOG.lines.slice(-30).reverse().join('\n') || 'Nothing logged yet.';
 }
 function tlogInit() {
+  if (!TLOG_ON) return;
   const btn = $('tlogCopy'),
     say = t => {
       btn.textContent = t;

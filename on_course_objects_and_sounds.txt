@@ -262,7 +262,7 @@ SOUNDS
   - Golf cart radio, "Around the World" (sounds/cartmusic.mp3), only when the moving cart appears (2.84% per par 4/5 hole with a path both sides, see Objects): starts when it sets off and plays from the cart until the next hole, looping. Loud within 20 m, fading with distance to nothing by 280 m, duller far away and panned to the side the cart is on. Scaled by Song volume; silent at Off.
   - Banner plane drone: a recording of a small plane (sounds/plane.mp3, about 6 s) once per flyby, when the plane starts its pass and the camera is within 260 m.
   - Ball hits: gobble (a turkey: two phrases of warbling chirps, synthesised), squeak (gopher or hot dog), thunk (the plane, a golf cart).
-  - The outhouse (sounds/outhouse.mp3, 11 s): on the tee shot of hole 14, 25% of the time (a registered admin device: every time, for testing), at the start of the backswing, in place of a
+  - The outhouse (sounds/outhouse.mp3, 11 s): on the tee shot of hole 14, 25% of the time (Andy, player P005: every time), at the start of the backswing, in place of a
     fart: if a fart was due on that swing it is spent. Rolled once per hole; if the sound is off or the recording is not loaded yet it stays due for the next swing from the tee (it is
     loaded only on that hole). Not on a later stroke, not in the practice green or range. The porta-potty's fumes (see Buildings and props) play with it.
   - Plus all of GLOBAL: strikes, landings, trees, water, cup, interface blips, birdsong (not on hole 7), rainbow jingle, the rare unseen sound.
