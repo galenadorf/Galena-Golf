@@ -4210,7 +4210,6 @@ function decorGrounds(C, grp) {
   realBuildingMeshes(C, grp);
   SC.buildScene(C, grp); // the course's own scenery (scenes/<key>.js: Augusta's grounds, the Masters dressing and its scoreboards)
   buildTieWalls(C, grp);   // scene.tieWalls: railroad-tie retaining walls (Maxwelton 3 and 4), solid like the boards
-  buildMulch(C, grp);
   if (C.boards) boardColliders(C);
   realSiteMeshes(C, grp);
   realRanges(C, grp);
@@ -5462,57 +5461,6 @@ function tieTurf(C, grp, A, B, T, y) {
   C.h = (x, z) => { const g0 = h0(x, z), up = lift(x, z, g0); return up == null ? g0 : up; };
   C.grad = (x, z, o) => { if (lift(x, z, h0(x, z)) == null) return grad0(x, z, o); o[0] = o[1] = 0; return o; };
   C.deckY = (x, z) => { const d = dy0 ? dy0(x, z) : null; if (d != null) return d; return lift(x, z, facetY(x, z)); };   // (the drawn facets are coarser than C.h, so judged on their own)
-}
-// scene.mulch ([{hole, at: [e, n], r}]): a ring of wood-chip mulch round a tree's trunk, laid on the drawn ground with a ragged edge. A look only:
-// the lie there is whatever the ground under it is.
-const MULCH_LIFT = .025;
-function buildMulch(C, grp) {
-  const list = (RDC.scene.mulch || []).filter(m => m.hole === G.hole + 1 && !G.pg);
-  for (const m of list) {
-    const q = C.loc(m.at[0], m.at[1]), cx = q[0], cz = -q[1], rm = mulberry32(C.def.seed + 6161);
-    const n = 256, h = n / 2, cv = document.createElement('canvas'), g = cv.getContext('2d');
-    cv.width = cv.height = n;
-    {
-      g.fillStyle = '#4e3524';
-      g.beginPath();
-      for (let i = 0; i <= 64; i++) {
-        const a = (i / 64) * TAU, k = h * (.93 + .06 * rm());
-        g.lineTo(h + Math.cos(a) * k, h + Math.sin(a) * k);
-      }
-      g.fill();
-      g.globalCompositeOperation = 'source-atop'; // the chips stay inside the ring
-      for (let i = 0; i < 1500; i++) {
-        g.fillStyle = ['#6e4c31', '#35241a', '#855f3d', '#5b3f2a'][(rm() * 4) | 0];
-        g.save();
-        g.translate(rm() * n, rm() * n);
-        g.rotate(rm() * TAU);
-        g.fillRect(-5, -2, 6 + rm() * 7, 3 + rm() * 2);
-        g.restore();
-      }
-    }
-    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
-    const NR = 6, NA = 40, pos = [], uv = [], idx = [];
-    for (let j = 0; j <= NR; j++)
-      for (let i = 0; i <= NA; i++) {
-        const a = (i / NA) * TAU, k = j / NR, x = cx + Math.cos(a) * m.r * k, z = cz + Math.sin(a) * m.r * k;
-        pos.push(x, groundY(x, z) + MULCH_LIFT, z);
-        uv.push(.5 + Math.cos(a) * k * .5, .5 - Math.sin(a) * k * .5);
-        if (i < NA && j < NR) {
-          const o = j * (NA + 1) + i;
-          idx.push(o, o + 1, o + NA + 1, o + 1, o + NA + 2, o + NA + 1);
-        }
-      }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    const mat = new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.receiveShadow = true;
-    mesh.renderOrder = 1;
-    grp.add(mesh);
-  }
 }
 function buildTieWalls(C, grp) {
   const list = (RDC.scene.tieWalls || []).filter(w => w.holes.includes(G.hole + 1) && !G.pg);
