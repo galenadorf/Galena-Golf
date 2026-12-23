@@ -1105,7 +1105,8 @@ SURF[S.PATH] = { name: 'Cart path', hard: true, k: .004, e: .8, keep: .86, spinS
 // it bounces, how much pace it keeps and how far it runs out, by the same factors on each (the putting power line and read use the same surfaces, so they
 // follow it). Each hole takes the weather of the moment it starts (from the clock, see wxClock); cart paths and the flight are unaffected.
 const WEATHERS = [
-  { id: 'dry', name: 'Dry', note: 'Firm, fast ground and greens', mu: .72, k: .8, keep: 1.14, e: 1.12 },
+  // (fair: the tee and fairway's own factors. With the ground's, a dry drive ran 57 yd on the flat and near 90 downhill)
+  { id: 'dry', name: 'Dry', note: 'Firm, fast ground and greens', mu: .72, k: .8, keep: 1.14, e: 1.12, fair: { mu: .86, k: .9, keep: 1.07, e: 1.06 } },
   { id: 'fine', name: 'Fine', note: 'Normal ground', mu: 1, k: 1, keep: 1, e: 1 },
   { id: 'damp', name: 'Damp', note: 'Soft ground, slower greens', mu: 1.4, k: 1.2, keep: .84, e: .86 },
   { id: 'rain', name: 'Rain', note: 'Wet ground, slow greens, ball plugs', mu: 1.9, k: 1.4, keep: .68, e: .68 }
@@ -1114,7 +1115,11 @@ const WX_GROUND = [S.TEE, S.FAIR, S.FIRST, S.ROUGH, S.DEEP, S.FRINGE, S.GREEN, S
 let WX = WEATHERS[1], SURF_WX = SURF;   // SURF_WX: the surfaces as the weather in play leaves them (simulateShot reads these)
 function setWeather(w) {
   WX = w;
-  SURF_WX = w.id === 'fine' ? SURF : SURF.map((f, i) => WX_GROUND.includes(i) ? Object.assign({}, f, { mu: f.mu * w.mu, k: f.k * w.k, keep: Math.min(.95, f.keep * w.keep), e: f.e * w.e }) : f);
+  SURF_WX = w.id === 'fine' ? SURF : SURF.map((f, i) => {
+    if (!WX_GROUND.includes(i)) return f;
+    const k = (w.fair && (i === S.TEE || i === S.FAIR) && w.fair) || w;
+    return Object.assign({}, f, { mu: f.mu * k.mu, k: f.k * k.k, keep: Math.min(.95, f.keep * k.keep), e: f.e * k.e });
+  });
 }
 // The sky follows the clock, per course: a smooth noise curve over time, seeded by the course key, so every player on a course (solo, practice, a multiplayer room)
 // sees the same weather at the same moment and restarting a hole or a round changes nothing. The curve is slow (WX_CELL: spells of 1-2 hours) and the weather is
