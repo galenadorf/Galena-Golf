@@ -14567,7 +14567,7 @@ function openBoard(key) {
 const zoneY = () => VH() * (VH() > window.innerWidth ? .42 : .34);
 // ---- TEMPORARY touch log (admin devices only; Settings > Touch log): why a thumb was ignored, dropped or cancelled, a line per swing, and long
 // frames with a thumb down. Added to track down lost touches on a phone with High graphics; remove with its row once that is settled.
-const TLOG = { lines: lsGet('ssg-touchlog', []), blind: new Map(), sw: null, frameT: 0, save: 0 };
+const TLOG = { lines: lsGet('ssg-touchlog', []), blind: new Map(), tr: new Map(), sw: null, frameT: 0, liftT: 0, save: 0 };
 const TLOG_MAX = 200, TLOG_GAP = 120; // lines kept; a frame longer than this (ms) with a thumb down is noted
 function tlog(msg) {
   if (!isAdmin()) return;
@@ -14581,6 +14581,58 @@ function tlog(msg) {
     }, 1000);
 }
 const swingState = () => `${SW.phase} p=${(SW.p || 0).toFixed(2)} peak=${(SW.pMax || 0).toFixed(2)}`;
+// every finger on the screen, followed twice: by its pointer events (what the game plays from) and by its touch events. A phone that stops sending
+// one but not the other, or reports a lift far from the last move, shows up here.
+function tlogTrack() {
+  const on = (type, f) => document.addEventListener(type, f, { capture: true, passive: true });
+  const reach = (r, p) => Math.round(Math.hypot(p.clientX - r.x0, p.clientY - r.y0));
+  const pointer = e => {
+    const r = TLOG.tr.get(e.pointerId);
+    if (!r) return;
+    const jump = Math.round(Math.hypot(e.clientX - r.x, e.clientY - r.y));
+    if (jump > r.jump) [r.jump, r.jumpMs] = [jump, Math.round(e.timeStamp - r.t)];
+    [r.x, r.y, r.t] = [e.clientX, e.clientY, e.timeStamp];
+    r.far = Math.max(r.far, reach(r, e));
+    if (e.type !== 'pointermove') {
+      r.end = reach(r, e);
+      r.dur = Math.round(e.timeStamp - r.t0);
+      TLOG.liftT = e.timeStamp;
+    }
+  };
+  on('pointerdown', e => {
+    if (TLOG.tr.size > 7) TLOG.tr.delete(TLOG.tr.keys().next().value);
+    const x = e.clientX,
+      y = e.clientY,
+      after = TLOG.liftT ? Math.round(e.timeStamp - TLOG.liftT) : -1;
+    TLOG.tr.set(e.pointerId, { x0: x, y0: y, x, y, t0: e.timeStamp, t: e.timeStamp, after, far: 0, jump: 0, jumpMs: 0, end: -1, dur: 0, tid: null, tn: 0, tfar: 0 });
+  });
+  for (const type of ['pointermove', 'pointerup', 'pointercancel']) on(type, pointer);
+  on('touchstart', e => {
+    for (const t of e.changedTouches)
+      for (const r of TLOG.tr.values())
+        if (r.tid == null && r.end < 0 && reach(r, t) < 8) {
+          r.tid = t.identifier;
+          break;
+        }
+  });
+  for (const type of ['touchmove', 'touchend', 'touchcancel'])
+    on(type, e => {
+      for (const t of e.changedTouches)
+        for (const r of TLOG.tr.values())
+          if (r.tid === t.identifier) {
+            if (type === 'touchmove') r.tn++;
+            else r.tid = null;
+            r.tfar = Math.max(r.tfar, reach(r, t));
+          }
+    });
+}
+function tlogThumb(r) {
+  const dur = r.dur || Math.round(performance.now() - r.t0);
+  return (
+    `down ${dur} ms from ${Math.round(r.x0)},${Math.round(r.y0)} of ${window.innerWidth}x${window.innerHeight}, ${r.after} ms after the last lift: ` +
+    `reached ${r.far} px, lifted at ${r.end} px, biggest jump ${r.jump} px after ${r.jumpMs} ms; touch events ${r.tn}, reached ${r.tfar} px`
+  );
+}
 // a touch the game is not taking: written down only if the finger then draws downwards, as a swing would
 function tlogBlind(e, why) {
   TLOG.blind.set(e.pointerId, { x: e.clientX, y: e.clientY, why });
@@ -14603,15 +14655,16 @@ function tlogMove(e) {
   }
 }
 // the swing thumb is down (again): count its events until it is lifted or lost
-function tlogSwing(t) {
-  TLOG.sw = { t, moves: 0, gap: 0, frame: 0 };
+function tlogSwing(t, id) {
+  TLOG.sw = { id, t, moves: 0, gap: 0, frame: 0 };
 }
 function tlogSwingEnd(how) {
   const w = TLOG.sw;
   TLOG.sw = null;
-  if (!w || (SW.phase !== 'done' && w.moves < 3)) return; // (a tap)
+  const r = w && TLOG.tr.get(w.id);
+  if (!w || (SW.phase !== 'done' && w.moves < 3 && !(r && r.tfar > 30))) return; // (a tap)
   const out = SW.phase === 'done' ? `struck, peak=${SW.pMax.toFixed(2)}` : `NO STRIKE, ${swingState()}`;
-  tlog(`swing (${how}): ${out}, ${w.moves} moves, longest gap ${Math.round(w.gap)} ms, longest frame ${Math.round(w.frame)} ms`);
+  tlog(`swing (${how}): ${out}, ${w.moves} moves, longest gap ${Math.round(w.gap)} ms, longest frame ${Math.round(w.frame)} ms${r ? '; ' + tlogThumb(r) : ''}`);
 }
 function tlogFrame(now) {
   const gap = now - TLOG.frameT;
@@ -14641,6 +14694,7 @@ function tlogInit() {
     lsSet('ssg-touchlog', null);
     tlogFill();
   };
+  tlogTrack();
   window.addEventListener('pagehide', () => {
     if (TLOG.save) lsSet('ssg-touchlog', TLOG.lines);
   });
@@ -14685,7 +14739,7 @@ function initTouch() {
         if (q.y0 > zoneY() && !q.moved && SW.id == null && (SW.phase === 'idle' || SW.phase === 'done')) {
           SW.id = id;
           swingBegin(q.x, q.y, performance.now());
-          tlogSwing(performance.now());
+          tlogSwing(performance.now(), id);
         } else if (q.y0 > zoneY() && q.moved) tlog('IGNORED swing thumb: it was drawing while the camera was still moving into place');
       } else if (q.y0 > strikeTop() && SW.sid == null) {
         SW.sid = id;
@@ -14722,7 +14776,7 @@ function initTouch() {
           if (SW.id == null && (SW.phase === 'idle' || SW.phase === 'done')) {
             SW.id = e.pointerId;
             swingBegin(x, y, e.timeStamp);
-            tlogSwing(e.timeStamp);
+            tlogSwing(e.timeStamp, e.pointerId);
           } else tlogBlind(e, SW.id != null ? 'another swing thumb is still held' : `swing busy (${SW.phase})`);
         } else if (SW.sid == null || (SW.sid !== e.pointerId && SW.phase !== 'back' && SW.phase !== 'down')) {
           // a new touch on the strike dial takes over (a stale one whose release was lost must not pin the ball where it was), but not mid-swing: a palm or a second finger would throw the dot across the dial
@@ -14808,6 +14862,8 @@ function initTouch() {
     // lifting the right thumb lets the dot go loose (after a short grace, so lifting both thumbs at impact still counts)
     if (e.pointerId === SW.sid) {
       if (SW.phase === 'back' || SW.phase === 'down') tlog(`face thumb gone mid-swing (${e.type}), ${swingState()}`);
+      const r = TLOG.tr.get(e.pointerId);
+      if (r && (r.tfar > r.far + 30 || r.jump > 60)) tlog(`face thumb odd: ${tlogThumb(r)}`);
       SW.sid = null;
       SW.relT = performance.now();
       if (SW.phase === 'idle' || SW.phase === 'ready') SW.thumb = false;
@@ -14939,7 +14995,7 @@ function initClubPicker() {
       cs.moved = true;
       SW.id = e.pointerId;
       swingBegin(cs.x0, cs.y0, cs.t0);
-      tlogSwing(e.timeStamp);
+      tlogSwing(e.timeStamp, e.pointerId);
       swingMove(e.clientY, e.timeStamp, e.clientX);
       return;
     }
