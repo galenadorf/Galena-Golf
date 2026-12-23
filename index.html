@@ -148,6 +148,7 @@ input{-webkit-user-select:text;user-select:text;touch-action:manipulation}
 #strike{position:absolute;right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 10px);width:clamp(196px,51vw,246px);padding:11px 10px 10px;pointer-events:none;display:flex;flex-direction:column;align-items:stretch;border-radius:28px}
 .stitle{align-self:center;font:600 19px/1 var(--cond);text-transform:uppercase;letter-spacing:.01em;white-space:nowrap;margin:1px 0 7px}
 #strikeCv{width:100%;aspect-ratio:1/1;display:block;position:relative}
+#tlogTxt{margin:0;max-height:180px;overflow:auto;touch-action:pan-y;white-space:pre-wrap;font:11px/1.35 monospace;user-select:text;-webkit-user-select:text}
 body.swing #topbar{opacity:0}
 body.flight #tempo,body.flight #strike{opacity:.4;transition:opacity .4s}
 /* reverse controls: the tempo panel (swing thumb) on the right, the strike dial (contact thumb) on the left */
@@ -930,6 +931,9 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
     <div class="mpInfo" id="pidInfo"><span id="pidTxt"></span><div class="mpBtns"><button class="mpb" id="pidSend">Request ID</button><button class="mpb"
         id="pidChk">Check now</button></div><div class="mpBtns"><button class="mpb" id="pidReq">Copy ID request</button></div></div>
     <div class="mrow" id="compRow" hidden>Competitions<button class="mpb" id="compOpen" style="flex:none">Open</button></div>
+    <div class="mrow" id="tlogRow" hidden>Touch log<span class="mpBtns" style="flex:none"><button class="mpb" id="tlogCopy">Copy</button><button
+          class="mpb" id="tlogClear">Clear</button></span></div>
+    <pre id="tlogTxt" hidden></pre>
     <div class="mrow">Reverse controls<div class="seg" id="segRev"><button data-v="1">Yes</button><button data-v="0">No</button></div></div>
     <div class="mrow">Golfer<div class="seg" id="segHand"><button data-v="1">Righty</button><button data-v="-1">Lefty</button></div></div>
     <div class="mrow">Sound<div class="seg" id="segSnd"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
@@ -4201,6 +4205,7 @@ function decorGrounds(C, grp) {
   realBuildingMeshes(C, grp);
   SC.buildScene(C, grp); // the course's own scenery (scenes/<key>.js: Augusta's grounds, the Masters dressing and its scoreboards)
   buildTieWalls(C, grp);   // scene.tieWalls: railroad-tie retaining walls (Maxwelton 3 and 4), solid like the boards
+  buildMulch(C, grp);
   if (C.boards) boardColliders(C);
   realSiteMeshes(C, grp);
   realRanges(C, grp);
@@ -5452,6 +5457,57 @@ function tieTurf(C, grp, A, B, T, y) {
   C.h = (x, z) => { const g0 = h0(x, z), up = lift(x, z, g0); return up == null ? g0 : up; };
   C.grad = (x, z, o) => { if (lift(x, z, h0(x, z)) == null) return grad0(x, z, o); o[0] = o[1] = 0; return o; };
   C.deckY = (x, z) => { const d = dy0 ? dy0(x, z) : null; if (d != null) return d; return lift(x, z, facetY(x, z)); };   // (the drawn facets are coarser than C.h, so judged on their own)
+}
+// scene.mulch ([{hole, at: [e, n], r}]): a ring of wood-chip mulch round a tree's trunk, laid on the drawn ground with a ragged edge. A look only:
+// the lie there is whatever the ground under it is.
+const MULCH_LIFT = .025;
+function buildMulch(C, grp) {
+  const list = (RDC.scene.mulch || []).filter(m => m.hole === G.hole + 1 && !G.pg);
+  for (const m of list) {
+    const q = C.loc(m.at[0], m.at[1]), cx = q[0], cz = -q[1], rm = mulberry32(C.def.seed + 6161);
+    const n = 256, h = n / 2, cv = document.createElement('canvas'), g = cv.getContext('2d');
+    cv.width = cv.height = n;
+    {
+      g.fillStyle = '#4e3524';
+      g.beginPath();
+      for (let i = 0; i <= 64; i++) {
+        const a = (i / 64) * TAU, k = h * (.93 + .06 * rm());
+        g.lineTo(h + Math.cos(a) * k, h + Math.sin(a) * k);
+      }
+      g.fill();
+      g.globalCompositeOperation = 'source-atop'; // the chips stay inside the ring
+      for (let i = 0; i < 1500; i++) {
+        g.fillStyle = ['#6e4c31', '#35241a', '#855f3d', '#5b3f2a'][(rm() * 4) | 0];
+        g.save();
+        g.translate(rm() * n, rm() * n);
+        g.rotate(rm() * TAU);
+        g.fillRect(-5, -2, 6 + rm() * 7, 3 + rm() * 2);
+        g.restore();
+      }
+    }
+    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+    const NR = 6, NA = 40, pos = [], uv = [], idx = [];
+    for (let j = 0; j <= NR; j++)
+      for (let i = 0; i <= NA; i++) {
+        const a = (i / NA) * TAU, k = j / NR, x = cx + Math.cos(a) * m.r * k, z = cz + Math.sin(a) * m.r * k;
+        pos.push(x, groundY(x, z) + MULCH_LIFT, z);
+        uv.push(.5 + Math.cos(a) * k * .5, .5 - Math.sin(a) * k * .5);
+        if (i < NA && j < NR) {
+          const o = j * (NA + 1) + i;
+          idx.push(o, o + 1, o + NA + 1, o + 1, o + NA + 2, o + NA + 1);
+        }
+      }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 1;
+    grp.add(mesh);
+  }
 }
 function buildTieWalls(C, grp) {
   const list = (RDC.scene.tieWalls || []).filter(w => w.holes.includes(G.hole + 1) && !G.pg);
@@ -10827,7 +10883,7 @@ const G = {
 const SW = {
   phase: 'idle', p: 0, pMax: 0, t0: 0, tTop: 0, startY: 0, lastY: 0, lastT: 0, vel: 0, speedN: 0, id: null, sid: null,
   tx: 0, ty: 0, thumb: false, mouseR: false, relT: -1e9, dH: 0, dV: 0, jH: 0, jV: 0, tau: 0, seed: 1, kb: false,
-  mark: null, last: null, resultT: 0, fullPx: 220, trail: [], hold: 0, left: false, adopt: () => { }
+  mark: null, last: null, resultT: 0, fullPx: 220, trail: [], hold: 0, left: false, adopt: () => { }, waiting: () => false
 };
 
 /* ---------- the round in progress, kept on this device ---------- */
@@ -12102,7 +12158,17 @@ function updateCamera(dt) {
     lc = _pm.copy(startLook).lerp(ball, smoother(w / .35)); lc.lerp(R.tLook, smoother((w - .45) / .55));
   } else lc = _pm.copy(startLook).lerp(R.tLook, w); // a move down to a new shot (e.g. from the hole overview to the tee): the view stays on the layout, no early tilt to the ball
   camStep(R.q, lc, A.pre ? 1 - w : 0, dt);
-  if (G.state === 'settle' && ((w >= 1 && cam.position.distanceTo(R.aPos) < .05 && R.pv.length() < .05 && R.lv.length() < .05) || R.t - A.t0 > A.D + 5)) enterAddress();
+  const still = w >= 1 && cam.position.distanceTo(R.aPos) < .05 && R.pv.length() < .05 && R.lv.length() < .05;
+  // (a thumb already waiting on the screen takes the shot as soon as the view is all but there)
+  if (G.state === 'settle' && (still || R.t - A.t0 > A.D + 5 || (SW.waiting() && nearAddress()))) enterAddress();
+}
+// the camera is all but in place (within READY_M of the address view, looking within READY_LOOK_M of its target): a thumb need not wait for it to
+// come to rest, the camera's filters carry the last of the move on after the shot is ready
+const READY_M = 1, READY_LOOK_M = 3;
+function nearAddress() {
+  const R = G.rig, A = R && R.arr;
+  if (G.state !== 'settle' || !A || A.finT == null || R.t <= A.finT) return false;
+  return W.cam.position.distanceTo(R.aPos) < READY_M && G.camLook.distanceTo(R.aLook) < READY_LOOK_M;
 }
 // the flags stand in for every shot but a putt (on the practice green all four stay up, to aim at)
 function setFlags(on) { for (const f of W.flags || []) f.flag.visible = f.pole.visible = on || !!G.pg; }
@@ -12922,6 +12988,7 @@ function syncMenu() {
   document.querySelectorAll('#segRev button').forEach(b => b.classList.toggle('sel', +b.dataset.v === (settings.reverse ? 1 : 0)));
   const mn = $('mName'); if (mn && document.activeElement !== mn) mn.value = settings.name || ''; if (mn) mn.readOnly = isReg(); // a registered player's name is the roster's
   pidUi(); $('compRow').hidden = !isAdmin();
+  tlogFill();
   document.querySelectorAll('#segHand button').forEach(b => b.classList.toggle('sel', +b.dataset.v === settings.hand));
   document.querySelectorAll('#segSnd button').forEach(b => b.classList.toggle('sel', +b.dataset.v === (settings.sound ? 1 : 0)));
   document.querySelectorAll('#segSong button').forEach(b => b.classList.toggle('sel', +b.dataset.v === songLevel()));
@@ -14498,8 +14565,89 @@ function openBoard(key) {
 /* ================= INPUT + LOOP ================= */
 // the top of the swing zone (screen y)
 const zoneY = () => VH() * (VH() > window.innerWidth ? .42 : .34);
+// ---- TEMPORARY touch log (admin devices only; Settings > Touch log): why a thumb was ignored, dropped or cancelled, a line per swing, and long
+// frames with a thumb down. Added to track down lost touches on a phone with High graphics; remove with its row once that is settled.
+const TLOG = { lines: lsGet('ssg-touchlog', []), blind: new Map(), sw: null, frameT: 0, save: 0 };
+const TLOG_MAX = 200, TLOG_GAP = 120; // lines kept; a frame longer than this (ms) with a thumb down is noted
+function tlog(msg) {
+  if (!isAdmin()) return;
+  const at = new Date().toTimeString().slice(0, 8), gfx = HX ? 'High' : 'Std';
+  TLOG.lines.push(`${at} ${COURSE.key} ${G.hole + 1} ${gfx} ${msg}`);
+  if (TLOG.lines.length > TLOG_MAX) TLOG.lines.splice(0, TLOG.lines.length - TLOG_MAX);
+  if (!TLOG.save)
+    TLOG.save = setTimeout(() => {
+      TLOG.save = 0;
+      lsSet('ssg-touchlog', TLOG.lines);
+    }, 1000);
+}
+const swingState = () => `${SW.phase} p=${(SW.p || 0).toFixed(2)} peak=${(SW.pMax || 0).toFixed(2)}`;
+// a touch the game is not taking: written down only if the finger then draws downwards, as a swing would
+function tlogBlind(e, why) {
+  TLOG.blind.set(e.pointerId, { x: e.clientX, y: e.clientY, why });
+}
+function tlogMove(e) {
+  const b = TLOG.blind.get(e.pointerId);
+  if (b) {
+    const dx = e.clientX - b.x,
+      dy = e.clientY - b.y;
+    if (dy > 40 && dy > Math.abs(dx)) {
+      TLOG.blind.delete(e.pointerId);
+      tlog(`IGNORED ${swingSide(b.x) ? 'swing' : 'face'} thumb: ${b.why}`);
+    }
+  }
+  const w = TLOG.sw;
+  if (w && e.pointerId === SW.id) {
+    w.moves++;
+    w.gap = Math.max(w.gap, e.timeStamp - w.t);
+    w.t = e.timeStamp;
+  }
+}
+// the swing thumb is down (again): count its events until it is lifted or lost
+function tlogSwing(t) {
+  TLOG.sw = { t, moves: 0, gap: 0, frame: 0 };
+}
+function tlogSwingEnd(how) {
+  const w = TLOG.sw;
+  TLOG.sw = null;
+  if (!w || (SW.phase !== 'done' && w.moves < 3)) return; // (a tap)
+  const out = SW.phase === 'done' ? `struck, peak=${SW.pMax.toFixed(2)}` : `NO STRIKE, ${swingState()}`;
+  tlog(`swing (${how}): ${out}, ${w.moves} moves, longest gap ${Math.round(w.gap)} ms, longest frame ${Math.round(w.frame)} ms`);
+}
+function tlogFrame(now) {
+  const gap = now - TLOG.frameT;
+  TLOG.frameT = now;
+  if (SW.id == null && SW.sid == null) return;
+  if (TLOG.sw) TLOG.sw.frame = Math.max(TLOG.sw.frame, gap);
+  if (gap > TLOG_GAP) tlog(`long frame ${Math.round(gap)} ms, ${swingState()}`);
+}
+function tlogFill() {
+  $('tlogRow').hidden = $('tlogTxt').hidden = !isAdmin();
+  $('tlogTxt').textContent = TLOG.lines.slice(-30).reverse().join('\n') || 'Nothing logged yet.';
+}
+function tlogInit() {
+  const btn = $('tlogCopy'),
+    say = t => {
+      btn.textContent = t;
+      setTimeout(() => (btn.textContent = 'Copy'), 2000);
+    };
+  btn.onclick = () => {
+    const all = `${buildLine()}\n${navigator.userAgent}\n${TLOG.lines.join('\n')}`;
+    const manual = () => prompt('Touch log', all);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(all).then(() => say('Copied'), manual);
+    else manual();
+  };
+  $('tlogClear').onclick = () => {
+    TLOG.lines = [];
+    lsSet('ssg-touchlog', null);
+    tlogFill();
+  };
+  window.addEventListener('pagehide', () => {
+    if (TLOG.save) lsSet('ssg-touchlog', TLOG.lines);
+  });
+}
 function initInput() {
   applyReverse();
+  tlogInit();
   initTouch();
   initKeys();
   initClubPicker();
@@ -14528,6 +14676,7 @@ function initTouch() {
   // thumbs put down while the camera is still settling: taken up the moment the shot is ready (SW.adopt, from enterAddress). The swing thumb only
   // if it has not moved since: a swing already under way would start from the wrong place.
   const early = new Map();
+  SW.waiting = () => early.size > 0;
   SW.adopt = () => {
     if (!canSwing() || !early.size) return;
     measureFace();
@@ -14536,7 +14685,8 @@ function initTouch() {
         if (q.y0 > zoneY() && !q.moved && SW.id == null && (SW.phase === 'idle' || SW.phase === 'done')) {
           SW.id = id;
           swingBegin(q.x, q.y, performance.now());
-        }
+          tlogSwing(performance.now());
+        } else if (q.y0 > zoneY() && q.moved) tlog('IGNORED swing thumb: it was drawing while the camera was still moving into place');
       } else if (q.y0 > strikeTop() && SW.sid == null) {
         SW.sid = id;
         SW.tx = q.x;
@@ -14550,8 +14700,15 @@ function initTouch() {
     'pointerdown',
     e => {
       const tg = e.target;
-      if (tg && tg.closest && tg.closest('button, .sheet, .layer.on, #scrim, #mpPanel, #specBar')) return;
+      const taken = tg && tg.closest && tg.closest('button, .sheet, .layer.on, #scrim, #mpPanel, #specBar');
+      if (taken) {
+        // (the club selector hands a draw over to the swing; buttons and cards over the scene do not)
+        if (G.state === 'address' && !sheetOpen() && !/^club/.test(taken.id)) tlogBlind(e, `started on ${taken.id || taken.className}`);
+        return;
+      }
+      if (nearAddress() && !sheetOpen()) enterAddress(); // a thumb need not wait for the last of the camera's move
       if (!canSwing()) {
+        if (G.state !== 'title' && !sheetOpen() && G.state !== 'settle') tlogBlind(e, `not ready (${G.state})`);
         if (G.state === 'settle' || G.state === 'flight') early.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false });
         return;
       }
@@ -14565,20 +14722,22 @@ function initTouch() {
           if (SW.id == null && (SW.phase === 'idle' || SW.phase === 'done')) {
             SW.id = e.pointerId;
             swingBegin(x, y, e.timeStamp);
-          }
+            tlogSwing(e.timeStamp);
+          } else tlogBlind(e, SW.id != null ? 'another swing thumb is still held' : `swing busy (${SW.phase})`);
         } else if (SW.sid == null || (SW.sid !== e.pointerId && SW.phase !== 'back' && SW.phase !== 'down')) {
           // a new touch on the strike dial takes over (a stale one whose release was lost must not pin the ball where it was), but not mid-swing: a palm or a second finger would throw the dot across the dial
           SW.sid = e.pointerId;
           SW.tx = x;
           SW.ty = Math.max(y, strikeTop());
           SW.thumb = true;
-        }
+        } else tlogBlind(e, `face thumb already held, ${swingState()}`);
         try {
           tg.setPointerCapture && tg.setPointerCapture(e.pointerId);
         } catch (_) {}
         e.preventDefault();
         return;
       }
+      if (left) tlogBlind(e, 'started above the tempo bar');
       if (aim.id == null) {
         aim.id = e.pointerId;
         aim.x = x;
@@ -14598,6 +14757,7 @@ function initTouch() {
           SW.thumb = true;
         }
       }
+      tlogMove(e);
       const q = early.get(e.pointerId);
       if (q) {
         q.x = e.clientX;
@@ -14632,13 +14792,22 @@ function initTouch() {
   );
   const up = e => {
     early.delete(e.pointerId);
+    TLOG.blind.delete(e.pointerId);
+    if (e.type === 'pointercancel' && (e.pointerId === SW.id || e.pointerId === SW.sid))
+      tlog(`CANCELLED by the phone: ${e.pointerId === SW.id ? 'swing' : 'face'} thumb, ${swingState()}`);
     if (e.pointerId === SW.id) {
       SW.id = null;
-      if (e.type === 'pointercancel') swingAbort(); // the system took the touch away: no stroke
-      else swingEnd(e.timeStamp);
+      if (e.type === 'pointercancel') {
+        tlogSwingEnd('cancelled');
+        swingAbort(); // the system took the touch away: no stroke
+      } else {
+        swingEnd(e.timeStamp);
+        tlogSwingEnd('lifted');
+      }
     }
     // lifting the right thumb lets the dot go loose (after a short grace, so lifting both thumbs at impact still counts)
     if (e.pointerId === SW.sid) {
+      if (SW.phase === 'back' || SW.phase === 'down') tlog(`face thumb gone mid-swing (${e.type}), ${swingState()}`);
       SW.sid = null;
       SW.relT = performance.now();
       if (SW.phase === 'idle' || SW.phase === 'ready') SW.thumb = false;
@@ -14650,13 +14819,16 @@ function initTouch() {
   document.addEventListener('pointerup', up);
   document.addEventListener('pointercancel', up);
   // a release the browser never reported (system gesture, notification pull, app switch) must not leave a thumb or the aim finger held (a held swing thumb would refuse every later swing)
-  const lost = e => {
+  const lost = (e, why) => {
     if (!e || !e.touches || !e.touches.length) {
       early.clear();
+      TLOG.blind.clear();
+      if (SW.id != null || SW.sid != null) tlog(`LOST thumb (${why || e.type}): no release reported, ${swingState()}`);
       if (SW.id != null) {
         SW.id = null;
         if (e && e.type === 'touchend') swingEnd(e.timeStamp);
         else swingAbort();
+        tlogSwingEnd(why || e.type);
       }
       if (SW.sid != null) {
         SW.sid = null;
@@ -14669,9 +14841,9 @@ function initTouch() {
   document.addEventListener('touchend', lost, { passive: true });
   document.addEventListener('touchcancel', lost, { passive: true });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) lost(null);
+    if (document.hidden) lost(null, 'app hidden');
   });
-  window.addEventListener('blur', () => lost(null));
+  window.addEventListener('blur', () => lost(null, 'window lost focus'));
   document.addEventListener('pointerout', e => {
     if (e.pointerType === 'mouse' && !e.relatedTarget) SW.mouseR = false;
   });
@@ -14767,6 +14939,7 @@ function initClubPicker() {
       cs.moved = true;
       SW.id = e.pointerId;
       swingBegin(cs.x0, cs.y0, cs.t0);
+      tlogSwing(e.timeStamp);
       swingMove(e.clientY, e.timeStamp, e.clientX);
       return;
     }
@@ -15282,6 +15455,7 @@ let stillWait = null;
 function stillWake() { if (stillWait) { clearTimeout(stillWait); stillWait = null; requestAnimationFrame(frame); } }
 ['pointerdown', 'pointerup', 'keydown'].forEach(ev => document.addEventListener(ev, stillWake, true));
 function frame(now) {
+  tlogFrame(now);
   if (W.stillDrawn && sceneStill() && !document.hidden) { audioUpkeep(now); stillWait = setTimeout(() => { stillWait = null; requestAnimationFrame(frame); }, 125); lastT = now; return; }
   requestAnimationFrame(frame);
   const gap = frameGap(now);

@@ -91,6 +91,7 @@
       "blurb": "Door County’s historic 1929 layout by Roseman and O’Neil, tucked beside the Maxwelton Braes Lodge in Baileys Harbor, with Highway 57 cutting through the middle and dense woods on nearly every side. A par 72 of about 6,000 yards from the green tees (69.5/119), short enough to be friendly. It’s Andy’s home course, so he knows every bounce and isn’t telling.",
       "engine": { "alt": 194, "fescue": true, "longRough": true, "paintedDeep": true, "z0": 200, "gr": { "e0": -650, "n0": -600, "res": 2, "W": 650, "H": 600 } },
       "scene": { "deer": 0.4, "squirrels": 3,
+        "mulch": [{ "hole": 16, "at": [237.1, 243.7], "r": 1.5 }],
         "tieWalls": [{ "holes": [3, 4], "topAt": [178.1, 392.4], "face": 0.95, "pts": [[171, 381.5], [184.3, 383.21]] }] }
     },
     {
