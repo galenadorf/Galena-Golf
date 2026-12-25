@@ -8990,7 +8990,7 @@ function makePlane(L) {
 /* --- Santa (every year from December 25th until midnight at the start of January 2nd, Central): each golf hole has its own even chance that his sleigh and
    nine reindeer fly across the view while the golfer stands on the tee (flying by the ball's path instead, he was often never on screen: the camera follows the
    ball). Any part of the sleigh or team can be hit ("It's a Christmas Miracle!"). Add ?santa to the page address to force him on every hole, any date. --- */
-const SANTA_D = 80;   // how far ahead of the camera he crosses (m)
+const SANTA_D = 85;   // how far ahead of the camera he passes (m)
 const SANTA_P = .5, SANTA_K = 1.5, SANTA_MID = 6;
 function santaOn(now = Date.now()) {
   if (/[?&]santa\b/.test(location.search)) return true;
@@ -9041,15 +9041,20 @@ function makeSanta(L) {
   const lmat = new THREE.LineBasicMaterial({ color: 0x4a2a18, transparent: true }), reins = new THREE.LineSegments(rg, lmat); reins.frustumCulled = false; team.add(reins);
   g.scale.setScalar(SANTA_K); g.visible = false; L.grp.add(g);
   const e = { kind: 'santa', mat, lmat, g, st: 'wait', flown: Math.random() >= SANTA_P && !/[?&]santa\b/.test(location.search), x: 0, y: 0, z: 0, yaw: 0, a: [0, 0], b: [0, 0], alt: 30, spd: 11, t: 0, T: 12, wait: 0, shake: 0, played: false };
-  // once a hole, a moment after the golfer is on the tee: from one side of the view to the other, high in the picture, straight across it
+  // once a hole, a moment after the golfer is on the tee, high in the picture, on a random heading: anything from straight away from the golfer (he comes
+  // over from behind) to square across from either side, never toward them
   const spawn = () => {
     e.flown = true;
     const cam = W.cam, c = cam.position, ray = new THREE.Vector3(0, .42, .5).unproject(cam).sub(c), flat = Math.hypot(ray.x, ray.z) || 1;
-    const fx = ray.x / flat, fz = ray.z / flat, cx = c.x + fx * SANTA_D, cz = c.z + fz * SANTA_D, rx = -fz, rz = fx;
-    const half = SANTA_D * Math.tan(cam.fov * Math.PI / 360) * cam.aspect, dir = Math.random() < .5 ? 1 : -1, from = -(half + 14) * dir, to = (half + 70) * dir;
-    e.alt = Math.max(groundY(cx, cz) + 10, c.y + ray.y / flat * SANTA_D * .8);   // (a height above sea level, not above the ground under him)
-    e.a = [cx + rx * from, cz + rz * from]; e.b = [cx + rx * to, cz + rz * to]; e.yaw = Math.atan2(rx * dir, rz * dir);
-    e.t = 0; e.T = Math.abs(to - from) / e.spd; e.st = 'fly';
+    const fx = ray.x / flat, fz = ray.z / flat, rx = -fz, rz = fx;
+    const half = SANTA_D * Math.tan(cam.fov * Math.PI / 360) * cam.aspect, turn = (Math.random() - .5) * Math.PI, cs = Math.cos(turn), sn = Math.sin(turn);
+    const dx = fx * cs + rx * sn, dz = fz * cs + rz * sn, shift = (Math.random() - .5) * half;   // turn: 0 = straight away, +-90 degrees = across
+    const cx = c.x + fx * SANTA_D + rx * shift, cz = c.z + fz * SANTA_D + rz * shift;
+    // he sets off out of the picture: behind the golfer for a flight going away, past the edge of the view for one going across
+    const back = Math.abs(sn) < .55 ? SANTA_D + 30 : (half * 1.5 + 14) / Math.abs(sn), on = (half + 30) / Math.max(Math.abs(sn), .5) + 40;
+    e.alt = Math.max(groundY(cx, cz) + 15, c.y + 5 + ray.y / flat * SANTA_D * .8);   // (a height above sea level, not above the ground under him)
+    e.a = [cx - dx * back, cz - dz * back]; e.b = [cx + dx * on, cz + dz * on]; e.yaw = Math.atan2(dx, dz);
+    e.t = 0; e.T = (back + on) / e.spd; e.st = 'fly';
   };
   e.update = dt => {
     if (e.st === 'wait' && !e.flown && G.state === 'address' && G.teed && G.strokes === 0 && (e.wait += dt) > .8) spawn();
