@@ -8859,6 +8859,90 @@ function makePlane(L) {
   return e;
 }
 
+/* --- Santa (until midnight at the start of January 2nd, 2027, Central): on half of all golf holes his sleigh and nine reindeer fly across the tee shot, the way the
+   banner plane does: timed to cross the line of the drive, a quarter of the time right through the ball's path. Any part of the sleigh or team can be hit
+   ("It's a Christmas Miracle!"). Add ?santa to the page address to force him on every hole, any date. --- */
+const SANTA_END = Date.parse('2027-01-02T00:00:00-06:00'), SANTA_P = .5, SANTA_K = 1.5, SANTA_MID = 6;
+const santaOn = () => /[?&]santa\b/.test(location.search) || Date.now() < SANTA_END;
+function sleighGeo() {
+  const red = 0xb81f24, dark = 0x7d1418, gold = 0xd9ae3c, white = 0xf4f2ec, skin = 0xe8b591, black = 0x1d1b1c, sack = 0x7a5a34;
+  const P = [
+    lbx(1.5, .2, 2.5, 0, .1, -.2, dark), lbx(.14, .6, 2.5, -.72, .45, -.2, red), lbx(.14, .6, 2.5, .72, .45, -.2, red),
+    lbx(1.55, .09, 2.55, 0, .02, -.2, gold), lbx(1.5, .75, .18, 0, .55, 1.0, red, -.25), lbx(1.5, 1.15, .18, 0, .75, -1.45, red, .2), lbx(1.56, .12, .24, 0, 1.33, -1.57, gold)
+  ];
+  for (const x of [-.66, .66]) P.push(lbx(.09, .09, 3.1, x, -.5, -.1, gold), lbx(.09, .09, .6, x, -.33, 1.63, gold, -.65), lbx(.09, .09, .3, x, -.08, 1.83, gold, 1.2),
+    lbx(.07, .55, .07, x, -.24, .7, gold), lbx(.07, .55, .07, x, -.24, -1.0, gold));
+  // Santa: coat, belt, head, beard, hat and arms out to the reins
+  P.push(lsp(.42, .5, .36, 0, .75, -.3, red, 8), lbx(.8, .12, .66, 0, .62, -.3, black), lbx(.16, .14, .04, 0, .62, .04, gold), lsp(.23, .24, .23, 0, 1.38, -.25, skin, 8),
+    lsp(.22, .22, .13, 0, 1.24, -.07, white, 7), lsp(.25, .09, .25, 0, 1.56, -.26, white, 8), { g: new THREE.ConeGeometry(.2, .5, 8), c: red, m: new THREE.Matrix4().makeRotationX(-.5).setPosition(0, 1.8, -.36) },
+    lsp(.08, .08, .08, 0, 2.0, -.5, white, 6));
+  for (const x of [-.42, .42]) P.push(lbx(.16, .16, .62, x, .92, .05, red, .15), lsp(.1, .1, .1, x, .86, .4, black, 6));
+  P.push(lsp(.62, .72, .52, 0, 1.0, -1.05, sack, 8), lbx(.34, .34, .34, -.35, 1.55, -1.1, 0x1f7a3a, .3, .5), lbx(.3, .3, .3, .34, 1.6, -.95, 0x2a5fc8, -.2, -.4));
+  const out = mergeParts(P); for (const q of P) q.g.dispose(); return out;
+}
+// a reindeer (+z forward): body with head and antlers, and one pair of legs, hung from the hip, used front and hind
+function reindeerGeo(nose) {
+  const fur = 0x8a5a34, tan = 0xb98c5e, horn = 0xd8c39a, black = 0x1d1b1c;
+  const P = [
+    lsp(.3, .34, .72, 0, 0, 0, fur, 8), lsp(.2, .2, .18, 0, 0, -.62, tan, 6), lbx(.22, .62, .26, 0, .34, .6, fur, .6), lsp(.17, .19, .28, 0, .66, .84, fur, 7),
+    lsp(.1, .1, .14, 0, .6, 1.08, tan, 6), lsp(nose ? .11 : .05, nose ? .11 : .05, nose ? .11 : .05, 0, .63, 1.22, nose ? 0xff2a1a : black, 6), lbx(.34, .1, .2, 0, .1, .58, 0xb81f24, .6)
+  ];
+  for (const sd of [-1, 1]) P.push(lbx(.05, .5, .05, sd * .14, 1.02, .76, horn, -.25, 0, -sd * .4), lbx(.05, .26, .05, sd * .28, 1.12, .84, horn, .7, 0, -sd * .3),
+    lbx(.05, .24, .05, sd * .22, 1.04, .66, horn, -.8, 0, -sd * .2), lbx(.06, .14, .05, sd * .17, .8, .76, fur, 0, 0, -sd * .8), lsp(.025, .025, .025, sd * .12, .71, 1.0, black, 5));
+  const L = [];
+  for (const sd of [-1, 1]) L.push(lbx(.1, .62, .11, sd * .17, -.3, 0, fur), lbx(.11, .1, .14, sd * .17, -.64, .02, black));
+  const out = { body: mergeParts(P), legs: mergeParts(L) }; for (const q of P.concat(L)) q.g.dispose(); return out;
+}
+function makeSanta(L) {
+  const g = new THREE.Group(), mat = LIFE_MAT(), team = new THREE.Group();
+  g.add(team); team.position.z = -SANTA_MID; team.add(lmesh(sleighGeo(), mat));
+  const plain = reindeerGeo(false), lead = reindeerGeo(true), deer = [];
+  const spots = [[0, 14.2]]; for (const z of [3.6, 6.25, 8.9, 11.55]) spots.push([-.75, z], [.75, z]);
+  spots.forEach(([x, z], i) => {
+    const G3 = i ? plain : lead, d = new THREE.Group(); d.position.set(x, .35, z); d.add(lmesh(G3.body, mat));
+    const legs = [.42, -.42].map(lz => { const l = lmesh(G3.legs, mat); l.position.set(0, -.12, lz); d.add(l); return l; });
+    team.add(d); deer.push({ g: d, legs, ph: -z * .75 + (x > 0 ? .5 : 0) });
+  });
+  const rp = []; for (const x of [-.75, .75]) rp.push(x * .55, .86, .1, x, .45, 3.9, x, .45, 3.9, x, .45, 11.8, x, .45, 11.8, 0, .45, 14.3);
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
+  const lmat = new THREE.LineBasicMaterial({ color: 0x4a2a18, transparent: true }), reins = new THREE.LineSegments(rg, lmat); reins.frustumCulled = false; team.add(reins);
+  g.scale.setScalar(SANTA_K); g.visible = false; L.grp.add(g);
+  const e = { kind: 'santa', mat, lmat, g, st: 'wait', flown: Math.random() >= SANTA_P && !/[?&]santa\b/.test(location.search), x: 0, y: 0, z: 0, yaw: 0, a: [0, 0], b: [0, 0], alt: 30, spd: 24, t: 0, T: 12, shake: 0, played: false };
+  // on a tee shot, once a hole: across the ball's flight, level with it (a hit) or well over or under it
+  e.maybeSpawn = res => {
+    if (e.flown || !res || res.n < 8) return;
+    e.flown = true;
+    const tc = Math.min(res.duration * .55, 7), fr = res.frames; let i = Math.min(res.n - 1, Math.floor(tc * 60)); while (i > 0 && fr[i * 5] > tc) i--;
+    const cx = fr[i * 5 + 1], cy = fr[i * 5 + 2], cz = fr[i * 5 + 3], ang = Math.random() * TAU, dx = Math.sin(ang), dz = Math.cos(ang), h = cy - groundY(cx, cz);
+    const alt = Math.random() < .25 ? h : h + (h > 22 && Math.random() < .5 ? -1 : 1) * (8 + Math.random() * 9);
+    e.a = [cx - dx * e.spd * tc, cz - dz * e.spd * tc]; e.b = [cx + dx * e.spd * 10, cz + dz * e.spd * 10]; e.yaw = ang; e.alt = Math.max(12, alt); e.t = 0; e.T = tc + 10; e.st = 'fly';
+  };
+  e.update = dt => {
+    if (e.st !== 'fly') return;
+    e.t += dt; const u = e.t / e.T; if (u >= 1) { e.st = 'wait'; g.visible = false; return; }
+    e.x = lerp(e.a[0], e.b[0], u); e.z = lerp(e.a[1], e.b[1], u); e.y = groundY(e.x, e.z) + e.alt + Math.sin(e.t * .9) * 1.1;
+    if (!e.played) { e.played = true; try { SFX.santa(); } catch (er) { } }
+    e.shake = Math.max(0, e.shake - dt);
+    for (const d of deer) {   // a flying gallop: front legs reach as the hind legs push, each pair bobbing a little behind the one ahead
+      const w = e.t * 9 + d.ph; d.g.position.y = .35 + Math.sin(w) * .2; d.g.rotation.x = -Math.cos(w) * .1;
+      d.legs[0].rotation.x = -.35 + Math.sin(w) * .85; d.legs[1].rotation.x = .35 - Math.sin(w) * .85;
+    }
+    g.position.set(e.x, e.y, e.z); g.rotation.set(Math.sin(e.shake * 22) * .2 * e.shake, e.yaw, Math.sin(e.shake * 17) * .3 * e.shake, 'YXZ');
+  };
+  e.hit = (x, y, z) => {
+    if (e.st !== 'fly') return null;
+    const dx = x - e.x, dy = (y - e.y) / SANTA_K, dz = z - e.z, cs = Math.cos(e.yaw), sn = Math.sin(e.yaw), lx = (dx * cs - dz * sn) / SANTA_K, lz = (dx * sn + dz * cs) / SANTA_K + SANTA_MID;
+    const sleigh = Math.abs(lx) < .95 && dy > -.7 && dy < 2.1 && lz > -1.9 && lz < 2,
+      pairs = Math.abs(lx) < 1.15 && dy > -.45 && dy < 1.55 && lz > 2.8 && lz < 12.8,
+      front = Math.abs(lx) < .5 && dy > -.45 && dy < 1.55 && lz >= 12.8 && lz < 15.6;
+    if (!(sleigh || pairs || front)) return null;
+    const side = lx < 0 ? -1 : 1;
+    return { nx: cs * side * .7, ny: dy > .6 ? .7 : -.4, nz: -sn * side * .7, keep: .55 };
+  };
+  e.onHit = () => { e.shake = 1.1; };
+  return e;
+}
+
 /* --- a paraglider that glides in and lands on or beside the fairway --- */
 function makeGlider(L) {
   const mat = LIFE_MAT(), g = new THREE.Group();
@@ -9797,6 +9881,10 @@ function buildLife(C, grp) {
       } // a road with steady traffic (course TRAFFIC): cars only, each setting off again 1-9 s after it leaves the stretch in view
       L.ents.push(...L.traffic);
     } else L.traffic = [];
+    if (santaOn() && !G.pg && !BAG_DISC) {
+      L.santa = makeSanta(L);
+      L.ents.push(L.santa);
+    }
     if (PARAGLIDER_ON) {
       L.glider = makeGlider(L);
       L.ents.push(L.glider);
@@ -9895,14 +9983,16 @@ function lifeHitNote(hit) {
     gopher: 'A menace to the golfing industry...',
     hotdog: 'Revenge of The Choker!',
     golfcart: 'Off a golf cart!',
-    mower: 'Off the mower!'
+    mower: 'Off the mower!',
+    santa: "It's a Christmas Miracle!"
   }[k];
-  if (txt) readoutNote(txt, 'bad');
+  if (txt) readoutNote(txt, k === 'santa' ? 'good' : 'bad');
   try {
     if (k === 'plane' || k === 'glider' || k === 'golfcart' || k === 'mower') SFX.trunk();
     else if (k === 'turkey') SFX.gobble();
     else if (k === 'gopher' || k === 'hotdog' || k === 'squirrel' || k === 'prairiedog') SFX.squeak();
     else if (k === 'coyote') SFX.yelp();
+    else if (k === 'santa') SFX.chime();
     else SFX.leaves();
   } catch (er) {}
   if (bd) { bd.st = 'hit'; bd.t = 0; const n = hit.h; bd.hitV = [-n.nx * 3 + (Math.random() - .5) * 2, 3, -n.nz * 3 + (Math.random() - .5) * 2]; }
@@ -9997,7 +10087,7 @@ const poolReady = P => P.k && SND['s_' + P.k] ? 's_' + P.k : null;
 function poolUsed(P) { delete SND['s_' + P.k]; P.last = P.k; P.k = null; poolNext(P, performance.now()); }   // (a sound that is playing keeps its own hold on the buffer)
 const CONFETTI_VOL = .55;   // the confetti recording (peak -3 dBFS): its pop about as loud as the old synthesised one's was
 const SPLASH_VOL = .6;   // the splash recording (peak -3 dBFS)
-const SND_FILES = ['driver', 'wood', 'iron', 'wedge', 'putter', 'cup', 'plane', 'eagle', 'clang', 'confetti', 'splash'];
+const SND_FILES = ['driver', 'wood', 'iron', 'wedge', 'putter', 'cup', 'plane', 'eagle', 'clang', 'confetti', 'splash', 'santa'];
 function play(name, rate, vol, lp, delay) {
   if (!settings.sound || !SND[name]) return false; const a = audio(); if (!a) return false;
   const s = a.createBufferSource(); s.buffer = SND[name]; s.playbackRate.value = rate || 1; const g = a.createGain(); g.gain.value = vol == null ? 1 : vol; let n = s;
@@ -11118,6 +11208,13 @@ const SFX = {
       tone(184, 5.5, 'triangle', .018, 136, .1);
     }
   }, // the recording (sounds/plane.mp3); the synthesised drone only until it has loaded
+  // Santa: sounds/santa.mp3 (the user's recording, to come); until then three synthesised "ho"s
+  santa() {
+    if (!play('s_santa', 1, 1)) for (let i = 0; i < 3; i++) {
+      tone(190 - i * 8, .26, 'sawtooth', .07, 120 - i * 6, i * .42);
+      tone(380 - i * 16, .22, 'triangle', .04, 250, i * .42);
+    }
+  },
   eagle(delay, rate) {
     if (!play('s_eagle', rate || 1, 1, null, delay || 0)) {
       tone(2600, 1.1, 'sawtooth', .05, 1500, delay || 0);
@@ -11840,6 +11937,7 @@ function impact(tImp) {
   G.prev = { x: G.ball.x, z: G.ball.z, teed: G.teed };
   const res = simulateShot(G.C, { x: G.ball.x, y: G.ball.y + (G.teed ? .03 : 0), z: G.ball.z, v: L.v, w: L.w, bs: L.biteSpin, disc: L.disc, wind: L.putt ? null : G.wind, putt: !!L.putt, flag: !L.putt });
   if (G.teed && !L.putt && W.life && W.life.plane) W.life.plane.maybeSpawn(res);
+  if (G.teed && !L.putt && W.life && W.life.santa) W.life.santa.maybeSpawn(res);
   G.lastShot = { C: G.C, hole: G.hole, x: G.ball.x, z: G.ball.z, teed: G.teed, yaw: G.yaw, L, res };
   G.shot = {
     L,

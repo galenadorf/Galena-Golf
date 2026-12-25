@@ -72,6 +72,12 @@ A. WHICH COURSE HAS WHAT
 
 B. OBJECTS ON EVERY COURSE
 --------------------------
+Santa and nine reindeer (every golf hole, until 00:00 Central on 2027-01-02)
+  - 50% of holes: on the tee shot the sleigh flies across the drive's line (a quarter of the time through the ball's path), once a hole.
+  - "Ho ho ho" as he appears (sounds/santa.mp3 when supplied; three synthesised "ho"s until then).
+  - Any part of the sleigh or team can be hit: "It's a Christmas Miracle!" and a chime, and the ball bounces off.
+  - ?santa on the page address forces him on every hole, any date.
+
 Dawn grounds crew (every golf hole, 5:00 to 5:30 AM Central, every day; not disc golf, the practice green or the range)
   - Fairway mower (about 5 mph, green, rider in an orange vest): passes up and down the fairway. Holes with no real fairway (most par 3s) have none.
   - Rough mower (about 4 mph, red with a wide deck, rider in a yellow vest): passes in the rough on one side.
