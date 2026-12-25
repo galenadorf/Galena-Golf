@@ -1,5 +1,5 @@
 // crew.js [course,...]: the dawn grounds crew (forced with ?crew) on every hole of every golf course: which mowers found a route, that each
-// stays off water and sand (and the greens mower on or beside the green) over ten minutes of mowing, and screenshots of Woodbine 1 in out/.
+// stays off water and sand (and the greens roller on or beside the green) over ten minutes of mowing, and screenshots of Woodbine 1 in out/.
 // Also the Central-time window. Exits 1 on a page error or a bad spot.
 const { open } = require('./browser');
 

@@ -7842,8 +7842,8 @@ function makeBear(L) {
 }
 function bearGo() { const L = W.life; if (L && L.bear && L.C === G.C) L.bear.start(); }   // from beginHole: the golfer pressed Play Hole
 /* --- the dawn grounds crew (every golf hole, 5:00 to 5:30 AM Central each day, by the device clock): a fairway mower and a rough mower working back and forth,
-   a rider on a greens reel mower, and sprinklers on the fairway and green. Where each mower is along its route comes from the clock, so it is mid-job when you
-   arrive. A ball can hit a mower; a mower waits rather than drive over a ball; the greens mower drives off behind the green while the ball is on it, near it or
+   a greenskeeper on a greens roller, and sprinklers on the fairway and green. Where each mower is along its route comes from the clock, so it is mid-job when you
+   arrive. A ball can hit a mower; a mower waits rather than drive over a ball; the greens roller drives off behind the green while the ball is on it, near it or
    on its way there. The sprinklers are only for looks (and a soft ticking close by). Add ?crew to the page address to force it at any hour. --- */
 const CREW_FROM = 5 * 3600, CREW_TO = CREW_FROM + 1800;
 let CREW_FMT = null;
@@ -7859,28 +7859,58 @@ function crewClock(now) {
 const MOWERS = {
   fair: { v: 2.24, w: 1.25, l: 1.35, body: 0x2f7d3a, trim: 0xe8c32e, vest: 0xf2701d },
   rough: { v: 1.8, w: 1.05, l: 1.35, body: 0xb8382c, trim: 0x33363a, vest: 0xd6e83a },
-  green: { v: 1.34, w: .75, l: .95, body: 0x2f7d3a, trim: 0xe8c32e, vest: 0x3a6fc4 }
+  green: { v: 1.34, w: .92, l: .68 }   // (the roller: w along its travel, l across)
 };
+// the greens roller: two long rollers, one at each end of its travel (local x), and the greenskeeper sitting sideways to it, facing +z
+function rollerGeo() {
+  const red = 0xc93a22, redD = 0xa52e1b, dk = 0x1d1e21, steel = 0x9a9da2, skin = 0xc98f66, shirt = 0x2f5fa8, pants = 0x6d6c52, cap = 0x6f7378, P = [];
+  const rod = (r, len, x, y, z, c) => P.push({ g: new THREE.CylinderGeometry(r, r, len, 10), c, m: new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(x, y, z) });
+  for (const x of [-.72, .72]) {
+    rod(.12, 1.16, x, .12, 0, dk);
+    for (const z of [-.6, .6]) rod(.05, .06, x, .12, z, steel);
+    P.push(lbx(.36, .14, 1.22, x, .28, 0, red), lbx(.26, .05, 1.1, x, .37, 0, redD));
+  }
+  P.push(lbx(1.16, .1, .5, 0, .36, -.04, red), lbx(.56, .05, .34, 0, .42, .36, dk));   // the frame and the foot plate
+  P.push(lbx(.36, .28, .34, 0, .55, -.14, redD), lbx(.46, .08, .4, 0, .73, -.14, 0xe6e6e2), lbx(.46, .42, .08, 0, .96, -.35, 0xe6e6e2, -.1));   // the seat
+  P.push(lbx(.46, .42, .42, -.48, .66, -.3, dk), lbx(.3, .06, .3, -.48, .9, -.3, dk));   // the engine and tank at one end
+  P.push(lbx(.24, .66, .18, 0, .72, .42, red), lbx(.08, .12, .08, 0, 1.09, .37, dk, -.45));   // the steering column
+  P.push({ g: new THREE.TorusGeometry(.17, .022, 6, 16), c: dk, m: new THREE.Matrix4().makeRotationX(-Math.PI / 2 + .45).setPosition(0, 1.14, .34) });
+  for (const sd of [-1, 1]) P.push(
+    lbx(.15, .14, .46, sd * .13, .84, .08, pants), lbx(.14, .38, .14, sd * .16, .64, .31, pants), lbx(.14, .08, .24, sd * .16, .47, .37, dk),
+    lbx(.11, .32, .12, sd * .26, 1.22, -.09, shirt, -.35), lbx(.09, .09, .34, sd * .23, 1.1, .1, skin, .1), lsp(.055, .045, .06, sd * .18, 1.11, .28, skin, 6));
+  P.push(lbx(.4, .52, .24, 0, 1.13, -.14, shirt, .08), lbx(.3, .07, .26, 0, .85, -.13, dk), lsp(.13, .16, .13, 0, 1.56, -.09, skin, 8),
+    lsp(.145, .09, .15, 0, 1.68, -.1, cap, 8), lbx(.17, .025, .13, 0, 1.66, .07, cap));
+  const out = mergeParts(P); for (const q of P) q.g.dispose(); return out;
+}
 function mowerGeo(kind) {
-  const M = MOWERS[kind], small = kind === 'green', k = small ? .8 : 1, dk = 0x222326, steel = 0x9a9da2, skin = 0xd9a178, P = [];
+  if (kind === 'green') return rollerGeo();
+  const M = MOWERS[kind], dk = 0x222326, steel = 0x9a9da2, skin = 0xd9a178, P = [];
   const wheel = (x, z, r, wd) => P.push({ g: new THREE.CylinderGeometry(r, r, wd, 10), c: dk, m: new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(x, r, z) });
   const reel = (x, z, wd) => P.push(
     { g: new THREE.CylinderGeometry(.14, .14, wd, 8), c: steel, m: new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(x, .15, z) },
     lbx(wd + .06, .1, .34, x, .31, z, M.body));
-  for (const sd of [-1, 1]) wheel(sd * .55 * k, .45 * k, .3 * k, .22);
-  wheel(0, -.75 * k, .22 * k, .18);
-  P.push(lbx(.8 * k, .28, 1.45 * k, 0, .52 * k, -.12, M.body), lbx(.72 * k, .34, .55 * k, 0, .78 * k, -.6 * k, M.body), lbx(.5 * k, .05, .4 * k, 0, .97 * k, -.6 * k, M.trim));
-  P.push(lbx(.42, .1, .4, 0, .82 * k, -.12, dk), lbx(.42, .4, .09, 0, 1.02 * k, -.33, dk));   // the seat
-  P.push(lbx(.06, .55, .06, 0, .95 * k, .38 * k, dk, -.35), lbx(.4, .05, .05, 0, 1.2 * k, .29 * k, dk));   // the column and wheel
+  for (const sd of [-1, 1]) wheel(sd * .55, .45, .3, .22);
+  wheel(0, -.75, .22, .18);
+  P.push(lbx(.8, .28, 1.45, 0, .52, -.12, M.body), lbx(.72, .34, .55, 0, .78, -.6, M.body), lbx(.5, .05, .4, 0, .97, -.6, M.trim));
+  P.push(lbx(.42, .1, .4, 0, .82, -.12, dk), lbx(.42, .4, .09, 0, 1.02, -.33, dk));   // the seat
+  P.push(lbx(.06, .55, .06, 0, .95, .38, dk, -.35), lbx(.4, .05, .05, 0, 1.2, .29, dk));   // the column and wheel
   if (kind === 'fair') { reel(0, 1.05, .85); reel(-.88, .7, .75); reel(.88, .7, .75); }
-  else if (small) { reel(0, .72, .55); reel(-.5, .2, .45); reel(.5, .2, .45); }
   else P.push(lbx(2.05, .2, 1, 0, .24, .75, M.body), lbx(1.7, .07, .7, 0, .37, .75, M.trim));   // a wide rotary deck
-  const y = .82 * k;
+  const y = .82;
   for (const sd of [-1, 1]) P.push(lbx(.14, .13, .46, sd * .12, y + .12, .12, 0x3c4658), lbx(.13, .42, .13, sd * .13, y - .12, .34, 0x3c4658),
     lbx(.09, .09, .46, sd * .24, y + .46, .06, M.vest, .25), lsp(.05, .05, .05, sd * .24, y + .4, .3, skin, 6));
   P.push(lbx(.38, .5, .24, 0, y + .38, -.14, M.vest), lbx(.4, .06, .26, 0, y + .34, -.14, 0xd9dde0), lsp(.14, .16, .14, 0, y + .8, -.12, skin, 8),
     lsp(.15, .09, .15, 0, y + .91, -.13, M.trim, 8), lbx(.17, .025, .12, 0, y + .89, .04, M.trim));
   const out = mergeParts(P); for (const q of P) q.g.dispose(); return out;
+}
+// a mower's shadow is a soft patch that rides with it: the shadow map is redrawn only ten times a second, so a moving caster's own shadow lagged
+// behind it and flashed across it
+let CREW_SHADE = null;
+function crewShade() {
+  if (CREW_SHADE) return CREW_SHADE;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 8, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(0,0,0,.42)'); gr.addColorStop(.6, 'rgba(0,0,0,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return (CREW_SHADE = new THREE.CanvasTexture(cv));
 }
 // may a mower drive here (not necessarily mow it)
 function crewDrivable(C, x, z) {
@@ -7931,14 +7961,14 @@ function crewRoutes(C) {
   const roughOk = (x, z) => C.surf(x, z) === S.ROUGH && crewDrivable(C, x, z);
   const sides = [-1, 1].map(sg => { const l = []; for (let d = 12; d <= 50; d += 2) l.push(lane(sg * d, roughOk, 12)); return crewChain(l, join); });
   const rough = !sides[0] || (sides[1] && sides[1].length > sides[0].length) ? sides[1] : sides[0];
-  // the green: straight passes along the line of play, turning on the collar
+  // the green: straight passes from side to side across the line of play, each ending on the collar
   const gc = C.greenCenter, R = C.green.R, b = polyAt(C.center, Math.max(0, Lc - 30)), dl = Math.hypot(gc.x - b[0], gc.z - b[1]) || 1;
   const ux = (gc.x - b[0]) / dl, uz = (gc.z - b[1]) / dl, gl = [];
   for (let v = -R - 2; v <= R + 2; v += 1.1) {
-    const run = crewRun(u => [gc.x + ux * u - uz * v, gc.z + uz * u + ux * v], -R - 8, R + 8, .5, (x, z) => C.surf(x, z) === S.GREEN, 6, joinGreen);
+    const run = crewRun(u => [gc.x + ux * v - uz * u, gc.z + uz * v + ux * u], -R - 8, R + 8, .5, (x, z) => C.surf(x, z) === S.GREEN, 6, joinGreen);
     if (!run) continue;
     const a = run[0], e = run[run.length - 1];
-    const head = [a[0] - ux * 1.2, a[1] - uz * 1.2], tail = [e[0] + ux * 1.2, e[1] + uz * 1.2];   // the turn onto the collar, where it is dry
+    const head = [a[0] + uz * 1.2, a[1] - ux * 1.2], tail = [e[0] - uz * 1.2, e[1] + ux * 1.2];   // the turn onto the collar, where it is dry
     gl.push([...(joinGreen(a, head) ? [head] : []), ...run, ...(joinGreen(e, tail) ? [tail] : [])]);
   }
   // where the greens mower waits out of the way: off the green, behind it for choice
@@ -7948,11 +7978,13 @@ function crewRoutes(C) {
       const x = gc.x + (ux * Math.cos(a) - uz * Math.sin(a)) * r, z = gc.z + (uz * Math.cos(a) + ux * Math.sin(a)) * r;
       if (C.surf(x, z) !== S.FRINGE && crewDrivable(C, x, z) && joinGreen([gc.x, gc.z], [x, z])) { park = [x, z]; break; }
     }
-  return { fair: crewChain(fl, join), rough, green: crewChain(gl, joinGreen), park };
+  return { fair: crewChain(fl, join), rough, green: crewChain(gl, joinGreen), park, face: Math.atan2(-ux, -uz) };
 }
-function makeMower(L, kind, P, clock, park) {
+function makeMower(L, kind, P, clock, park, face) {
   const M = MOWERS[kind], mat = LIFE_MAT(), g = new THREE.Group(), body = lmesh(mowerGeo(kind), mat);
-  body.castShadow = body.receiveShadow = true; g.rotation.order = 'YXZ'; g.add(body); g.visible = false; L.grp.add(g);
+  body.receiveShadow = true; g.rotation.order = 'YXZ'; g.add(body); g.visible = false; L.grp.add(g);   // (no castShadow: crewShade)
+  const lmat = new THREE.MeshBasicMaterial({ map: crewShade(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const shade = lmesh(new THREE.PlaneGeometry(M.w * 2.5, M.l * 2.5).rotateX(-Math.PI / 2), lmat); shade.position.y = .05; shade.renderOrder = -1; g.add(shade);
   const cum = [0];
   for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
   const len = cum[cum.length - 1] || 1;
@@ -7963,9 +7995,10 @@ function makeMower(L, kind, P, clock, park) {
     const u = (d - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
     return [lerp(P[i - 1][0], P[i][0], u), lerp(P[i - 1][1], P[i][1], u)];
   };
-  const e = { kind: 'mower', what: kind, mat, g, st: 'mow', s: clock * M.v, x: 0, z: 0, y: 0, yaw: 0 };
+  const e = { kind: 'mower', what: kind, mat, lmat, g, st: 'mow', s: clock * M.v, x: 0, z: 0, y: 0, yaw: 0 };
   [e.x, e.z] = at(e.s);
-  const ahead = at(e.s + 1); e.yaw = Math.atan2(ahead[0] - e.x, ahead[1] - e.z);
+  // (the roller never turns round: face is the way its rider looks while it works, and it goes left and right of that)
+  const ahead = at(e.s + 1); e.yaw = face == null ? Math.atan2(ahead[0] - e.x, ahead[1] - e.z) : face;
   const ballNear = (x, z, r) => Math.hypot(x - G.ball.x, z - G.ball.z) < r && G.state !== 'flight';
   // the greens mower gets out of the way of a ball on or beside the green, and of a shot that is going to finish there
   const wanted = () => {
@@ -7992,14 +8025,20 @@ function makeMower(L, kind, P, clock, park) {
       if (!ballNear(look[0], look[1], M.w + 1.5) && !ballNear(next[0], next[1], M.w + 1)) { e.s += M.v * dt; [e.x, e.z] = next; }
     }
     const moved = Math.hypot(e.x - px, e.z - pz);
-    if (moved > 1e-4) e.yaw += clamp(angWrap(Math.atan2(e.x - px, e.z - pz) - e.yaw), -dt * 3.5, dt * 3.5);
+    let want = moved > 1e-4 ? Math.atan2(e.x - px, e.z - pz) : null;
+    if (face != null) {   // sideways: working, it holds its line; driving off or back, it squares up to whichever side is nearer
+      if (e.st === 'mow') want = face;
+      else if (want != null) want += Math.abs(angWrap(want + Math.PI / 2 - e.yaw)) < Math.PI / 2 ? Math.PI / 2 : -Math.PI / 2;
+    }
+    if (want != null) e.yaw += clamp(angWrap(want - e.yaw), -dt * 3.5, dt * 3.5);
     // drawn steered round the flagstick
     let x = e.x, z = e.z;
     const c = L.C.cup, cd = Math.hypot(x - c.x, z - c.z), keep = M.w + .4;
     if (kind === 'green' && cd < keep) { const k = keep / (cd || 1); x = c.x + (x - c.x || keep) * k; z = c.z + (z - c.z) * k; }
     const sn = Math.sin(e.yaw), cs = Math.cos(e.yaw), yF = groundY(x + sn * .8, z + cs * .8), yB = groundY(x - sn * .8, z - cs * .8);
+    const yL = groundY(x + cs * .6, z - sn * .6), yR = groundY(x - cs * .6, z + sn * .6);   // (and it leans with a side slope)
     e.dx = x; e.dz = z; e.y = (yF + yB) / 2;
-    g.position.set(x, e.y, z); g.rotation.set(-Math.atan2(yF - yB, 1.6), e.yaw, 0);
+    g.position.set(x, e.y, z); g.rotation.set(-Math.atan2(yF - yB, 1.6), e.yaw, Math.atan2(yL - yR, 1.2));
   };
   e.hit = (x, y, z) => {
     if (!g.visible) return null;
@@ -8112,7 +8151,7 @@ function crewTick(L, dt) {
   if (!on) { L.crew.on = false; for (const e of L.crew.ents) e.st = 'gone'; return; }
   if (L.crew) for (const e of L.crew.ents) L.ents.splice(L.ents.indexOf(e), 1);
   const R = crewRoutes(L.C), ents = [];
-  for (const k of ['fair', 'rough', 'green']) if (R[k]) ents.push(makeMower(L, k, R[k], t, k === 'green' ? R.park : null));
+  for (const k of ['fair', 'rough', 'green']) if (R[k]) ents.push(makeMower(L, k, R[k], t, k === 'green' ? R.park : null, k === 'green' ? R.face : null));
   const sp = makeSprinklers(L); if (sp) ents.push(sp);
   L.crew = { on: true, ents }; L.ents.push(...ents);
 }
