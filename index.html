@@ -7841,6 +7841,281 @@ function makeBear(L) {
   return e;
 }
 function bearGo() { const L = W.life; if (L && L.bear && L.C === G.C) L.bear.start(); }   // from beginHole: the golfer pressed Play Hole
+/* --- the dawn grounds crew (every golf hole, 5:00 to 5:30 AM Central each day, by the device clock): a fairway mower and a rough mower working back and forth,
+   a rider on a greens reel mower, and sprinklers on the fairway and green. Where each mower is along its route comes from the clock, so it is mid-job when you
+   arrive. A ball can hit a mower; a mower waits rather than drive over a ball; the greens mower drives off behind the green while the ball is on it, near it or
+   on its way there. The sprinklers are only for looks (and a soft ticking close by). Add ?crew to the page address to force it at any hour. --- */
+const CREW_FROM = 5 * 3600, CREW_TO = CREW_FROM + 1800;
+let CREW_FMT = null;
+// seconds since the crew came out, or -1 outside its half hour
+function crewClock(now) {
+  if (/[?&]crew\b/.test(location.search)) return (now / 1000) % 1800;
+  CREW_FMT = CREW_FMT || new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const p = {}; CREW_FMT.formatToParts(new Date(now)).forEach(x => { p[x.type] = +x.value; });
+  const t = p.hour * 3600 + p.minute * 60 + p.second;
+  return t >= CREW_FROM && t < CREW_TO ? t - CREW_FROM : -1;
+}
+// fair, rough: a ride-on mower (w half width, l half length, v m/s: about 5, 4 and 3 mph)
+const MOWERS = {
+  fair: { v: 2.24, w: 1.25, l: 1.35, body: 0x2f7d3a, trim: 0xe8c32e, vest: 0xf2701d },
+  rough: { v: 1.8, w: 1.05, l: 1.35, body: 0xb8382c, trim: 0x33363a, vest: 0xd6e83a },
+  green: { v: 1.34, w: .75, l: .95, body: 0x2f7d3a, trim: 0xe8c32e, vest: 0x3a6fc4 }
+};
+function mowerGeo(kind) {
+  const M = MOWERS[kind], small = kind === 'green', k = small ? .8 : 1, dk = 0x222326, steel = 0x9a9da2, skin = 0xd9a178, P = [];
+  const wheel = (x, z, r, wd) => P.push({ g: new THREE.CylinderGeometry(r, r, wd, 10), c: dk, m: new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(x, r, z) });
+  const reel = (x, z, wd) => P.push(
+    { g: new THREE.CylinderGeometry(.14, .14, wd, 8), c: steel, m: new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(x, .15, z) },
+    lbx(wd + .06, .1, .34, x, .31, z, M.body));
+  for (const sd of [-1, 1]) wheel(sd * .55 * k, .45 * k, .3 * k, .22);
+  wheel(0, -.75 * k, .22 * k, .18);
+  P.push(lbx(.8 * k, .28, 1.45 * k, 0, .52 * k, -.12, M.body), lbx(.72 * k, .34, .55 * k, 0, .78 * k, -.6 * k, M.body), lbx(.5 * k, .05, .4 * k, 0, .97 * k, -.6 * k, M.trim));
+  P.push(lbx(.42, .1, .4, 0, .82 * k, -.12, dk), lbx(.42, .4, .09, 0, 1.02 * k, -.33, dk));   // the seat
+  P.push(lbx(.06, .55, .06, 0, .95 * k, .38 * k, dk, -.35), lbx(.4, .05, .05, 0, 1.2 * k, .29 * k, dk));   // the column and wheel
+  if (kind === 'fair') { reel(0, 1.05, .85); reel(-.88, .7, .75); reel(.88, .7, .75); }
+  else if (small) { reel(0, .72, .55); reel(-.5, .2, .45); reel(.5, .2, .45); }
+  else P.push(lbx(2.05, .2, 1, 0, .24, .75, M.body), lbx(1.7, .07, .7, 0, .37, .75, M.trim));   // a wide rotary deck
+  const y = .82 * k;
+  for (const sd of [-1, 1]) P.push(lbx(.14, .13, .46, sd * .12, y + .12, .12, 0x3c4658), lbx(.13, .42, .13, sd * .13, y - .12, .34, 0x3c4658),
+    lbx(.09, .09, .46, sd * .24, y + .46, .06, M.vest, .25), lsp(.05, .05, .05, sd * .24, y + .4, .3, skin, 6));
+  P.push(lbx(.38, .5, .24, 0, y + .38, -.14, M.vest), lbx(.4, .06, .26, 0, y + .34, -.14, 0xd9dde0), lsp(.14, .16, .14, 0, y + .8, -.12, skin, 8),
+    lsp(.15, .09, .15, 0, y + .91, -.13, M.trim, 8), lbx(.17, .025, .12, 0, y + .89, .04, M.trim));
+  const out = mergeParts(P); for (const q of P) q.g.dispose(); return out;
+}
+// may a mower drive here (not necessarily mow it)
+function crewDrivable(C, x, z) {
+  if (!C.inBounds(x, z)) return false; const sf = C.surf(x, z);
+  if (sf === S.WATER || sf === S.SAND || sf === S.GREEN || sf === S.TEE) return false;
+  return !(C.treeHit && C.treeHit(x, C.h(x, z) + .7, z, false) >= 0);
+}
+// (ok: what the ground on the way must be; crewDry lets the greens mower cross its green)
+const crewDry = (C, x, z) => { const sf = C.surf(x, z); return sf !== S.WATER && sf !== S.SAND; };
+function crewClear(C, a, b, ok = crewDrivable) {
+  const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .4);
+  for (let i = 1; i <= n; i++) if (!ok(C, lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n))) return false;
+  return true;
+}
+// the longest stretch of points `at(u)` for which ok holds, u from u0 to u1: [[x, z], ...] or null when shorter than `min` points
+function crewRun(at, u0, u1, step, ok, min, link) {
+  let best = [], cur = [];
+  for (let u = u0; u <= u1; u += step) {
+    const q = at(u);
+    if (!ok(q[0], q[1])) cur = [];
+    else if (cur.length && !link(cur[cur.length - 1], q)) cur = [q];
+    else cur.push(q);
+    if (cur.length > best.length) best = cur;
+  }
+  return best.length >= min ? best : null;
+}
+// lanes (in order across) joined end to end, to and fro; a join that crosses something ends the chain, and the longest chain is mown
+function crewChain(lanes, join) {
+  let best = null, cur = null;
+  const len = P => { let d = 0; for (let i = 1; i < P.length; i++) d += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return d; };
+  const close = () => { if (cur && (!best || len(cur) > len(best))) best = cur; cur = null; };
+  let flip = false;
+  for (const lane of lanes) {
+    if (!lane) { close(); continue; }
+    let run = flip ? lane.slice().reverse() : lane;
+    if (cur && !join(cur[cur.length - 1], run[0])) close();
+    if (!cur) { cur = []; run = lane; flip = false; }
+    cur.push(...run); flip = !flip;
+  }
+  close(); return best;
+}
+function crewRoutes(C) {
+  const Lc = C.center.L;
+  const join = (a, b) => crewClear(C, a, b), joinGreen = (a, b) => crewClear(C, a, b, crewDry);
+  const lane = (d, ok, min) => crewRun(s => { const f = fairHalfWidth2(C, s); return [f.p[0] + f.nx * d, f.p[1] + f.nz * d]; }, 25, Lc, 2, ok, min, join);
+  const fairOk = (x, z) => { const sf = C.surf(x, z); return (sf === S.FAIR || sf === S.FIRST) && crewDrivable(C, x, z); };
+  const fl = []; for (let d = -30; d <= 30; d += 2.4) fl.push(lane(d, fairOk, 8));
+  const roughOk = (x, z) => C.surf(x, z) === S.ROUGH && crewDrivable(C, x, z);
+  const sides = [-1, 1].map(sg => { const l = []; for (let d = 12; d <= 50; d += 2) l.push(lane(sg * d, roughOk, 12)); return crewChain(l, join); });
+  const rough = !sides[0] || (sides[1] && sides[1].length > sides[0].length) ? sides[1] : sides[0];
+  // the green: straight passes along the line of play, turning on the collar
+  const gc = C.greenCenter, R = C.green.R, b = polyAt(C.center, Math.max(0, Lc - 30)), dl = Math.hypot(gc.x - b[0], gc.z - b[1]) || 1;
+  const ux = (gc.x - b[0]) / dl, uz = (gc.z - b[1]) / dl, gl = [];
+  for (let v = -R - 2; v <= R + 2; v += 1.1) {
+    const run = crewRun(u => [gc.x + ux * u - uz * v, gc.z + uz * u + ux * v], -R - 8, R + 8, .5, (x, z) => C.surf(x, z) === S.GREEN, 6, joinGreen);
+    if (!run) continue;
+    const a = run[0], e = run[run.length - 1];
+    const head = [a[0] - ux * 1.2, a[1] - uz * 1.2], tail = [e[0] + ux * 1.2, e[1] + uz * 1.2];   // the turn onto the collar, where it is dry
+    gl.push([...(joinGreen(a, head) ? [head] : []), ...run, ...(joinGreen(e, tail) ? [tail] : [])]);
+  }
+  // where the greens mower waits out of the way: off the green, behind it for choice
+  let park = null;
+  for (let r = R + 6; r <= R + 24 && !park; r += 3)
+    for (const a of [0, .5, -.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
+      const x = gc.x + (ux * Math.cos(a) - uz * Math.sin(a)) * r, z = gc.z + (uz * Math.cos(a) + ux * Math.sin(a)) * r;
+      if (C.surf(x, z) !== S.FRINGE && crewDrivable(C, x, z) && joinGreen([gc.x, gc.z], [x, z])) { park = [x, z]; break; }
+    }
+  return { fair: crewChain(fl, join), rough, green: crewChain(gl, joinGreen), park };
+}
+function makeMower(L, kind, P, clock, park) {
+  const M = MOWERS[kind], mat = LIFE_MAT(), g = new THREE.Group(), body = lmesh(mowerGeo(kind), mat);
+  body.castShadow = body.receiveShadow = true; g.rotation.order = 'YXZ'; g.add(body); g.visible = false; L.grp.add(g);
+  const cum = [0];
+  for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const len = cum[cum.length - 1] || 1;
+  // the spot s m along the route, mown out and back again
+  const at = s => {
+    const m = ((s % (2 * len)) + 2 * len) % (2 * len), d = m < len ? m : 2 * len - m;
+    let i = 1; while (i < P.length - 1 && cum[i] < d) i++;
+    const u = (d - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
+    return [lerp(P[i - 1][0], P[i][0], u), lerp(P[i - 1][1], P[i][1], u)];
+  };
+  const e = { kind: 'mower', what: kind, mat, g, st: 'mow', s: clock * M.v, x: 0, z: 0, y: 0, yaw: 0 };
+  [e.x, e.z] = at(e.s);
+  const ahead = at(e.s + 1); e.yaw = Math.atan2(ahead[0] - e.x, ahead[1] - e.z);
+  const ballNear = (x, z, r) => Math.hypot(x - G.ball.x, z - G.ball.z) < r && G.state !== 'flight';
+  // the greens mower gets out of the way of a ball on or beside the green, and of a shot that is going to finish there
+  const wanted = () => {
+    if (!park) return false;
+    const gc = L.C.greenCenter, R = L.C.green.R, f = G.state === 'flight' && G.shot && G.shot.res && G.shot.res.final;
+    return Math.hypot(G.ball.x - gc.x, G.ball.z - gc.z) < R + 18 || (f && Math.hypot(f.x - gc.x, f.z - gc.z) < R + 10) || G.state === 'holed';
+  };
+  // straight toward a spot; true once there
+  const drive = (q, v, dt) => {
+    const dx = q[0] - e.x, dz = q[1] - e.z, d = Math.hypot(dx, dz), step = Math.min(d, v * dt);
+    if (d > .05) { e.x += dx / d * step; e.z += dz / d * step; }
+    return d - step < .1;
+  };
+  e.update = dt => {
+    if (e.st === 'gone') return;
+    const px = e.x, pz = e.z;
+    if (park && e.st === 'mow' && wanted()) e.st = 'leave';
+    else if ((e.st === 'leave' || e.st === 'parked') && !wanted()) e.st = 'return';
+    else if (e.st === 'return' && wanted()) e.st = 'leave';
+    if (e.st === 'leave') { if (drive(park, 3, dt)) e.st = 'parked'; }
+    else if (e.st === 'return') { if (drive(at(e.s), 2.2, dt)) e.st = 'mow'; }
+    else if (e.st === 'mow') {
+      const next = at(e.s + M.v * dt), look = at(e.s + 2.5);
+      if (!ballNear(look[0], look[1], M.w + 1.5) && !ballNear(next[0], next[1], M.w + 1)) { e.s += M.v * dt; [e.x, e.z] = next; }
+    }
+    const moved = Math.hypot(e.x - px, e.z - pz);
+    if (moved > 1e-4) e.yaw += clamp(angWrap(Math.atan2(e.x - px, e.z - pz) - e.yaw), -dt * 3.5, dt * 3.5);
+    // drawn steered round the flagstick
+    let x = e.x, z = e.z;
+    const c = L.C.cup, cd = Math.hypot(x - c.x, z - c.z), keep = M.w + .4;
+    if (kind === 'green' && cd < keep) { const k = keep / (cd || 1); x = c.x + (x - c.x || keep) * k; z = c.z + (z - c.z) * k; }
+    const sn = Math.sin(e.yaw), cs = Math.cos(e.yaw), yF = groundY(x + sn * .8, z + cs * .8), yB = groundY(x - sn * .8, z - cs * .8);
+    e.dx = x; e.dz = z; e.y = (yF + yB) / 2;
+    g.position.set(x, e.y, z); g.rotation.set(-Math.atan2(yF - yB, 1.6), e.yaw, 0);
+  };
+  e.hit = (x, y, z) => {
+    if (!g.visible) return null;
+    const dx = x - e.dx, dz = z - e.dz, sn = Math.sin(e.yaw), cs = Math.cos(e.yaw), lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
+    if (Math.abs(lx) > M.w || Math.abs(lz) > M.l || y < e.y - .05 || y > e.y + 1.9) return null;
+    const l = Math.hypot(dx, dz) || 1; return { nx: dx / l, ny: .35, nz: dz / l };
+  };
+  return e;
+}
+/* sprinklers: every droplet of every head is one point of one draw call, flown in the shader from the clock (no per-frame work but the time) */
+const SPRAY_N = 110;
+function crewHeads(C) {
+  const heads = [], gc = C.greenCenter, R = C.green.R;
+  for (let s = 45, k = 0; s < C.center.L - R - 15 && heads.length < 12; s += 28, k++) {
+    const f = fairHalfWidth2(C, s);
+    for (const d of k % 2 ? [6, -6, 0] : [-6, 6, 0]) {
+      const x = f.p[0] + f.nx * d, z = f.p[1] + f.nz * d, sf = C.surf(x, z);
+      if (sf === S.FAIR || sf === S.FIRST) { heads.push({ x, z, yaw: k * 2.1, sweep: 0, R: 11 }); break; }
+    }
+  }
+  for (let k = 0; k < 4; k++) {   // round the green, watering inward
+    const a = k * Math.PI / 2 + .6, x = gc.x + Math.sin(a) * (R + 1.5), z = gc.z + Math.cos(a) * (R + 1.5), sf = C.surf(x, z);
+    if (sf !== S.WATER && sf !== S.SAND && C.inBounds(x, z)) heads.push({ x, z, yaw: a + Math.PI, sweep: .9, R: clamp(R * .95, 6, 12) });
+  }
+  return heads;
+}
+function makeSprinklers(L) {
+  const heads = crewHeads(L.C), n = heads.length * SPRAY_N; if (!n) return null;
+  const pos = new Float32Array(n * 3), a = new Float32Array(n * 4), j = new Float32Array(n), r = mulberry32(5);
+  heads.forEach((h, i) => {
+    h.y = groundY(h.x, h.z);
+    for (let k = 0; k < SPRAY_N; k++) {
+      const o = i * SPRAY_N + k;
+      pos.set([h.x, h.y + .12, h.z], o * 3); a.set([(k + r()) / SPRAY_N, h.yaw, h.sweep, h.R], o * 4); j[o] = r();
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aP', new THREE.BufferAttribute(a, 4)); geo.setAttribute('aJ', new THREE.BufferAttribute(j, 1));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uA: { value: 0 }, uS: { value: 600 } },
+    vertexShader: `uniform float uT; uniform float uS; attribute vec4 aP; attribute float aJ;
+      void main() {
+        float u = fract( uT / 1.3 + aP.x ), born = uT - u * 1.3;
+        float az = aP.y + ( aP.z > 0. ? aP.z * sin( born * .5 ) : born * .55 ) + ( aJ - .5 ) * .12;
+        float d = aP.w * u * ( .86 + .28 * fract( aJ * 7. ) );
+        vec3 p = position + vec3( sin( az ) * d, aP.w * .3 * 4. * u * ( 1. - u ) * ( .8 + .4 * fract( aJ * 13. ) ), cos( az ) * d );
+        vec4 mv = modelViewMatrix * vec4( p, 1. );
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp( uS * ( .05 + .08 * u ) / -mv.z, 1.5, 14. );
+      }`,
+    fragmentShader: `uniform float uA;
+      void main() {
+        float d = length( gl_PointCoord - .5 );
+        if ( d > .5 ) discard;
+        gl_FragColor = vec4( .88, .94, 1., uA * ( 1. - d * 1.4 ) );
+      }`
+  });
+  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.userData.keep = true; L.grp.add(pts);
+  const e = { kind: 'sprinklers', g: pts, st: 'on', heads, a: 0, tick: 0 };
+  e.update = dt => {
+    e.a = clamp(e.a + (e.st === 'on' ? dt : -dt), 0, 1); pts.visible = e.a > 0; if (!pts.visible) return;
+    const cam = W.cam, h = W.ren.domElement.height;
+    mat.uniforms.uT.value = L.t; mat.uniforms.uA.value = .95 * e.a; mat.uniforms.uS.value = h * .5 * cam.projectionMatrix.elements[5];
+    // the tick of the head nearest the camera
+    if (e.st !== 'on' || G.state === 'title' || (e.tick -= dt) > 0) return;
+    e.tick = .14;
+    let near = 1e9; for (const q of heads) near = Math.min(near, Math.hypot(q.x - cam.position.x, q.y - cam.position.y, q.z - cam.position.z));
+    if (near < 45) noiseBurst(.014, .07 * (1 - near / 45), 3400, 2.5);
+  };
+  return e;
+}
+/* the mowers' low hum: one synthesised engine loop, its level by the nearest mower's distance from the view (a buffer source with loop set, so acTrack
+   keeps the audio awake while it plays) */
+const CREW_HUM = { src: null, gain: null, ctx: null };
+function crewHumStop() {
+  if (CREW_HUM.src) { try { CREW_HUM.src.stop(); CREW_HUM.src.disconnect(); CREW_HUM.gain.disconnect(); } catch (e) { } }
+  CREW_HUM.src = CREW_HUM.gain = CREW_HUM.ctx = null;
+}
+function crewHumBuffer(a) {   // one second, every part a whole number of cycles, so it loops without a click
+  const sr = a.sampleRate, buf = a.createBuffer(1, sr, sr), ch = buf.getChannelData(0);
+  for (let i = 0; i < sr; i++) {
+    const t = i / sr * TAU, chug = 1 + .22 * Math.sin(t * 27) + .08 * Math.sin(t * 9);
+    ch[i] = chug * (.34 * Math.sin(t * 55) + .3 * Math.sin(t * 110 + 1) + .18 * Math.sin(t * 165 + 2) + .1 * Math.sin(t * 220) + .06 * Math.sin(t * 331 + 1));
+  }
+  return buf;
+}
+function crewHumTick() {
+  const L = W.life, c = L && L.C === G.C ? L.crew : null;
+  let d = 1e9;
+  if (c && c.on && G.state !== 'title' && settings.sound && !MP.spec && !document.hidden) {
+    const q = W.cam.position;
+    for (const e of c.ents) if (e.kind === 'mower') d = Math.min(d, Math.hypot(e.x - q.x, e.y + 1 - q.y, e.z - q.z));
+  }
+  // (nothing to hear past 260 m)
+  if (d > 260) { crewHumStop(); return; }
+  acWake(); const a = audio(); if (!a || a.state !== 'running') { crewHumStop(); return; }
+  if (CREW_HUM.ctx !== a) {
+    crewHumStop();
+    const s = a.createBufferSource(), g = a.createGain(); s.buffer = crewHumBuffer(a); s.loop = true; g.gain.value = 0; s.connect(g).connect(a.destination); s.start();
+    Object.assign(CREW_HUM, { src: s, gain: g, ctx: a });
+  }
+  CREW_HUM.gain.gain.setTargetAtTime(.14 * Math.min(1, 30 / Math.max(d, 1)) * (1 - smooth(180, 260, d)), a.currentTime, .2);
+}
+// from updateLife: once a second, bring the crew out when its half hour starts and send it home when it ends
+function crewTick(L, dt) {
+  if ((L.crewT = (L.crewT || 0) - dt) > 0 || G.pg || BAG_DISC) return;
+  L.crewT = 1;
+  const t = crewClock(Date.now()), on = t >= 0;
+  if (on === !!(L.crew && L.crew.on)) return;
+  if (!on) { L.crew.on = false; for (const e of L.crew.ents) e.st = 'gone'; return; }
+  if (L.crew) for (const e of L.crew.ents) L.ents.splice(L.ents.indexOf(e), 1);
+  const R = crewRoutes(L.C), ents = [];
+  for (const k of ['fair', 'rough', 'green']) if (R[k]) ents.push(makeMower(L, k, R[k], t, k === 'green' ? R.park : null));
+  const sp = makeSprinklers(L); if (sp) ents.push(sp);
+  L.crew = { on: true, ents }; L.ents.push(...ents);
+}
 /* --- the giant corn cob (scene.cornCob: { hole, enu: [e, n], rx, ry }, painted on Eagle Ridge North's hole 9): when a ball comes to rest inside that ellipse (local metres) and the camera has moved to the next
    playing spot, an absurdly large cob (5 m, a husk at its base) whizzes past the view from behind, bounces a few times down the hole and lies where it stops, until the hole ends. Nothing in the rules or the
    stats: the ball and the shot are untouched. `cornCheck` runs when the ball stops (finishShot), `cornGo` when the address view arrives (enterAddress). --- */
@@ -9509,6 +9784,7 @@ function updateLife(dt, now) {
     const busy = G.state === 'flight' || G.state === 'intro', moved = Math.hypot(fx - L.gx, fz - L.gz) > (busy ? 14 : 10), ballMoved = !busy && Math.hypot(G.ball.x - L.gBall[0], G.ball.z - L.gBall[1]) > .5;
     if ((moved || ballMoved || L.gMesh.count === 0) && L.t - L.gT > .3) L.job = groundJob(L, fx, fz);
   }
+  crewTick(L, dt);
   for (const e of L.ents) { if (e.update) e.update(dt); if (e.mat) lifeFade(e, dt); }
   if (RDC.scene.cows) cowMooTick(L, dt);
   const B = L.B; for (const bd of B.list) birdUpdate(L, bd, dt); updateFlocks(L, dt); drawBirds(L, dt);
@@ -9579,11 +9855,12 @@ function lifeHitNote(hit) {
     glider: 'Hit the paraglider!',
     gopher: 'A menace to the golfing industry...',
     hotdog: 'Revenge of The Choker!',
-    golfcart: 'Off a golf cart!'
+    golfcart: 'Off a golf cart!',
+    mower: 'Off the mower!'
   }[k];
   if (txt) readoutNote(txt, 'bad');
   try {
-    if (k === 'plane' || k === 'glider' || k === 'golfcart') SFX.trunk();
+    if (k === 'plane' || k === 'glider' || k === 'golfcart' || k === 'mower') SFX.trunk();
     else if (k === 'turkey') SFX.gobble();
     else if (k === 'gopher' || k === 'hotdog' || k === 'squirrel' || k === 'prairiedog') SFX.squeak();
     else if (k === 'coyote') SFX.yelp();
@@ -15443,7 +15720,8 @@ function frameGap(now) {
   return g;
 }
 function frameGap0(now) {
-  const quiet = now - Math.max(UI.touchT, UI.liveT), active = 1000 / ACTIVE_FPS, rest = 1000 / (quiet > DEEP_AFTER ? DEEP_FPS : quiet > IDLE_AFTER ? IDLE_FPS : REST_FPS);
+  const quiet = now - Math.max(UI.touchT, UI.liveT), active = 1000 / ACTIVE_FPS, crew = W.life && W.life.crew && W.life.crew.on;   // (no idle rates while the mowers are out)
+  const rest = 1000 / (crew ? REST_FPS : quiet > DEEP_AFTER ? DEEP_FPS : quiet > IDLE_AFTER ? IDLE_FPS : REST_FPS);
   if (sceneStill()) return rest;   // (a touch on the sheet does not bring back 60 fps either)
   if (G.state === 'title') return rest;
   if (G.state === 'holed') return G.holedT > 3 && now - UI.touchT >= 700 ? rest : active;
@@ -15454,7 +15732,7 @@ function frameGap0(now) {
 }
 // the light upkeep that must go on even while nothing is drawn: the songs, the cart radio, the birds, the music, the crowd, the audio's sleep and the room server
 function audioUpkeep(now) {
-  songTick(now); cartMusicTick(); birdTick(now);
+  songTick(now); cartMusicTick(); crewHumTick(); birdTick(now);
   if (now - (UI.musT || 0) >= 200) { UI.musT = now; musicTick(); }
   if (now - (UI.crowdT || 0) >= 300) { UI.crowdT = now; SC.crowdTick(); }
   if (now - (UI.acT || 0) >= 1000) { UI.acT = now; acIdle(now); }
