@@ -3292,19 +3292,126 @@ function realTerrainMat(C) {
     const s = (SM[k] * (1 - fu) + SM[k + 1] * fu) * (1 - fv) + (SM[k + GR.W] * (1 - fu) + SM[k + GR.W + 1] * fu) * fv;
     return (.5 - s) * 8 + .9 * fbm(X * .21, Z * .21, seed + 61, 2);   // (the softened mask's edge is about 2.5 times less steep than the raw one's: scaled up so the ragged edge stays as ragged)
   } : null;
+  const wlTex = spreadLevels(C.wlGrid, w, h, 3);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const k = j * w + i, q = k * 4, X = FG.x0 + i * FG.res, Z = FG.z0 + j * FG.res;
     const fw = F.fair[k], gr = F.green[k], te = F.tee[k];
     A[q] = enc(fw); A[q + 1] = enc(Math.min(fw - FC_F * firstCutS(gr, FRINGE_COLLAR, FC_X), gr - FC_G, te - FC_T, F.range[k])); A[q + 2] = enc(C.deepF[k]); A[q + 3] = enc(gr);
     B[q] = enc(F.sand[k]); B[q + 1] = straw ? enc(straw(X, Z)) : F.golden ? enc(F.golden[k]) : 255; B[q + 2] = enc(te); B[q + 3] = enc(F.path[k]);
     T[q] = Math.round((Math.sin(Math.PI * -Z / 12) * .5 + .5) * 255);
-    const wl = C.wlGrid[k]; T[q + 1] = wl > -1e8 ? 1 + Math.round(clamp((wl - wlo) / (whi - wlo), 0, 1) * 254) : 0;
+    const wl = wlTex[k]; T[q + 1] = wl > -1e8 ? 1 + Math.round(clamp((wl - wlo) / (whi - wlo), 0, 1) * 254) : 0;
     T[q + 2] = Math.round(clamp(.5 + .6 * fbm(X * .012, Z * .012, seed + 40, 2), 0, 1) * 255);
     T[q + 3] = Math.round(clamp(.5 + .6 * fbm(X * .05, Z * .05, seed + 41, 2), 0, 1) * 255);
   }
   const f = C.frame, r = GR.res;
   const fp = realFarPath(), far = { tex: realFarTex(), ptex: fp.tex, P: fp.P, A: new THREE.Vector4(f.rx / r, -f.ux / r, f.ry / r, -f.uy / r), B: new THREE.Vector4((f.e - GR.e0) / r, (f.n - GR.n0) / r, GR.W, GR.H) };
   return terrainMatFrom({ A, B, T, w, h, x0: FG.x0, z0: FG.z0, res: FG.res, R, wlo, whi, far, dry: RDC.dry, lush: RDC.lush, fescue: RDC.fescue, longRough: RDC.longRough, gold: !!F.golden, straw: !!SM });
+}
+// the shader's copy of the water levels, carried `n` cells past where they end: the texture is read between cells, and a level next to "none" read as
+// a lower one, which cut the damp shore into steps (drawing only: C.wl is unchanged)
+function spreadLevels(wl, w, h, n) {
+  let a = wl;
+  for (let t = 0; t < n; t++) {
+    const b = a.slice();
+    for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
+      const k = j * w + i; if (a[k] > -1e8) continue;
+      b[k] = Math.max(a[k - 1], a[k + 1], a[k - w], a[k + w]);
+    }
+    a = b;
+  }
+  return a;
+}
+// which cells of a pond's window get water drawn: those within 2.2 m of its outline, and on from there over ground that lies under the water level (a low
+// shore: the sheet must run on until the bank rises through it, or it ends in square steps with the bed showing beyond). Creeks keep to their outline.
+function sheetCells(C, p) {
+  const { i0, j0, ww, hh, sd } = p.win, FG = C.fg, on = new Uint8Array(ww * hh), open = [];
+  for (let j = 0; j < hh - 1; j++) for (let i = 0; i < ww - 1; i++) {
+    const k = j * ww + i;
+    if (Math.min(sd[k], sd[k + 1], sd[k + ww], sd[k + ww + 1]) <= 2.2) { on[k] = 1; open.push(k); }
+  }
+  if (p.creek || p.lc) return on;
+  const under = k => {   // (only ground the game counts as water, C.wl, so a playable lie is never drawn drowned)
+    const i = k % ww, j = (k / ww) | 0;
+    return [0, 1, 2, 3].some(n => {
+      const x = FG.x0 + (i + i0 + (n & 1)) * FG.res, z = FG.z0 + (j + j0 + (n >> 1)) * FG.res;
+      return C.wl(x, z) > -1e8 && C.h(x, z) < p.lv;
+    });
+  };
+  while (open.length) {
+    const k = open.pop(), i = k % ww, j = (k / ww) | 0;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = i + di, y = j + dj, q = y * ww + x;
+      if (x < 0 || y < 0 || x >= ww - 1 || y >= hh - 1 || on[q] || !under(q)) continue;
+      on[q] = 1; open.push(q);
+    }
+  }
+  return on;
+}
+/* water beyond a hole's own square: the ponds' sheets stop at its edge, and the rest of an outline showed only as the far ground's 2 m class map (a pale,
+   blocky patch behind a straight cut). Every pond outline within FAR_WATER m is clipped to outside the square and drawn from its own polygon, cut into
+   small triangles that lie on the far ground (never under the hole's own water level for that pond). Creeks are left to the class map. */
+const FAR_WATER = 250;   // (and no water is drawn farther than this past the square: a big lake is cut there)
+// Sutherland-Hodgman: the part of a ring [[x, z], ...] where inside(p) >= 0
+function clipRing(r, inside) {
+  const out = [];
+  for (let i = 0; i < r.length; i++) {
+    const a = r[i], b = r[(i + 1) % r.length], da = inside(a), db = inside(b);
+    if (da >= 0) out.push(a);
+    if (da >= 0 !== db >= 0) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+  }
+  return out;
+}
+// a ring moved `by` m outward from its middle (by < 0: inward), each corner along the bisector of its two sides
+function growRing(r, by) {
+  const n = r.length - (r.length > 1 && Math.hypot(r[0][0] - r[r.length - 1][0], r[0][1] - r[r.length - 1][1]) < .01 ? 1 : 0);
+  let area = 0; for (let i = 0; i < n; i++) area += r[i][0] * r[(i + 1) % n][1] - r[(i + 1) % n][0] * r[i][1];
+  const s = area > 0 ? 1 : -1;
+  const out = (a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [s * dz / l, -s * dx / l]; };
+  return r.slice(0, n).map((q, i) => {
+    const u = out(r[(i + n - 1) % n], q), v = out(q, r[(i + 1) % n]), mx = u[0] + v[0], mz = u[1] + v[1], k = by / Math.max(.5, 1 + u[0] * v[0] + u[1] * v[1]);
+    return [q[0] + mx * k, q[1] + mz * k];
+  });
+}
+function farWaterGeos(C) {
+  const FG = C.fg, X0 = FG.x0, Z0 = FG.z0, X1 = X0 + (FG.w - 1) * FG.res, Z1 = Z0 + (FG.h - 1) * FG.res, geos = [];
+  if (RDC.creekSlope) return geos;
+  const F = FAR_WATER, W0 = p => p[0] - X0 + F, W1 = p => X1 + F - p[0], N = p => p[1] - Z0 + F, S1 = p => Z1 + F - p[1];
+  const regions = [[p => X0 - p[0], W0, N, S1], [p => p[0] - X1, W1, N, S1], [p => p[0] - X0, p => X1 - p[0], p => Z0 - p[1], N],
+    [p => p[0] - X0, p => X1 - p[0], p => p[1] - Z1, S1]];
+  const off = (x, z) => Math.hypot(Math.max(X0 - x, 0, x - X1), Math.max(Z0 - z, 0, z - Z1));   // metres past the square
+  for (const rings of GC.feat.water || []) {
+    if (rings.ck) continue;
+    // (1.6 m wider than the outline, as the water inside the square stands up its dug bank; an island that much smaller)
+    const local = rings.map((r, ri) => { const o = []; for (let i = 0; i < r.length; i += 2) { const q = C.loc(r[i], r[i + 1]); o.push([q[0], -q[1]]); } return growRing(o, ri ? -1.6 : 1.6); });
+    const xs = local[0].map(q => q[0]), zs = local[0].map(q => q[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...zs), d = Math.max(...zs);
+    if ((a >= X0 && b <= X1 && c >= Z0 && d <= Z1) || a > X1 + FAR_WATER || b < X0 - FAR_WATER || c > Z1 + FAR_WATER || d < Z0 - FAR_WATER) continue;
+    const own = C.ponds.find(p => !p.creek && p.q.enu === rings), lv = own ? own.lv : -Infinity, pos = [];
+    const vert = v => pos.push(v[0], Math.max(lv, facetY(v[0], v[1]) + .1), v[1]);
+    const mid = (u, v) => [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2], len = (u, v) => Math.hypot(u[0] - v[0], u[1] - v[1]);
+    const tri = (u, v, w, deep) => {   // split across the longest side until no side is over 4 m (more, farther out)
+      const L = [len(u, v), len(v, w), len(w, u)], m = Math.max(...L);
+      if (m <= 4 + .12 * off((u[0] + v[0] + w[0]) / 3, (u[1] + v[1] + w[1]) / 3) || deep > 12) {   // (wound to face up)
+        const up = (v[1] - u[1]) * (w[0] - u[0]) - (v[0] - u[0]) * (w[1] - u[1]) >= 0;
+        vert(u); vert(up ? v : w); vert(up ? w : v); return;
+      }
+      if (m === L[0]) { const k = mid(u, v); tri(u, k, w, deep + 1); tri(k, v, w, deep + 1); }
+      else if (m === L[1]) { const k = mid(v, w); tri(u, v, k, deep + 1); tri(u, k, w, deep + 1); }
+      else { const k = mid(w, u); tri(u, v, k, deep + 1); tri(k, v, w, deep + 1); }
+    };
+    for (const region of regions) {
+      const cut = local.map(r => region.reduce(clipRing, r)).filter(r => r.length > 2);
+      if (!cut.length || local[0].length < 3 || region.reduce(clipRing, local[0]).length < 3) continue;
+      const V = cut.map(r => r.map(q => new THREE.Vector2(q[0], q[1]))), faces = THREE.ShapeUtils.triangulateShape(V[0], V.slice(1)), all = V.flat();
+      for (const f of faces) tri(...f.map(i => [all[i].x, all[i].y]), 0);
+    }
+    if (!pos.length) continue;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(Array.from({ length: pos.length / 3 }, (_, i) => i));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));   // (lit as flat water, though it lies on the ground)
+    geos.push(g);
+  }
+  return geos;
 }
 function buildRealWater(C, grp) {
   W.waterMeshes = [];
@@ -3314,13 +3421,14 @@ function buildRealWater(C, grp) {
     geos = [];
   for (const p of C.ponds) {
     // a sheet over the pond and a little into its banks; the rising bank hides the overlap
-    const { i0, j0, ww, hh, sd } = p.win,
+    const { i0, j0, ww, hh } = p.win,
       pos = [],
       idx = [];
     let nv = 0;
+    const wet = sheetCells(C, p);
     for (let j = 0; j < hh - 1; j++)
       for (let i = 0; i < ww - 1; i++) {
-        if (Math.min(sd[j * ww + i], sd[j * ww + i + 1], sd[(j + 1) * ww + i], sd[(j + 1) * ww + i + 1]) > 2.2) continue;
+        if (!wet[j * ww + i]) continue;
         const X = FG.x0 + (i + i0) * res,
           Z = FG.z0 + (j + j0) * res,
           lc = p.lc,
@@ -3337,6 +3445,7 @@ function buildRealWater(C, grp) {
     g.computeVertexNormals();
     geos.push(g);
   }
+  geos.push(...farWaterGeos(C));
   // every pond and creek piece in one mesh (each sheet is already at its own water level): one draw call however many pieces a creek has
   if (geos.length) {
     const m = new THREE.Mesh(mergeGeos(geos), wm);
@@ -6602,10 +6711,29 @@ vec3 slopeGrid(vec3 col, float mask) {
   sgC = mix(vec3(1.), vec3(1., .16, .28), smoothstep(.45, .75, s.b)); sgA = bead;   // (laid over the lit result in the material: the low orange sun would dull them)
   return col;
 }
+// the class at a spot of the far map (en in cells), its borders smoothed: of the classes in the 3 x 3 cells round it, the one with the most weight under a
+// quadratic B-spline, so an edge runs as a curve through the 2 m cells and not as their stair-steps
+float farAt(vec2 p) { return floor(texture2D(tFar, p / farB.zw).r * 255. + .5); }
+float farClass(vec2 en) {
+  vec2 id = floor(en) + .5, f = en - id;
+  float c = farAt(id);
+  if (farAt(id + vec2(1., 1.)) == c && farAt(id + vec2(-1., 1.)) == c && farAt(id + vec2(1., -1.)) == c && farAt(id + vec2(-1., -1.)) == c) return c;
+  float v[9], k[9];
+  vec3 wx = vec3(.5 * (.5 - f.x) * (.5 - f.x), .75 - f.x * f.x, .5 * (.5 + f.x) * (.5 + f.x));
+  vec3 wy = vec3(.5 * (.5 - f.y) * (.5 - f.y), .75 - f.y * f.y, .5 * (.5 + f.y) * (.5 + f.y));
+  for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) { v[j * 3 + i] = farAt(id + vec2(float(i - 1), float(j - 1))); k[j * 3 + i] = wx[i] * wy[j]; }
+  float best = 0.;
+  for (int i = 0; i < 9; i++) {
+    float sum = 0.;
+    for (int j = 0; j < 9; j++) if (v[j] == v[i]) sum += k[j];
+    if (sum > best) { best = sum; c = v[i]; }
+  }
+  return c;
+}
 // real courses: beyond the hole's own fields, a course-wide class map (2 m cells) colours the rest of the course
 vec3 farColor() {
   vec2 en = vec2(farA.x * vWPos.x + farA.y * vWPos.z, farA.z * vWPos.x + farA.w * vWPos.z) + farB.xy;
-  float c = texture2D(tFar, en / farB.zw).r * 255.;
+  float c = farClass(en);
   vec3 col = cRough;
   if (c < .5) col = cOut * 1.02; else if (c < 1.5) col = cRough; else if (c < 2.5) col = cFairA; else if (c < 3.5) col = cGreenA;
   else if (c < 4.5) col = cTee; else if (c < 5.5) col = cSand; else if (c < 6.5) col = cPond; else if (c < 7.5) col = cPath; else if (c < 8.5) col = isStraw > .5 ? cStraw : cOut * .86; else if (c < 9.5) col = cFirst; else if (c < 10.5) col = cDeep; else { col = cGold; goldW = 1.; }
