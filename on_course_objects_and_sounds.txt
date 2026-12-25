@@ -72,7 +72,7 @@ A. WHICH COURSE HAS WHAT
 
 B. OBJECTS ON EVERY COURSE
 --------------------------
-Santa and nine reindeer (every golf hole, until 00:00 Central on 2027-01-02)
+Santa and nine reindeer (every golf hole, every year from Dec 25 until 00:00 Central on Jan 2)
   - 50% of holes: on the tee shot the sleigh flies across the drive's line (a quarter of the time through the ball's path), once a hole.
   - "Ho ho ho" as he appears (sounds/santa.mp3 when supplied; three synthesised "ho"s until then).
   - Any part of the sleigh or team can be hit: "It's a Christmas Miracle!" and a chime, and the ball bounces off.

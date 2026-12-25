@@ -8987,11 +8987,15 @@ function makePlane(L) {
   return e;
 }
 
-/* --- Santa (until midnight at the start of January 2nd, 2027, Central): on half of all golf holes his sleigh and nine reindeer fly across the tee shot, the way the
+/* --- Santa (every year from December 25th until midnight at the start of January 2nd, Central): on half of all golf holes his sleigh and nine reindeer fly across the tee shot, the way the
    banner plane does: timed to cross the line of the drive, a quarter of the time right through the ball's path. Any part of the sleigh or team can be hit
    ("It's a Christmas Miracle!"). Add ?santa to the page address to force him on every hole, any date. --- */
-const SANTA_END = Date.parse('2027-01-02T00:00:00-06:00'), SANTA_P = .5, SANTA_K = 1.5, SANTA_MID = 6;
-const santaOn = () => /[?&]santa\b/.test(location.search) || Date.now() < SANTA_END;
+const SANTA_P = .5, SANTA_K = 1.5, SANTA_MID = 6;
+function santaOn(now = Date.now()) {
+  if (/[?&]santa\b/.test(location.search)) return true;
+  const [m, d] = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'numeric', day: 'numeric' }).format(now).split('/').map(Number);
+  return (m === 12 && d >= 25) || (m === 1 && d === 1);
+}
 function sleighGeo() {
   const red = 0xb81f24, dark = 0x7d1418, gold = 0xd9ae3c, white = 0xf4f2ec, skin = 0xe8b591, black = 0x1d1b1c, sack = 0x7a5a34;
   const P = [
