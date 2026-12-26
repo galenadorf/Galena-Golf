@@ -9050,14 +9050,23 @@ function makeSanta(L) {
     const half = SANTA_D * Math.tan(cam.fov * Math.PI / 360) * cam.aspect, turn = (Math.random() - .5) * Math.PI, cs = Math.cos(turn), sn = Math.sin(turn);
     const dx = fx * cs + rx * sn, dz = fz * cs + rz * sn, shift = (Math.random() - .5) * half;   // turn: 0 = straight away, +-90 degrees = across
     const cx = c.x + fx * SANTA_D + rx * shift, cz = c.z + fz * SANTA_D + rz * shift;
-    // he sets off out of the picture: behind the golfer for a flight going away, past the edge of the view for one going across
-    const back = Math.abs(sn) < .55 ? SANTA_D + 30 : (half * 1.5 + 14) / Math.abs(sn), on = (half + 30) / Math.max(Math.abs(sn), .5) + 40;
     e.alt = Math.max(groundY(cx, cz) + 15, c.y + 5 + ray.y / flat * SANTA_D * .8);   // (a height above sea level, not above the ground under him)
+    // he sets off just out of the picture, so he is in it within a second or two (most golfers have swung within a few): back along his path until he is
+    // off the screen, and the team's length more
+    const v = new THREE.Vector3();
+    let back = 0;
+    while (back < 200) {
+      v.set(cx - dx * back, e.alt, cz - dz * back).project(cam);
+      if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) break;
+      back += 2;
+    }
+    back += 12;
+    const on = (half + 30) / Math.max(Math.abs(sn), .5) + 40;
     e.a = [cx - dx * back, cz - dz * back]; e.b = [cx + dx * on, cz + dz * on]; e.yaw = Math.atan2(dx, dz);
     e.t = 0; e.T = (back + on) / e.spd; e.st = 'fly';
   };
   e.update = dt => {
-    if (e.st === 'wait' && !e.flown && G.state === 'address' && G.teed && G.strokes === 0 && (e.wait += dt) > .8) spawn();
+    if (e.st === 'wait' && !e.flown && G.state === 'address' && G.teed && G.strokes === 0 && (e.wait += dt) > .3) spawn();
     if (e.st !== 'fly') return;
     e.t += dt; const u = e.t / e.T; if (u >= 1) { e.st = 'wait'; g.visible = false; return; }
     e.x = lerp(e.a[0], e.b[0], u); e.z = lerp(e.a[1], e.b[1], u); e.y = e.alt + Math.sin(e.t * .9) * 1.1;
