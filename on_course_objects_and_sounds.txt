@@ -74,8 +74,9 @@ B. OBJECTS ON EVERY COURSE
 --------------------------
 Santa and nine reindeer (every golf hole, every year from Dec 25 until 00:00 Central on Jan 2)
   - Each hole has a 50% chance: just after you reach the tee the sleigh flies through your view, about 85 m out, once a hole, on a random heading: over from behind or across from a side, never toward you.
-  - "Ho ho ho" as he appears (sounds/santa.mp3 when supplied; three synthesised "ho"s until then).
-  - Any part of the sleigh or team can be hit: "It's a Christmas Miracle!" and a chime, and the ball bounces off.
+  - Sleigh bells ringing as he appears (sounds/jinglebells.mp3). A ball hitting him: a thud, then "Ho ho ho, merry Christmas"
+    (sounds/thud.mp3, sounds/hohoho.mp3).
+  - Any part of the sleigh or team can be hit: "It's a Christmas Miracle!", and the ball bounces off.
   - ?santa on the page address forces him on every hole, any date.
 
 Dawn grounds crew (every golf hole, 5:00 to 5:30 AM Central, every day; not disc golf, the practice green or the range)

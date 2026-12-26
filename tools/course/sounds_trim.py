@@ -30,6 +30,8 @@ peak, with a 0.6 s fade into it; stereo mixed to mono, 32 kHz, 80 kbps, peak -3 
 Confetti.m4a -> sounds/confetti.mp3: the confetti (a birdie or better, `SFX.confetti`): a party popper's pop, then the paper fluttering down for about 3 s. Trimmed like
 the strikes, but it starts 1 ms before the pop (so it sounds the moment the confetti flies), stereo mixed to mono, 96 kbps, peak -3 dBFS (the game plays it at CONFETTI_VOL).
 Splash.m4a -> sounds/splash.mp3: a ball landing in water (`SFX.splash`, every course), made the same way (it starts 1 ms before the splash), played at SPLASH_VOL.
+Santa (`makeSanta`): Jingle_bells.m4a -> sounds/jinglebells.mp3 (as he appears, `SFX.santa`), Thud.m4a -> sounds/thud.mp3 and Ho_ho_ho.mp3 ->
+sounds/hohoho.mp3 (a ball hitting the sleigh or the team, `SFX.santaHit`: the thud, then the laugh): silence cut, mono 96 kbps, peak -3 dBFS.
 Rerun after replacing a recording; commit sounds/ (the game loads it, sw.js caches it)."""
 import os
 import sys
@@ -314,7 +316,23 @@ def onset_sounds():
     onset('Confetti', 'confetti')
     onset('Splash', 'splash')
 
+def santa():
+    """Santa's three sounds (see the module docstring). The thud starts 1 ms before the hit; the others at the first sound within 30 dB of their loudest
+    (the bells' recording has a click in its first half second and 3 s of room tone before the bells: skipped)."""
+    for src, dst, skip in (('Thud.m4a', 'thud', 0), ('Jingle_bells.m4a', 'jinglebells', .5), ('Ho_ho_ho.mp3', 'hohoho', 0)):
+        p = os.path.join(SOUNDS_RAW, src)
+        if not os.path.exists(p):
+            print('missing', p); continue
+        lead = .001 if dst == 'thud' else .05
+        y, a, b = trim_music(load(p)[int(skip * SR):], lead, .2, -30)
+        f = int((.001 if dst == 'thud' else .02) * SR); y[:f] *= np.linspace(0, 1, f)
+        y = y / np.abs(y).max() * 10 ** (-3 / 20)
+        d = os.path.join(DEST, dst + '.mp3'); write(y, d)
+        print(f'{src} -> sounds/{dst}.mp3  kept {a + skip:.2f}-{b + skip:.2f} s  ({len(y) / SR:.1f} s, {os.path.getsize(d) / 1024:.1f} KB)')
+
+
 def main():
+    santa()
     music()
     cartmusic()
     farts()
