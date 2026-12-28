@@ -13,7 +13,7 @@ unmarks a course. This is a note for whoever works on the courses; the game does
 | Eagle Ridge North | `eagle_north` | **FINAL** | 2026-12-26 | 2026-12-26 | |
 | Legends at Memphis National | `legends` | open | | 2026-12-04 | |
 | Maxwelton Braes | `maxwelton` | **FINAL** | 2026-12-26 | 2026-12-23 | |
-| Augusta National | `augusta` | open | | 2026-11-29 | |
+| Augusta National | `augusta` | **FINAL** | 2026-12-28 | 2026-12-28 | |
 | Stonehenge | `stonehenge` | open | | 2026-11-24 | |
 | Chalet Hills | `chalet_hills` | open | | 2026-12-04 | |
 | Lacoma Blue | `lacoma_blue` | **FINAL** | 2026-12-26 | 2026-12-15 | |
