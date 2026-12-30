@@ -178,8 +178,8 @@ body.rev #strike{right:auto;left:calc(var(--sl) + 10px)}
   color:#ffe9a6;display:flex;justify-content:space-between;align-items:baseline;gap:8px
 }
 .glbCard h3 small{font:600 12px var(--cond);letter-spacing:.1em;color:#fff;opacity:.8;white-space:nowrap}
-.glbRow{display:grid;grid-template-columns:34px 1fr auto 46px;align-items:center;gap:8px;padding:5px 2px;font:600 22px var(--cond);font-variant-numeric:tabular-nums}
-.glbRow .rk{font-size:17px;opacity:.85}.glbRow .top{color:#ffd84a;opacity:1}
+.glbRow{display:grid;grid-template-columns:34px 32px 1fr auto 46px;align-items:center;gap:8px;padding:5px 2px;font:600 22px var(--cond);font-variant-numeric:tabular-nums}
+.glbRow .nm:last-child{grid-column:3/-1}.glbRow .rk{font-size:17px;opacity:.85}.glbRow .top{color:#ffd84a;opacity:1}
 .glbRow .nm{text-transform:uppercase;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .glbRow .nm small{display:block;font:600 11px var(--cond);letter-spacing:.1em;opacity:.8}
 .glbRow .tp{font:700 24px var(--cond)}.glbRow .st{text-align:right;opacity:.9;font-size:18px}
@@ -405,6 +405,7 @@ body.pg.swing #pgBar,body.pg.flight #pgBar{opacity:0;pointer-events:none}
 .pfTop{display:flex;align-items:center;gap:14px;padding:2px 0 14px;border-bottom:1px solid var(--hair);margin-bottom:12px}
 .pfAv{flex:none;width:72px;height:72px;border-radius:50%;position:relative;padding:0;border:0;overflow:hidden;font-family:var(--cond);font-weight:600}
 .pfAv svg{display:block;width:100%;height:100%}.pfAv canvas{position:absolute;left:14%;top:14%;width:72%;height:72%}
+.pfAv img{position:absolute;left:14%;top:14%;width:72%;height:72%}.pfAv.sm{width:34px;height:34px}.glbRow .pfAv.sm{width:32px;height:32px}.recCard .pfAv.sm{width:30px;height:30px}
 .pfAv.big{width:132px;height:132px;margin:4px auto 6px}.blOpt .pfAv{width:58px;height:58px}
 .pfWho button{display:block;padding:6px 0;margin-bottom:-6px;border:0;background:none;font:600 13px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--g1);min-height:32px}
 .pfWho{flex:1;min-width:0}.pfWho b{display:block;font:400 20px/1.7 var(--hand);color:var(--pen);overflow-wrap:anywhere}
@@ -510,7 +511,7 @@ td:first-child,th:first-child{text-align:left;font:600 11px var(--cond);letter-s
 .tabs button{padding:6px 11px;border-radius:9px;font:600 12px var(--cond);text-transform:uppercase;letter-spacing:.06em;color:var(--ink2)}
 .tabs button.sel{background:#fff;color:var(--ink);box-shadow:0 2px 6px rgba(22,33,28,.14)}
 .lb{display:flex;flex-direction:column;gap:5px}
-.lb .row{display:grid;grid-template-columns:30px 1fr auto 44px;align-items:center;gap:8px;background:var(--soft);border-radius:14px;padding:8px 12px;font:600 17px var(--cond);font-variant-numeric:tabular-nums}
+.lb .row{display:grid;grid-template-columns:30px 34px 1fr auto 44px;align-items:center;gap:8px;background:var(--soft);border-radius:14px;padding:8px 12px;font:600 17px var(--cond);font-variant-numeric:tabular-nums}
 .lb .row .rk{font:600 13px var(--cond);color:var(--ink3)}
 .lb .row .nm{text-transform:uppercase;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lb .row .nm small{display:block;font:600 10px var(--cond);letter-spacing:.1em;color:var(--ink3)}
@@ -528,9 +529,9 @@ td:first-child,th:first-child{text-align:left;font:600 11px var(--cond);letter-s
 .recCard small{display:block;font:600 10px var(--cond);letter-spacing:.1em;color:var(--ink3);text-transform:uppercase}
 .recCard .rl{display:none;margin-top:6px;border-top:1px solid var(--hair);padding-top:4px}
 .recCard.open .rl{display:block}
-.recCard .rr{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:8px;padding:3px 6px;border-radius:8px;font:600 15px var(--cond);font-variant-numeric:tabular-nums}
+.recCard .rr{display:grid;grid-template-columns:22px 30px 1fr auto;align-items:center;gap:8px;padding:3px 6px;border-radius:8px;font:600 15px var(--cond);font-variant-numeric:tabular-nums}
 .recCard .rr .rk{font:600 12px var(--cond);color:var(--ink3)}
-.recCard .rr span:nth-child(2){text-transform:uppercase;letter-spacing:.03em}
+.recCard .rr .rn{text-transform:uppercase;letter-spacing:.03em}
 .recCard .rr small{display:inline;margin-left:6px}
 .recCard .rr.me{background:rgba(74,154,76,.22)}
 .recCard.me{background:linear-gradient(180deg,#4a9a4c,#2f6b35);color:#fff}.recCard.me small,.recCard.me .rh,.recCard.me .rr .rk{color:rgba(255,255,255,.8)}.recCard.me .rr.me{background:rgba(255,255,255,.2)}
@@ -14788,6 +14789,28 @@ const colorGrid = (list, k, cur, not) => `<div class="blGrid${Object.keys(list).
   .map(c => `<button class="blOpt${c === cur ? ' sel' : ''}" data-${k}="${c}" aria-pressed="${c === cur}"${c === not ? ' disabled' : ''}><i style="background:${hexOf(list[c][1])}"></i>${list[c][0]}</button>`)
   .join('')}</div>`;
 const avBalls = (el, ball) => el.querySelectorAll('.pfAv canvas').forEach(c => ballIcon(c, ball, c.clientWidth || 52));   // the ball of every 'ball' avatar in el
+// ---- small avatars beside the names on the boards ----
+// Every player's avatar and ball come in one file, profiles/all.json {pid: {ball, av}} (profile.yml keeps it), cached for offline (localStorage ssg-avs)
+// and asked for by the first board drawn, at most every 10 minutes; a player who has chosen none, or a row with no player ID, shows initials
+const AVS = { map: lsGet('ssg-avs', {}) || {}, at: 0, balls: {} };
+async function loadAvs() {
+  if (Date.now() - AVS.at < 6e5) return; AVS.at = Date.now();
+  try {
+    const m = await rawJson('profiles/all.json'); if (!m || typeof m !== 'object' || JSON.stringify(m) === JSON.stringify(AVS.map)) return;
+    AVS.map = m; lsSet('ssg-avs', m); refreshBoards();
+  } catch (e) { AVS.at = Date.now() - 54e4; }   // (out of reach: asked again after a minute)
+}
+function ballUrl(b) {   // the picture of a ball, drawn once
+  const k = b.c + b.d + b.i; if (!AVS.balls[k]) { const c = document.createElement('canvas'); ballIcon(c, b, 26); AVS.balls[k] = c.toDataURL(); }
+  return AVS.balls[k];
+}
+function avSmall(pid, name, mine) {
+  loadAvs();
+  const f = mine || (pid && isReg() && pid === PID.reg.pid) ? PROF : (pid && own(AVS.map, pid) && AVS.map[pid]) || {}, d = document.createElement('div');
+  d.className = 'pfAv sm'; d.setAttribute('aria-hidden', 'true');
+  d.innerHTML = avHtml(avOf(f.av), String(name || '')).replace('<canvas></canvas>', () => `<img alt="" src="${ballUrl(ballOf(f.ball))}">`);
+  return d;
+}
 // the My avatar page: the pictures, then the options the picked one has
 function openAvatar(again) {
   if (inRoundNow()) return;
@@ -15519,7 +15542,7 @@ function fillBoard(el, limit, key, pick) {
     const st = document.createElement('span');
     st.className = 'st';
     st.textContent = r.strokes;
-    row.append(rk, nm, tp, st);
+    row.append(rk, avSmall(r.pid, r.name, tab === 'device'), nm, tp, st);
     playerTap(row, r.pid, r.name);
     list.appendChild(row);
   });
@@ -15586,7 +15609,7 @@ function fillRecords(el, key) {
         L.forEach((x, i) => {
           const r = rl.appendChild(mk('div', 'rr' + (me && x.pid === me ? ' me' : '')));
           r.appendChild(mk('span', 'rk', i + 1));
-          const nm = r.appendChild(mk('span', null, x.name));
+          r.appendChild(avSmall(x.pid, x.name)); const nm = r.appendChild(mk('span', 'rn', x.name));
           nm.appendChild(mk('small', null, [recWhere(k, x.hole), dateOf(x.at)].filter(Boolean).join(' · ')));
           r.appendChild(mk('span', null, d.f(x.v))); playerTap(r, x.pid, x.name);
         });
@@ -15622,7 +15645,8 @@ function glbFill() {
       const tie = (i > 0 && rank[i - 1] === rank[i]) || (i + 1 < all.length && rank[i + 1] === rank[i]);
       const row = mk('div', 'glbRow'), nm = mk('span', 'nm', r.name);
       nm.appendChild(mk('small', null, new Date(r.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })));
-      row.append(mk('span', 'rk' + (rank[i] === 1 ? ' top' : ''), tie ? 'T' + rank[i] : rank[i] === 1 ? '★' : String(rank[i])), nm, mk('span', 'tp', fmtToPar(r.toPar)), mk('span', 'st', r.strokes));
+      row.append(mk('span', 'rk' + (rank[i] === 1 ? ' top' : ''), tie ? 'T' + rank[i] : rank[i] === 1 ? '★' : String(rank[i])));
+      row.append(avSmall(r.pid, r.name), nm, mk('span', 'tp', fmtToPar(r.toPar)), mk('span', 'st', r.strokes));
       card.appendChild(row);
     });
     card.onclick = () => { SFX.blip(); openBoard(c.key); };
@@ -15636,7 +15660,7 @@ function glbFill() {
     ACES.list.slice().sort((a, b) => b.at - a.at).slice(0, 10).forEach(a => {
       const row = mk('div', 'glbRow'), nm = mk('span', 'nm', a.name || 'Player');
       nm.appendChild(mk('small', null, aceText(a.c, a.h, a.at)));
-      row.append(mk('span', 'rk top', '★'), nm); playerTap(row, a.pid, a.name || 'Player'); card.appendChild(row);
+      row.append(mk('span', 'rk top', '★'), avSmall(a.pid, a.name || 'Player'), nm); playerTap(row, a.pid, a.name || 'Player'); card.appendChild(row);
     });
     el.appendChild(card);
   }

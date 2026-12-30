@@ -61,6 +61,12 @@ jobs:
               try { await handle(issue); } catch (e) { core.warning(`Issue #${issue.number}: ${e.message}`); await exec.exec('git', ['reset', '--hard', '-q', 'HEAD']); }   // (left open: the next run tries it again)
             }
             if (saved.length) {
+              // everyone's choices in one file, for the small avatars on the leaderboards (rebuilt from the players' own files)
+              try {
+                const all = {}; for (const f of fs.readdirSync('profiles').sort()) if (/^P\d{3,}\.json$/.test(f)) { const q = JSON.parse(fs.readFileSync('profiles/' + f, 'utf8')); all[f.slice(0, -5)] = { ball: q.ball, ...(q.av ? { av: q.av } : {}) }; }
+                fs.writeFileSync('profiles/all.json', JSON.stringify(all) + '\n'); await exec.exec('git', ['add', 'profiles/all.json']);
+                if (await exec.exec('git', ['diff', '--cached', '--quiet'], { ignoreReturnCode: true })) await exec.exec('git', ['commit', '-m', 'Profiles']);
+              } catch (e) { core.warning('profiles/all.json not updated: ' + e.message); await exec.exec('git', ['reset', '--hard', '-q', 'HEAD']); }
               let pushed = false;
               for (let k = 0; k < 4 && !pushed; k++) { try { await exec.exec('git', ['push', 'origin', 'HEAD:main']); pushed = true; } catch (e) { try { await exec.exec('git', ['pull', '--rebase', 'origin', 'main']); } catch (e2) { core.warning('pull failed: ' + e2.message); } } }
               if (!pushed) { core.setFailed('Could not push the profiles; the issues are left open for the next run.'); return; }
