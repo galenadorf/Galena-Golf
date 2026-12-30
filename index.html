@@ -402,6 +402,14 @@ body.pg.swing #pgBar,body.pg.flight #pgBar{opacity:0;pointer-events:none}
 .stLvl{background:linear-gradient(135deg,#2f6b35,#4a9a4c);color:#fff;border-radius:20px;padding:12px 14px;margin-bottom:10px}
 .stLvl b{display:block;font:700 24px/1.05 var(--cond);text-transform:uppercase}.stLvl span{font:600 12px var(--cond);letter-spacing:.1em;text-transform:uppercase;opacity:.85}
 .stBar{height:7px;border-radius:4px;background:rgba(255,255,255,.28);margin-top:8px;overflow:hidden}.stBar i{display:block;height:100%;background:#ffe85a;border-radius:4px}
+.pfTop{display:flex;align-items:center;gap:14px;padding:2px 0 14px;border-bottom:1px solid var(--hair);margin-bottom:12px}
+.pfAv{flex:none;width:72px;height:72px;border-radius:50%;background:var(--g1);color:#fff;display:flex;align-items:center;justify-content:center;font:600 28px var(--cond)}
+.pfWho{flex:1;min-width:0}.pfWho b{display:block;font:400 20px/1.7 var(--hand);color:var(--pen);overflow-wrap:anywhere}
+.pfWho span{font:600 13px var(--body);color:var(--ink2)}
+.pfTop+.stFun{margin-bottom:10px}
+.pfHcp{flex:none;text-align:center}.pfHcp b{display:block;font:600 30px/1.1 var(--cond);color:var(--g1)}.pfHcp span{font:600 12px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.pfBag{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 10px}
+.pfBag span{min-width:38px;padding:5px 7px;border:1px solid var(--hair);border-radius:8px;text-align:center;font:600 14px var(--cond);color:var(--ink)}
 .stGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .stCard{background:var(--soft);border-radius:16px;padding:10px 12px;position:relative;overflow:hidden}
 .stCard.rec{background:linear-gradient(135deg,#fff3b0,#ffd36a)}
@@ -699,10 +707,10 @@ body:has(.sheet.page.on) #scrim{background:rgba(10,30,18,.25)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* Settings, Practice, Leaderboard, Stats, Hole by hole and How to play are full pages like Play and Boards: a floating title and a back arrow over the course, the content on a paper card */
 .sheet.page .shX,.sheet.page .shBack,.sheet.page .grab{display:none!important}
-:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#holeSheet,#helpSheet).page{top:0;max-height:none;max-width:none;width:auto;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:0;overflow:hidden;
+:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#holeSheet,#helpSheet).page{top:0;max-height:none;max-width:none;width:auto;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:0;overflow:hidden;
   padding:calc(var(--st) + 26px) calc(var(--sr) + 16px) calc(var(--sb) + 8px) calc(var(--sl) + 16px);background:linear-gradient(180deg,rgba(10,40,20,0) 30%,rgba(10,40,20,.35) 100%);
   transform:none;opacity:0;pointer-events:none;transition:opacity .35s var(--ease)}
-:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#holeSheet,#helpSheet).page.on{opacity:1;pointer-events:auto}
+:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#holeSheet,#helpSheet).page.on{opacity:1;pointer-events:auto}
 .sheet.page .scBody{padding-bottom:16px}#practiceSheet.page .pracGrid{padding-bottom:6px}
 #practiceSheet.page .pracPair{margin-top:0}
 body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:none}   /* (the page covers the home screen, as the Play and Boards pages do) */
@@ -920,10 +928,9 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
   <div class="mlist">
     <div class="sub"><span>Players online</span></div><div class="mpList" id="mpList"></div>
   </div>
-  <div class="mbtns"><button class="mbtn dark wide" id="mReplay">▶ Replay last shot</button><button class="mbtn danger wide"
+  <div class="mbtns"><button class="mbtn dark wide" id="mProf">Player profile</button><button class="mbtn dark wide" id="mReplay">▶ Replay last shot</button><button class="mbtn danger wide"
       id="mRestart">↺ Restart round</button><button class="mbtn dark wide" id="mChange">⛳ Change practice</button><button class="mbtn dark wide"
-      id="mQuit">Save and quit</button><button class="mbtn danger wide" id="mAbandon">✕ Abandon round</button><button class="mbtn dark wide"
-      id="mStats">Stats &amp; records</button><button class="mbtn dark" id="mBoard">Leaderboard</button><button class="mbtn dark"
+      id="mQuit">Save and quit</button><button class="mbtn danger wide" id="mAbandon">✕ Abandon round</button><button class="mbtn dark" id="mBoard">Leaderboard</button><button class="mbtn dark"
       id="mCard">Scorecard</button><button class="mbtn dark" id="mHelp">How to play</button><button class="mbtn dark" id="mRound">New round</button></div>
   <div class="mlist setBlock">
     <div class="mrow">Name<input id="mName" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Your name" enterkeyhint="done"></div>
@@ -979,6 +986,10 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
     stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lt"><p
     class="pcName">Stats</p><p class="scSub" id="stSub"></p></div></div><div class="scCard scFill"><div class="scBody"><div
     id="statsBody"></div></div></div></div>
+<div class="sheet page" id="profSheet"><div class="scTop"><button class="playBack pageBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lt"><p
+    class="pcName">Player profile</p><p class="scSub" id="pfSub"></p></div></div><div class="scCard scFill"><div class="scBody"><div
+    id="profBody"></div></div></div></div>
 <div class="sheet page" id="helpSheet"><div class="scTop"><button class="playBack pageBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none"
     stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lt"><p
     class="pcName">How to play</p></div></div><div class="scCard scFill"><div class="scBody"><div class="help">
@@ -13729,7 +13740,7 @@ function sheetBack() {
   const id = SHEET_BACK.pop(); if (!id) { closeSheets(); return; }
   hideSheets(); if (id === 'menuSheet') syncMenu(); $(id).classList.add('on'); syncBack(); SFX.blip();
 }
-// every menu screen except the main menu (where Stats is a button) and Stats itself carries a small Stats shortcut with the player's level in its header
+// every menu screen except the main menu and Stats itself carries a small Stats shortcut with the player's level in its header
 function addStatsChip(id) {
   if (id === 'menuSheet' || id === 'statsSheet' || id === 'practiceSheet') return;
   const h = $(id).querySelector('.sht'); if (!h) return; let c = h.querySelector('.stChip');
@@ -13798,6 +13809,7 @@ function syncMenu() {
   // from the title screen there is no shot to replay and no card to show, and Tee off starts a round (through the course picker); in a round, Restart
   // round is the way to start again, so New round is offered only while practising. A button left alone on its row takes the whole row.
   const title = G.state === 'title', inRound = !title && !G.practice && !G.pg && !!G.scores;
+  $('mProf').style.display = inRound ? 'none' : '';   // my own profile is closed during a round, so the bag cannot change in the middle of one
   $('mReplay').style.display = title ? 'none' : '';
   $('mCard').style.display = title ? 'none' : '';
   $('mRound').style.display = title || inRound ? 'none' : '';
@@ -14545,6 +14557,46 @@ function openStats(again) {
   $('stReset').onclick = () => { if (confirm('Reset the stats on this device? (Records belong to your Player ID and are not affected.)')) { ST = defStats(); saveStats(); openStats(); } };
   openSheet('statsSheet');
 }
+// The Player profile page (Settings > Player profile): who I am, my handicap, career numbers and bests per course, all worked out from what is already
+// filed (stats/<id>.json, handicap/handicaps.json, records/<course>.json) plus this device's unfiled rounds; a guest sees this device's own numbers.
+// The bag and ball are the standard ones and cannot be changed yet
+function hcpText(pid) { const h = pid && HCP.map && HCP.map[pid], v = h && typeof h.index === 'number' ? h.index : null; return v == null ? '' : v < 0 ? '+' + (-v).toFixed(1) : v.toFixed(1); }
+function profCareer() {
+  const st = isReg() ? PID.stats : null, last = st ? st.last : 0, by = {};
+  const at = k => by[k] || (by[k] = { n: 0, best: Infinity });
+  for (const k in (st && st.courses) || {}) { const c = st.courses[k], o = at(k); o.n += c.rounds || 0; if (c.best) o.best = c.best.strokes; }
+  for (const x of histLocal()) if (x.at > last) { const o = at(x.course); o.n++; o.best = Math.min(o.best, x.hs.reduce((a, h) => a + h[0], 0)); }
+  return by;
+}
+function openProfile(again) {
+  if (G.state !== 'title' && !G.practice && !G.pg && G.scores) return;   // (never during a round: syncMenu hides the button too)
+  const reg = isReg(), name = playerName(), by = profCareer(), esc = t => String(t).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+  const L = Object.values(COURSES).filter(c => by[c.key] && by[c.key].n).map(c => {
+    const o = by[c.key], par = c.pars.reduce((a, p) => a + p, 0);
+    return { c, n: o.n, best: o.best, d: o.best - par };
+  });
+  const rounds = Math.max(L.reduce((a, x) => a + x.n, 0), reg ? 0 : ST.rounds), top = L.filter(x => isFinite(x.best)).sort((a, b) => a.d - b.d)[0];
+  const held = reg ? Object.values(Rec.gh).reduce((a, g) => a + REC_KEYS.filter(k => g && g.rec && g.rec[k] && g.rec[k][0] && g.rec[k][0].pid === PID.reg.pid).length, 0) : 0;
+  const aces = reg && PID.stats && Array.isArray(PID.stats.aces) ? PID.stats.aces.length : ST.aces;
+  const card = (k, v, n) => `<div class="stCard"><div class="k">${k}</div><div class="v">${v}</div>${n ? `<div class="n">${n}</div>` : ''}</div>`;
+  const ini = name.trim().split(/\s+/).map(w => Array.from(w)[0] || '').slice(0, 2).join('').toUpperCase(), hcp = reg ? hcpText(PID.reg.pid) : '';
+  $('profBody').innerHTML =
+    `<div class="pfTop"><div class="pfAv" aria-hidden="true">${esc(ini)}</div><div class="pfWho"><b>${esc(name)}</b><span>${reg ? 'Player ' + PID.reg.pid : 'Guest'}</span></div>` +
+    `<div class="pfHcp"><b>${hcp || '–'}</b><span>Handicap</span></div></div>` +
+    (reg ? '' : '<div class="stFun"><div>These are this device\'s numbers. Get a Player ID in Settings for a handicap, records and a profile on every device.</div></div>') +
+    `<div class="stGrid">${card('Rounds', rounds)}${card('Best round', top ? fmtToPar(top.d) : '–', top ? top.best + ' · ' + top.c.short : '')}` +
+    `${card('World records', reg ? held : '–', reg ? 'held now' : '')}${card('Holes in one', aces)}</div>` +
+    `<div class="sub"><span>In my bag</span></div><div class="pfBag">${GOLF_BAG.map(c => `<span>${c.id}</span>`).join('')}</div><div class="stRow"><span>Ball</span><span>White</span></div>` +
+    (L.length
+      ? '<div class="sub"><span>Courses played</span></div>' +
+        L.map(x => `<div class="stRow"><span>${x.c.short} · ${x.n} round${x.n === 1 ? '' : 's'}</span><span>${isFinite(x.best) ? x.best + ' (' + fmtToPar(x.d) + ')' : '–'}</span></div>`).join('')
+      : '') +
+    '<div class="mbtns"><button class="mbtn wide" id="pfStats">Stats &amp; records \u203a</button></div>';
+  $('pfStats').onclick = () => openStats();
+  if (again) return;
+  openSheet('profSheet');
+  if (reg) Promise.all([pidRounds(), loadHcp()]).then(() => { if ($('profSheet').classList.contains('on')) openProfile(true); }).catch(() => { });
+}
 /* ================= PLAYER + LEADERBOARD ================= */
 // Rounds go to a board on this device (always) and, when the page runs inside Claude with the db capability and the
 // viewer may write shared data, to a shared board everyone with the link can read.
@@ -14647,8 +14699,7 @@ const HCP = { map: null, at: 0 };
 HCP.map = lsGet('ssg-hcp') || null;
 function hcpFill() {
   const el = $('hcpVal'); if (!el) return;
-  const h = PID.reg && HCP.map && HCP.map[PID.reg.pid], v = h && typeof h.index === 'number' ? h.index : null;
-  el.textContent = v == null ? '' : v < 0 ? '+' + (-v).toFixed(1) : v.toFixed(1);
+  el.textContent = hcpText(PID.reg && PID.reg.pid);
 }
 async function loadHcp() {
   if (!PID.reg || Date.now() - HCP.at < 6e5) { hcpFill(); return; }
@@ -16133,7 +16184,7 @@ function initMenus() {
     closeSheets();
     setTimeout(replayLast, 120);
   };
-  $('mStats').onclick = () => openStats();
+  $('mProf').onclick = () => openProfile();
   $('mHelp').onclick = () => openSheet('helpSheet');
   $('mRestart').onclick = () => {
     SFX.blip();
