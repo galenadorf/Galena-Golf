@@ -415,6 +415,7 @@ body.pg.swing #pgBar,body.pg.flight #pgBar{opacity:0;pointer-events:none}
 .blOpt i{width:32px;height:32px;border-radius:50%;border:1px solid rgba(0,0,0,.25)}.blOpt canvas{width:44px;height:44px}
 .blOpt.sel{box-shadow:inset 0 0 0 3px var(--g1)}.blOpt:disabled{opacity:.3}
 .pfTop+.stFun{margin-bottom:10px}
+.tapP{cursor:pointer}.tapP:active{opacity:.6}.recCard .rr.tapP{min-height:44px}
 .pfHcp{flex:none;text-align:center}.pfHcp b{display:block;font:600 30px/1.1 var(--cond);color:var(--g1)}.pfHcp span{font:600 12px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
 .pfBag{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 10px}
 .pfBag span{min-width:38px;padding:5px 7px;border:1px solid var(--hair);border-radius:8px;text-align:center;font:600 14px var(--cond);color:var(--ink)}
@@ -13751,7 +13752,7 @@ function openSheet(id) {
 }
 function sheetBack() {
   const id = SHEET_BACK.pop(); if (!id) { closeSheets(); return; }
-  hideSheets(); if (id === 'menuSheet') syncMenu(); else if (id === 'profSheet') openProfile(true); $(id).classList.add('on'); syncBack(); SFX.blip();
+  hideSheets(); if (id === 'menuSheet') syncMenu(); else if (id === 'profSheet' && !profView) openProfile(true); $(id).classList.add('on'); syncBack(); SFX.blip();
 }
 // every menu screen except the main menu and Stats itself carries a small Stats shortcut with the player's level in its header
 function addStatsChip(id) {
@@ -14574,41 +14575,80 @@ function openStats(again) {
 // filed (stats/<id>.json, handicap/handicaps.json, records/<course>.json) plus this device's unfiled rounds; a guest sees this device's own numbers.
 // The bag is the standard one and cannot be changed yet; the ball is the player's choice (openBall)
 function hcpText(pid) { const h = pid && HCP.map && HCP.map[pid], v = h && typeof h.index === 'number' ? h.index : null; return v == null ? '' : v < 0 ? '+' + (-v).toFixed(1) : v.toFixed(1); }
-function profCareer() {
-  const st = isReg() ? PID.stats : null, last = st ? st.last : 0, by = {};
-  const at = k => by[k] || (by[k] = { n: 0, best: Infinity });
+// per course: the rounds and the best round, from a filed summary plus unfiled rounds (this device's, for my own profile)
+function profCareer(st, unfiled) {
+  const last = st ? st.last : 0, by = {}, at = k => by[k] || (by[k] = { n: 0, best: Infinity });
   for (const k in (st && st.courses) || {}) { const c = st.courses[k], o = at(k); o.n += c.rounds || 0; if (c.best) o.best = c.best.strokes; }
-  for (const x of histLocal()) if (x.at > last) { const o = at(x.course); o.n++; o.best = Math.min(o.best, x.hs.reduce((a, h) => a + h[0], 0)); }
+  for (const x of unfiled) if (x.at > last) { const o = at(x.course); o.n++; o.best = Math.min(o.best, x.hs.reduce((a, h) => a + h[0], 0)); }
   return by;
 }
-function openProfile(again) {
-  if (G.state !== 'title' && !G.practice && !G.pg && G.scores) return;   // (never during a round: syncMenu hides the button too)
-  const reg = isReg(), name = playerName(), by = profCareer(), esc = t => String(t).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
-  const L = Object.values(COURSES).filter(c => by[c.key] && by[c.key].n).map(c => {
-    const o = by[c.key], par = c.pars.reduce((a, p) => a + p, 0);
-    return { c, n: o.n, best: o.best, d: o.best - par };
+const inRoundNow = () => G.state !== 'title' && !G.practice && !G.pg && !!G.scores;
+let profView = null;   // whose profile the page shows: null = my own, else another player's {pid, name}
+// the page itself: o = { name, pid (null: a guest), by, rounds, aces, ball, mine }; only my own can be changed
+function profDraw(o) {
+  const esc = t => String(t).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'), hcp = hcpText(o.pid);
+  const L = Object.values(COURSES).filter(c => o.by[c.key] && o.by[c.key].n).map(c => {
+    const q = o.by[c.key], par = c.pars.reduce((a, p) => a + p, 0);
+    return { c, n: q.n, best: q.best, d: q.best - par };
   });
-  const rounds = Math.max(L.reduce((a, x) => a + x.n, 0), reg ? 0 : ST.rounds), top = L.filter(x => isFinite(x.best)).sort((a, b) => a.d - b.d)[0];
-  const held = reg ? Object.values(Rec.gh).reduce((a, g) => a + REC_KEYS.filter(k => g && g.rec && g.rec[k] && g.rec[k][0] && g.rec[k][0].pid === PID.reg.pid).length, 0) : 0;
-  const aces = reg && PID.stats && Array.isArray(PID.stats.aces) ? PID.stats.aces.length : ST.aces;
+  const rounds = Math.max(L.reduce((a, x) => a + x.n, 0), o.rounds || 0), top = L.filter(x => isFinite(x.best)).sort((a, b) => a.d - b.d)[0];
+  const held = Object.values(Rec.gh).reduce((a, g) => a + REC_KEYS.filter(k => g && g.rec && g.rec[k] && g.rec[k][0] && g.rec[k][0].pid === o.pid).length, 0);
   const card = (k, v, n) => `<div class="stCard"><div class="k">${k}</div><div class="v">${v}</div>${n ? `<div class="n">${n}</div>` : ''}</div>`;
-  const ini = name.trim().split(/\s+/).map(w => Array.from(w)[0] || '').slice(0, 2).join('').toUpperCase(), hcp = reg ? hcpText(PID.reg.pid) : '';
+  const ini = o.name.trim().split(/\s+/).map(w => Array.from(w)[0] || '').slice(0, 2).join('').toUpperCase(), tag = o.mine ? 'button' : 'div';
   $('profBody').innerHTML =
-    `<div class="pfTop"><div class="pfAv" aria-hidden="true">${esc(ini)}</div><div class="pfWho"><b>${esc(name)}</b><span>${reg ? 'Player ' + PID.reg.pid : 'Guest'}</span></div>` +
+    `<div class="pfTop"><div class="pfAv" aria-hidden="true">${esc(ini)}</div><div class="pfWho"><b>${esc(o.name)}</b><span>${o.pid ? 'Player ' + esc(o.pid) : 'Guest'}</span></div>` +
     `<div class="pfHcp"><b>${hcp || '–'}</b><span>Handicap</span></div></div>` +
-    (reg ? '' : '<div class="stFun"><div>These are this device\'s numbers. Get a Player ID in Settings for a handicap, records and a profile on every device.</div></div>') +
+    (o.pid ? '' : '<div class="stFun"><div>These are this device\'s numbers. Get a Player ID in Settings for a handicap, records and a profile on every device.</div></div>') +
     `<div class="stGrid">${card('Rounds', rounds)}${card('Best round', top ? fmtToPar(top.d) : '–', top ? top.best + ' · ' + top.c.short : '')}` +
-    `${card('World records', reg ? held : '–', reg ? 'held now' : '')}${card('Holes in one', aces)}</div>` +
-    `<div class="sub"><span>In my bag</span></div><div class="pfBag">${GOLF_BAG.map(c => `<span>${c.id}</span>`).join('')}</div><button class="pfBall" id="pfBall"><canvas></canvas><span>${ballText(PROF.ball)}</span><i>Change \u203a</i></button>` +
+    `${card('World records', o.pid ? held : '–', o.pid ? 'held now' : '')}${card('Holes in one', o.aces)}</div>` +
+    `<div class="sub"><span>In ${o.mine ? 'my' : 'the'} bag</span></div><div class="pfBag">${GOLF_BAG.map(c => `<span>${c.id}</span>`).join('')}</div>` +
+    `<${tag} class="pfBall" id="pfBall"><canvas></canvas><span>${ballText(o.ball)}</span>${o.mine ? '<i>Change \u203a</i>' : ''}</${tag}>` +
     (L.length
       ? '<div class="sub"><span>Courses played</span></div>' +
         L.map(x => `<div class="stRow"><span>${x.c.short} · ${x.n} round${x.n === 1 ? '' : 's'}</span><span>${isFinite(x.best) ? x.best + ' (' + fmtToPar(x.d) + ')' : '–'}</span></div>`).join('')
       : '') +
-    '<div class="mbtns"><button class="mbtn wide" id="pfStats">Stats &amp; records \u203a</button></div>';
-  $('pfStats').onclick = () => openStats(); $('pfBall').onclick = () => openBall(); ballIcon($('pfBall').firstChild, PROF.ball, 46);
+    (o.mine ? '<div class="mbtns"><button class="mbtn wide" id="pfStats">Stats &amp; records \u203a</button></div>' : '');
+  ballIcon($('pfBall').firstChild, o.ball, 46);
+  if (o.mine) { $('pfStats').onclick = () => openStats(); $('pfBall').onclick = () => openBall(); }
+}
+function openProfile(again) {
+  if (inRoundNow()) return;   // (my own, never during a round: syncMenu hides the button too)
+  const reg = isReg(), st = reg ? PID.stats : null; profView = null;
+  profDraw({
+    name: playerName(), pid: reg ? PID.reg.pid : null, by: profCareer(st, histLocal()), rounds: reg ? 0 : ST.rounds,
+    aces: st && Array.isArray(st.aces) ? st.aces.length : ST.aces, ball: PROF.ball, mine: true
+  });
   if (again) return;
+  $('profBody').parentNode.scrollTop = 0; openSheet('profSheet');
+  if (reg) Promise.all([pidRounds(), loadHcp(), profSync()]).then(() => { if ($('profSheet').classList.contains('on') && !profView) openProfile(true); }).catch(() => { });
+}
+// another player's profile, from a tap on their name on a leaderboard, also during a round: the same page from their filed files, nothing to change on it.
+// A tap on my own name opens my own profile (outside a round). Kept 10 minutes a player
+const PLAYERS = {};
+const rawJson = async f => {   // a file of the repo: its JSON, null when there is none, an error when it cannot be reached
+  const r = await fetch(`https://raw.githubusercontent.com/${GH_REPO}/main/${f}?t=${Math.floor(Date.now() / 30000)}`, { cache: 'no-store' });
+  if (r.status === 404) return null; if (!r.ok) throw new Error('http ' + r.status); return r.json();
+};
+function openPlayer(pid, name) {
+  if (isReg() && pid === PID.reg.pid) { openProfile(); return; }
+  const me = (profView = { pid, name }), here = () => $('profSheet').classList.contains('on') && profView === me, c = PLAYERS[pid];
+  $('profBody').parentNode.scrollTop = 0;
+  if (c) playerDraw(); else $('profBody').innerHTML = '<div class="lb"><div class="empty">Loading\u2026</div></div>';
   openSheet('profSheet');
-  if (reg) Promise.all([pidRounds(), loadHcp(), profSync()]).then(() => { if ($('profSheet').classList.contains('on')) openProfile(true); }).catch(() => { });
+  if (c && Date.now() - c.at < 6e5) return;
+  Promise.all([rawJson(`stats/${pid}.json`), rawJson(`profiles/${pid}.json`), loadHcp(), ...Object.values(COURSES).filter(q => !q.alpha).map(q => loadRecords(q.key).catch(() => { }))]).then(
+    ([st, pf]) => { PLAYERS[pid] = { at: Date.now(), st, ball: ballOf(pf && pf.ball) }; if (here()) playerDraw(); },
+    () => { if (here() && !c) $('profBody').innerHTML = '<div class="lb"><div class="empty">This profile could not be reached.</div></div>'; }
+  );
+}
+function playerDraw() {
+  const v = profView, c = v && PLAYERS[v.pid]; if (!c) return;
+  profDraw({ name: v.name, pid: v.pid, by: profCareer(c.st, []), aces: c.st && Array.isArray(c.st.aces) ? c.st.aces.length : 0, ball: c.ball });
+}
+// makes a leaderboard row open its player's profile
+function playerTap(el, pid, name) {
+  if (typeof pid !== 'string' || !/^P\d{3,}$/.test(pid) || (inRoundNow() && isReg() && pid === PID.reg.pid)) return;
+  el.classList.add('tapP'); el.setAttribute('role', 'button'); el.onclick = e => { e.stopPropagation(); openPlayer(pid, String(name)); };
 }
 // ---- what a player chooses: the ball ----
 // PROF is this player's own choices, kept on the device (localStorage ssg-prof: {pid, at, ball, sent, tries}) and, for a registered player, filed in the
@@ -14823,7 +14863,7 @@ function hcpFill() {
   el.textContent = hcpText(PID.reg && PID.reg.pid);
 }
 async function loadHcp() {
-  if (!PID.reg || Date.now() - HCP.at < 6e5) { hcpFill(); return; }
+  if (Date.now() - HCP.at < 6e5) { hcpFill(); return; }
   HCP.at = Date.now();
   try {
     const r = await fetch(`https://raw.githubusercontent.com/${GH_REPO}/main/handicap/handicaps.json?t=${Math.floor(Date.now() / 30000)}`, { cache: 'no-store' });
@@ -15396,8 +15436,16 @@ function fillBoard(el, limit, key, pick) {
     st.className = 'st';
     st.textContent = r.strokes;
     row.append(rk, nm, tp, st);
+    playerTap(row, r.pid, r.name);
     list.appendChild(row);
   });
+  if (pick && list.querySelector('.tapP')) {
+    const n = document.createElement('div');
+    n.className = 'lbnote';
+    n.style.margin = '0 0 8px';
+    n.textContent = 'Tap a player to see their profile.';
+    el.insertBefore(n, list);
+  }
   // post my best round of this course to the world board
   const wlist = Board.gh[COURSE.key] || [],
     haveW = new Set(wlist.map(roundKey)),
@@ -15456,7 +15504,7 @@ function fillRecords(el, key) {
           r.appendChild(mk('span', 'rk', i + 1));
           const nm = r.appendChild(mk('span', null, x.name));
           nm.appendChild(mk('small', null, [recWhere(k, x.hole), dateOf(x.at)].filter(Boolean).join(' · ')));
-          r.appendChild(mk('span', null, d.f(x.v)));
+          r.appendChild(mk('span', null, d.f(x.v))); playerTap(r, x.pid, x.name);
         });
       }
       if (me && mine[k] && !L.some(x => x.pid === me)) card.appendChild(mk('div', 'recYou', 'You: ' + d.f(mine[k][0])));
@@ -15464,7 +15512,7 @@ function fillRecords(el, key) {
       grp.appendChild(card);
     }
   }
-  el.appendChild(mk('div', 'lbnote', 'Full 18-hole rounds by registered players. Tap a record for the top 5.'));
+  el.appendChild(mk('div', 'lbnote', 'Full 18-hole rounds by registered players. Tap a record for the top 5, then a player for their profile.'));
 }
 // the Global leaderboard page on the title screen: the top 3 rounds (all time) of every course that has any, from each course's world board
 function glbOpen() {
@@ -15504,7 +15552,7 @@ function glbFill() {
     ACES.list.slice().sort((a, b) => b.at - a.at).slice(0, 10).forEach(a => {
       const row = mk('div', 'glbRow'), nm = mk('span', 'nm', a.name || 'Player');
       nm.appendChild(mk('small', null, aceText(a.c, a.h, a.at)));
-      row.append(mk('span', 'rk top', '★'), nm); card.appendChild(row);
+      row.append(mk('span', 'rk top', '★'), nm); playerTap(row, a.pid, a.name || 'Player'); card.appendChild(row);
     });
     el.appendChild(card);
   }
