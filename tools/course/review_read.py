@@ -222,7 +222,7 @@ def main():
     # trees painted
     if tree_add is not None:
         added = trees_paint.from_masks({0: tree_add}, fr, trees, one_round=True)
-        trees += added
+        trees += [dict(t, p=dict(d=t['d'], h=t['h'], kind=t['kind'])) for t in added]   # (build.py as_painted: drawn at the painted width)
         rep['trees']['trees added'] = len(added)
     json.dump(trees, open(os.path.join(OUT, FILES['tree']), 'w'))
     json.dump(fr, open(os.path.join(OUT, 'review_edit.json'), 'w'))

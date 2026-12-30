@@ -103,14 +103,12 @@ CREEK_DEEP = 1.524   # build.py: deep rough on both banks of the creek, 5 ft pas
 # road stay as they are
 TREE_SPEARS = dict(road='Frank Road', reach=60.0, convert=12.0, into=4.57, gap=3.0, h=(16.5, 20.0), d=(2.7, 3.3), kind=7)
 TREE_SHIFT = [((-10, -535, 90, -518), 0, -6.1)]
-# hole 6: the lone broadleaf straight out from the tee (171 m, painted in on the extras map): a slightly bigger crown and 50 % taller (5.0 m crown drew 8.45 m tall)
-TREE_EDIT = [dict(at=(-578.5, -311.4), d=6.0, h=12.7),
-             # hole 1, before the creek where the fairway doglegs: the tree 10 m wide and 23 m tall made half as big again
+TREE_EDIT = [# hole 1, before the creek where the fairway doglegs: the tree 10 m wide and 23 m tall made half as big again
              dict(at=(-244.0, -435.1), d=15.3, h=34.8)]
-# hole 1 (2026-12-30): the six pines left of the tee boxes, crowns 20 % narrower; the tree north of the green is an oak as wide as the circle the user
-# painted for it on 2026-12-04 (54 x 52 px at 0.5 m: 26 m; the reader of the day cut it to 20 m)
-TREE_FINAL = [dict(at=p, k=.8) for p in [(-352.2, -205.8), (-343.9, -209.5), (-345.9, -218.2), (-326.5, -254.5), (-315.5, -262.5), (-314.5, -267.5)]]
-TREE_FINAL += [dict(at=(0.8, -434.8), kind=8, d=26.0, h=27.0)]
+# hole 1 (2026-12-30): the pines left of the forward tees, crowns 20 % narrower (the three by the back boxes are painted: their painted width); the tree
+# north of the green is the oak the user painted, not a pine (PINES_ALONG)
+TREE_FINAL = [dict(at=p, k=.8) for p in [(-326.5, -254.5), (-315.5, -262.5), (-314.5, -267.5)]]
+TREE_FINAL += [dict(at=(0.8, -434.8), kind=8, h=27.0)]
 # hole 1, the two small trees on the line just past the bend (4 m crown, 18 and 16 m tall) are taken out
 TREE_DROP = [(-274.9, -403.9), (-266.8, -406.0),
              (-686.5, -188.5)]   # the big tree (14.6 m crown, 17.5 m) 20 m west-south-west of the hole 8 windmill

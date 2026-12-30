@@ -8,7 +8,7 @@ unmarks a course. This is a note for whoever works on the courses; the game does
 
 | Course | Key | Status | Marked FINAL | Last refined | Notes |
 |---|---|---|---|---|---|
-| Woodbine Bend | `woodbine` | **FINAL** | 2026-12-26 | 2026-12-26 | |
+| Woodbine Bend | `woodbine` | **FINAL** | 2026-12-26 | 2026-12-30 | |
 | Eagle Ridge South | `eagle_south` | **FINAL** | 2026-12-26 | 2026-12-26 | |
 | Eagle Ridge North | `eagle_north` | **FINAL** | 2026-12-26 | 2026-12-26 | |
 | Legends at Memphis National | `legends` | **FINAL** | 2026-12-29 | 2026-12-30 | |

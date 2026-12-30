@@ -1148,7 +1148,7 @@ def gather_trees(F, holes, pr, rr):
         print(n0 - len(trees), 'lidar trees cleared by trees_removed.json')
     tp = os.path.join(OUT, 'trees_painted.json')  # trees added by hand-painting (trees_paint.py) on top of the lidar ones
     if os.path.exists(tp):
-        trees += json.load(open(tp))
+        trees += as_painted(json.load(open(tp)))
     tap = os.path.join(OUT, 'trees_aerial.json')  # crowns grown to the 2023 aerial and canopy nobody had placed (trees_aerial.py)
     if os.path.exists(tap):
         ta = json.load(open(tap))
@@ -1164,9 +1164,9 @@ def gather_trees(F, holes, pr, rr):
         trees += tf
         print(len(tf), 'trees added by trees_fill.json')
     if pr is not None:   # the trees painted on the practice-green map stand in for any lidar tree under them
-        trees = [t for t in trees if not any(math.hypot(t['e'] - q['e'], t['n'] - q['n']) < .5 * q['d'] for q in pr['trees'])] + pr['trees']
+        trees = [t for t in trees if not any(math.hypot(t['e'] - q['e'], t['n'] - q['n']) < .5 * q['d'] for q in pr['trees'])] + as_painted(pr['trees'])
     if rr is not None:   # the trees painted on the range map stand in for any lidar tree under them
-        trees = [t for t in trees if not any(math.hypot(t['e'] - q['e'], t['n'] - q['n']) < .5 * q['d'] for q in rr['trees'])] + rr['trees']
+        trees = [t for t in trees if not any(math.hypot(t['e'] - q['e'], t['n'] - q['n']) < .5 * q['d'] for q in rr['trees'])] + as_painted(rr['trees'])
     if getattr(course, 'TREES_OFF_TEES_GREENS', False):   # no tree stands in a tee box or on a green (the lidar sees a crown hanging over one, or a shadow, as a tree)
         keep = unary_union([f['poly'].buffer(.5) for f in F['tee'] + F['green']])
         n0 = len(trees)
@@ -1190,7 +1190,7 @@ def gather_trees(F, holes, pr, rr):
     xap = os.path.join(OUT, 'trees_x_added.json')   # trees added with coloured circles on the tree guide (trees_x.py read)
     if os.path.exists(xap):
         xa = json.load(open(xap))
-        trees += xa
+        trees += as_painted(xa)
         print(len(xa), 'trees added by trees_x_added.json')
     fop = os.path.join(OUT, 'forest_painted.json')   # forest painted dark green on the share-folder hole pictures (hole_images_read.py --forest): planted with broadleaves as trees_paint.py fills a grove
     if os.path.exists(fop):
@@ -1236,9 +1236,9 @@ def gather_trees(F, holes, pr, rr):
             roof = [r and not any(math.hypot(t['e'] - e, t['n'] - n) < .5 for e, n in own) for t, r in zip(trees, roof)]
         print(sum(roof), 'trees and shrubs that were roofs taken out (course.TREES_OFF_BUILDINGS)')
         trees = [t for t, r in zip(trees, roof) if not r]
-    for (e0, n0, e1, n1), de, dn in getattr(course, 'TREE_SHIFT', []):   # course.TREE_SHIFT = [((e0, n0, e1, n1), east m, north m)]: trees in the box moved
+    for (e0, n0, e1, n1), de, dn in getattr(course, 'TREE_SHIFT', []):   # course.TREE_SHIFT = [((e0, n0, e1, n1), east m, north m)]: trees in the box moved (a painted one stands where it was painted)
         for t in trees:
-            if e0 <= t['e'] <= e1 and n0 <= t['n'] <= n1:
+            if 'p' not in t and e0 <= t['e'] <= e1 and n0 <= t['n'] <= n1:
                 t['e'] = round(t['e'] + de, 2); t['n'] = round(t['n'] + dn, 2)
     for (e0, n0, e1, n1), kind, k in getattr(course, 'TREE_HEIGHT', []):   # course.TREE_HEIGHT = [((e0, n0, e1, n1), kind, factor)]: trees of that kind in the box made taller (crown unchanged)
         for t in trees:
@@ -1412,9 +1412,28 @@ def tree_edits(F, trees, fair):
     return trees
 
 
+def as_painted(ts):
+    """Trees the user painted as circles, each marked with what was painted (`p`): the circle is the canopy, at its painted width, on every course."""
+    return [dict(t, p=dict(d=t['d'], h=t['h'], kind=t['kind'])) for t in ts]
+
+
+def painted_widths(trees):
+    """Every painted tree back at its painted width, whatever the rules in between did to it (PINES_ALONG, TREE_EDIT, the aerial's grown crowns); one a road
+    rule made a spear (TREE_SPEARS) is the painted tree again. A kind changed on request (pines along a hole) stays."""
+    n = 0
+    for t in trees:
+        p = t.get('p')
+        if p:
+            n += t['d'] != p['d']
+            t['d'] = p['d']
+            if t['kind'] in (6, 7):
+                t.update(kind=p['kind'], h=p['h'])
+    print(sum('p' in t for t in trees), 'painted trees,', n, 'put back to their painted width')
+
+
 def final_tree_edits(trees):
     """course.TREE_FINAL = [dict(at=(e, n), k=crown factor, d=crown m, h=height m, kind)]: single trees set after every other tree rule (PINES_ALONG would
-    undo a TREE_EDIT); the nearest tree within 3 m of `at`. Kind 8 is a broadleaf at its own height, drawn exactly `d` wide when over 21 m."""
+    undo a TREE_EDIT); the nearest tree within 3 m of `at`. Kind 8 is a broadleaf at its own height. A painted tree keeps its painted width."""
     for ed in getattr(course, 'TREE_FINAL', []):
         t = min(trees, key=lambda q: math.hypot(q['e'] - ed['at'][0], q['n'] - ed['at'][1]))
         if math.hypot(t['e'] - ed['at'][0], t['n'] - ed['at'][1]) > 3:
@@ -1803,9 +1822,10 @@ def main():
                 t['kind'] = 29
         print(n29, 'conifers made common pines (course.CONIFERS_COMMON)')
     final_tree_edits(trees)
+    fescue, clumps, drains = deep_rough(F, fescue, fair, trees, bound, undergrowth, pr, course_poly, paths)
+    painted_widths(trees)   # (after the deep rough under rows of trees, so a wider crown moves no ground)
     json.dump(trees, open(os.path.join(OUT, 'trees_final.json'), 'w'))   # every tree the game gets (to look one up by position)
     tq = tree_quads(trees)
-    fescue, clumps, drains = deep_rough(F, fescue, fair, trees, bound, undergrowth, pr, course_poly, paths)
     hw, hw_slow, roads, road_busy = roads_and_traffic(F)
     path_road = []
     if not paths and getattr(course, 'OSM_CARTPATHS', False):   # nobody painted the cart paths: OSM's, joined across the roads
@@ -1845,6 +1865,7 @@ def main():
         ),
         trees=b64i16(tq) if tq else '',
         ntrees=len(trees),
+        treesP=[i for i, t in enumerate(trees) if 'p' in t],   # the painted ones: drawn exactly as wide as painted
         forest=enc_polys(clip([f['poly'] for f in F['wood']])) if F['wood'] else enc_polys([]),
         orchard=enc_polys([]),
         boundary=enc_polys([bound]),

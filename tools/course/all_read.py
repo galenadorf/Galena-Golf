@@ -169,7 +169,7 @@ def main():
         lidar = json.load(open(os.path.join(OUT, 'trees.json'))) if os.path.exists(os.path.join(OUT, 'trees.json')) else []
         cu = unary_union(clear) if clear else None
         left = [t for t in lidar if cu is None or not cu.contains(Point(t['e'], t['n']))]
-        added = trees_paint.from_masks({0: M.get('broad', none), 2: M.get('conifer', none), 1: M.get('shrub', none)}, fr, left)
+        added = trees_paint.from_masks({0: M.get('broad', none), 2: M.get('conifer', none), 1: M.get('shrub', none)}, fr, left, one_round=True)
         json.dump(added, open(os.path.join(OUT, 'trees_painted.json'), 'w'))
         rep['trees'] = f'{len(lidar) - len(left)} lidar trees cleared ({sum(p.area for p in clear) / 1e4:.2f} ha), {len(added)} added'
 

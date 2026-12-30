@@ -24,7 +24,7 @@ def height(kind, d):
     return round(3 + 1.1 * d if kind == 0 else 1 + .35 * d if kind == 1 else 2.4 * d, 1)  # a shrub stays under 4 m
 
 
-ROUND_MAX = 32   # the widest painted circle read as one tree, m (ER North's pair pictures, 2026-12-15: circles up to 31 m)
+ROUND_MAX = 40   # the widest painted circle read as one tree, m. A circle is the canopy, at its painted width: never cut a crown down to a limit
 
 
 def split_discs(blob, fr):
@@ -79,14 +79,14 @@ def from_masks(masks, fr, old, one_round=False, min_m2=2):
             x0_, y0_, x1_, y1_ = p.bounds
             dm = max(x1_ - x0_, y1_ - y0_)
             if one_round and p.area <= np.pi * ROUND_MAX ** 2 / 4 and p.area >= .7 * np.pi * dm * dm / 4:
-                d = float(np.clip(2 * np.sqrt(p.area / np.pi), 1.5 if kind == 1 else 2.5, 4.5 if kind == 1 else ROUND_MAX))
+                d = float(np.clip(2 * np.sqrt(p.area / np.pi), 1.5 if kind == 1 else 2.5, ROUND_MAX))
                 out.append(dict(e=round(p.centroid.x, 1), n=round(p.centroid.y, 1), d=round(d, 1), h=height(kind, d), kind=kind))
                 continue
             if one_round and p.area <= 2000:
                 discs = split_discs(blob, fr)
                 if discs:
                     for x, y, d in discs:
-                        d = float(np.clip(d, 1.5 if kind == 1 else 2.5, 4.5 if kind == 1 else ROUND_MAX))
+                        d = float(np.clip(d, 1.5 if kind == 1 else 2.5, ROUND_MAX))
                         out.append(dict(e=round(x, 1), n=round(y, 1), d=round(d, 1), h=height(kind, d), kind=kind))
                     continue
             if p.area <= ONE_TREE:
@@ -114,7 +114,7 @@ def main():
     fr = json.load(open(os.path.join(OUT, 'trees_edit.json')))
     a = np.array(Image.open(os.path.join(OUT, 'trees_mask.png')).convert('RGB')).astype(int)
     assert a.shape[1] == fr['w'] and a.shape[0] == fr['h'], 'the mask must have the base map\'s size'
-    out = from_masks({kind: np.abs(a - np.array(rgb)).max(2) <= 40 for kind, (rgb, name) in KINDS.items()}, fr, json.load(open(os.path.join(OUT, 'trees.json'))))
+    out = from_masks({kind: np.abs(a - np.array(rgb)).max(2) <= 40 for kind, (rgb, name) in KINDS.items()}, fr, json.load(open(os.path.join(OUT, 'trees.json'))), one_round=True)
     json.dump(out, open(os.path.join(OUT, 'trees_painted.json'), 'w'))
     print(len(out), 'trees added:', sum(t['kind'] == 0 for t in out), 'broadleaf,', sum(t['kind'] == 2 for t in out), 'conifer,', sum(t['kind'] == 1 for t in out), 'shrubs')
 

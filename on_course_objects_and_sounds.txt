@@ -99,6 +99,7 @@ Bird flocks (2, high up, crossing the sky) (not at Fossil Trace)
 Early fall colour (`scene.fall` = .3, on every course the friends' trip has played: Woodbine, ER South, ER North, ER The General, Chalet Hills, Bear Slide, Galena GC, Elbel Park, Pebble Brook North, Lacoma Blue, Briar Leaf, Chestnut Mountain; not elsewhere)
   - About 30 % of the broadleaf trees have begun to turn: each one's green blended a fifth to under half of the way to yellow-green or gold, some to orange, now and then a red maple. Seeded per tree, the same every visit. Conifers stay green. The practice green and range (Woodbine's) have it too.
 
+Trees painted in by hand (851 on Woodbine, ER South, ER North, Legends, Maxwelton Braes, Augusta, Stonehenge and Lacoma Blue, 215 on Chalet Hills): drawn exactly as wide as the painted circle, up to 32 m, the canopy starting about 12.5 ft up (tall bare-trunked pines higher; shrubs and Christmas trees lower).
 Hot air balloon (brown, red, orange and white stripes, wicker basket, burner flame; about 18 m across) (not at Fossil Trace or Legends)
   - Drifts slowly downwind across the sky at 38-60 m up, taking about 80-130 s to cross, bobbing and turning gently.
   - Rare: per hole, a 60% chance one is scheduled 10-65 s after arriving, 40% none at first; after one leaves, the next is due 100-220 s later.
@@ -115,7 +116,8 @@ Ground-level scenery
   - Grass blades and tufts around the camera; in the deep rough, tan and amber fescue (all of Woodbine's, and any area painted as fescue on another course: none yet; its clumps and tufts about 18 in tall, half as many again as in regular deep rough) or dark green long rough (every other golf course).
   - Short, sparse reeds round ponds, creeks and ditches (clumps 0.9-1.7 m tall, one rough cell in 7 beside a pond and one in 12 beside a creek).
   - Trees from the lidar data; they block the ball. Broadleaf: the bigger half oaks (broad, deep green), the smaller half maples (compact, livelier
-    green). Conifer: the bigger half northern pines (tall bare trunk, tufted crown), the smaller half blue Norwegian spruces (blue-green cones).
+    green). Conifer: on every course north of St. Louis a Christmas tree (a full cone, branches from about 2 ft up, two in three deep green,
+    the third blue-green; low branches stop the ball); Legends has common pines and Augusta tall southern pines, see their sections.
     Shrubs under 4 m.
 
 Man-made objects
@@ -385,7 +387,7 @@ Cart-path bridges (4, short concrete decks with rails over the creek: 2 on hole 
 Clubhouse (`scene.clubhouse.style` 'memphis', after the club's photo): a long low charcoal building, low hipped dark-grey standing-seam roof with a taller hipped section behind, a gabled timber-trussed entrance with stone-footed columns and glass doors, glass along the front; in front a tan stamped-concrete forecourt with a lawn oval and tree, boxwood hedges, bollards, 2 parked golf carts, and the circular drive with a lawn island, tan and red-brick kerb and a flagpole with the US flag. The parking lot beside it (painted outline, stalls, 8 parked cars) and 2 cart barns (OSM buildings, the plain large building). A 2-door washroom NW of the 6th green (9.5 x 6 m, green metal roof, MEN / WOMEN doors, facing the nearest tee).
 A 40 ft metal farm windmill beside hole 8 (`EXTRA_PROPS`, `realWindmillMesh`): about 160 ft south-south-west of that washroom, a galvanised lattice tower, a gearbox head with a tail and red vane, and an 8 ft wheel of 18 blades that turns faster in more wind (it faces west); the tower is solid ("Off the windmill!").
 A pond fountain in the big lake by the 9th tee (data `fountains`, painted `#BEBEBE`): a spray of drops about 10 ft up from the water.
-Tall common pines, their branches starting low on the trunk, line hole 1, apart from the trees along the creek (the six left of the tee boxes have crowns 20 % narrower), and one big spreading oak, 26 m (85 ft) across, stands just north of the 1st green.
+Tall common pines, their branches starting low on the trunk, line hole 1, apart from the trees along the creek (the three left of the forward tees have crowns 20 % narrower), and one big spreading oak, 26 m (85 ft) across, stands just north of the 1st green.
 Every conifer on the course is a common pine (branches in three tiers from low on the trunk); there are no spruces.
 Very thick forest on both banks of the creek north of hole 2 and up its northward bend: tall trees, their crowns starting low on the trunk, over dense head-high and taller bushes (part of the bend is out of bounds).
 A dry overflow pond about 10 m across left of the 12th fairway (data `rockbeds`, painted `#800080`): a pit about 5 ft deep, filled solid with large white and greyish stones about 3 ft across; deep rough underfoot.

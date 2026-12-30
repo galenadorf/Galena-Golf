@@ -2130,6 +2130,7 @@ function goldAt(C, x, z) {
   const q = C.enu(x, z), a = Math.floor((q[0] - GR.e0) / GR.res), b = Math.floor((q[1] - GR.n0) / GR.res);
   return a >= 0 && b >= 0 && a < GR.W && b < GR.H && GC.cls[b * GR.W + a] === GCL.GOLD;
 }
+const XMAS_LAT = 38.63;   // St. Louis: on a course north of it the conifers are Christmas trees unless engine.conifer says otherwise
 function realPrep() {
   if (GC.ready) return GC;
   const D = RD_CUR,
@@ -2153,12 +2154,12 @@ function realPrep() {
   GC.buildings = decPolys(D.buildings);
   GC.cover = decPolys(D.cover);
   GC.props = (D.props || []).concat((RDC.scene.parkedCarts || []).map(([e, n, rot]) => ['cart', e, n, rot, 1.25, 2.45, ''])); // scene.parkedCarts: [east, north, heading]
-  const ta = b64i16(D.trees);
+  const ta = b64i16(D.trees), painted = new Set(D.treesP); // treesP: the trees the user painted as circles
   GC.trees = [];
   for (let i = 0; i < ta.length; i += 4) {
     const k = Math.floor(ta[i + 3] / 1000);
-    GC.trees.push({ e: ta[i] / 10, n: ta[i + 1] / 10, d: ta[i + 2] / 10, kind: k === 8 ? 0 : k, H: (ta[i + 3] % 1000) / 10, own: k === 8 });
-  } // kind 8: a broadleaf sized by hand (course.TREE_EDIT): drawn at its own height
+    GC.trees.push({ e: ta[i] / 10, n: ta[i + 1] / 10, d: ta[i + 2] / 10, kind: k === 8 ? 0 : k, H: (ta[i + 3] % 1000) / 10, ownH: k === 8, own: k === 8 || painted.has(i / 4) });
+  } // own: painted or sized by hand, drawn exactly as wide as its data says; kind 8 (ownH): a broadleaf at its own height too
   const W = GR.W,
     H = GR.H,
     cls = new Uint8Array(W * H),
@@ -2341,7 +2342,10 @@ function realPrep() {
     for (const t of L) {
       t.sp = t.d > md ? big : t.d < md ? small : nb++ & 1 ? big : small;
     }
-    if (kd === 2 && RDC.conifer) for (const t of L) t.sp = RDC.conifer; // engine.conifer: every conifer one species (Augusta: 'pine', the loblollies; no blue spruces)
+    // every conifer one species: engine.conifer (Augusta 'pine', the loblollies), else on any course north of St. Louis Christmas trees ('xmas', drawn in
+    // buildRealTrees); a southern course with neither keeps the mix above
+    const con = kd === 2 && (RDC.conifer || (D.origin[0] > XMAS_LAT ? 'xmas' : null));
+    if (con) for (const t of L) t.sp = con;
     if (kd === 0 && RDC.broadleaf) for (const t of L) t.sp = RDC.broadleaf; // engine.broadleaf: every broadleaf one species (Stonehenge: 'oak', no maples)
   }
   GC.ready = true;
@@ -3584,13 +3588,16 @@ function splitInstanced(im) {
   if (im.parent) { const p = im.parent; p.remove(im); parts.forEach(m => p.add(m)); }
   return { parts, at: i => where[i] };
 }
+// A tree the user painted is drawn exactly as wide as its circle on every course (t.own): no size limit, no species factor, no pruning at tees and greens, never
+// thinned out; its canopy starts CANOPY_H up (12.5 ft; shrubs and Christmas trees lower, and tall bare-trunked pines keep their high crowns)
+const CANOPY_H = 3.8;
 function buildRealTrees(C, grp) {
   const I = C.inner, all = [];
   const dOut = (X, Z) => Math.hypot(Math.max(I.minX - X, 0, X - I.maxX), Math.max(I.minZ - Z, 0, Z - I.maxZ));
   const add = (t, m, fi) => {
     if ((TREE_TWEAK[t.fill ? -1 : fi] || {}).hide) return;
     // the highway and its shoulders are clear of trees, and so are the side roads (worked out once per tree per course: it is slow on a course with many roads and trees)
-    if (t.onRoad === undefined) t.onRoad = !!(GC.hw && hwDist(t.e, t.n) < 8) || !!(GC.sides && sideDist(t.e, t.n) < 5.5);
+    if (t.onRoad === undefined) t.onRoad = !!(GC.hw && hwDist(t.e, t.n) < 8) || !!(GC.sides && sideDist(t.e, t.n) < (t.own ? SIDE_HW - .3 : 5.5)); // (a painted tree may stand at the pavement's edge)
     if (t.onRoad) return;
     const q = C.loc(t.e, t.n), X = q[0], Z = -q[1], d = dOut(X, Z); if (d > m) return;
     let sc = 1; if (t.fill && d > 220) { if (hash2(fi, 3, 17) < .45) return; sc = 1.22; }
@@ -3598,9 +3605,9 @@ function buildRealTrees(C, grp) {
     // and those that are drawn get crowns wide enough to cover the same ground (1 / sqrt(share)), so the woods still read as solid. A tree
     // left out is a ghost: not drawn, but it still stops the ball at its own size (colliders, the map and see-through are as before)
     let ghost = false, k = 1;
-    if (!t.fill) { const keep = farKeep(d); if (keep < 1) { if (hash2(fi, 7, 29) >= keep) ghost = true; else k = Math.min(FAR_THIN.maxK, 1 / Math.sqrt(keep)); } }
+    if (!t.fill && !t.own) { const keep = farKeep(d); if (keep < 1) { if (hash2(fi, 7, 29) >= keep) ghost = true; else k = Math.min(FAR_THIN.maxK, 1 / Math.sqrt(keep)); } }
     const dl = d < 25 ? polyQ(C.center, X, Z, 80).d : 1e6;
-    all.push({ X, Z, id: t.fill ? -1 : fi, d: t.d * sc * ((TREE_TWEAK[t.fill ? -1 : fi] || {}).d || 1), kind: t.kind, sp: t.sp, H: t.H, own: !!t.own, big: !!t.own && t.d > 21,
+    all.push({ X, Z, id: t.fill ? -1 : fi, d: t.d * sc * ((TREE_TWEAK[t.fill ? -1 : fi] || {}).d || 1), kind: t.kind, sp: t.sp, H: t.H, own: !!t.own, ownH: !!t.ownH,
       fill: !!t.fill, tier: dl < 70 ? 0 : d < 220 ? 1 : 2, dd: d, ghost, k });
   };
   GC.trees.forEach((t, i) => add(t, 330, i)); GC.fill.forEach((t, i) => add(t, 480, i + 7919));
@@ -3620,7 +3627,7 @@ function buildRealTrees(C, grp) {
     grp.add(m);
     return m;
   };
-  const trN = mk(trunkG, nN, true), trF = mk(trunkF, nF, false), blN = mk(blobN, nN * 4, true), blF = mk(blobF, nF * 2, false), coN = mk(coneG, nN * 3, true), coF = mk(coneF, nF * 2, false);
+  const trN = mk(trunkG, nN, true), trF = mk(trunkF, nF, false), blN = mk(blobN, nN * 4, true), blF = mk(blobF, nF * 2, false), coN = mk(coneG, nN * 5, true), coF = mk(coneF, nF * 3, false);
   // pines: one instance of a whole crown (vertex-coloured; the instance colour only tints it)
   const pv = (t, i) => (hash2(i, 13, 7) * (t.near ? 4 : 2)) | 0, pc = { near: [0, 0, 0, 0], far: [0, 0] };
   all.forEach((t, i) => {
@@ -3655,9 +3662,28 @@ function buildRealTrees(C, grp) {
   all.forEach((t, i) => {
     const y = C.h(t.X, t.Z), ry = hash2(i, 5, 11) * TAU, hv = hash2(i, 9, 13), tr = t.near ? trN : trF, bl = t.near ? blN : blF, co = t.near ? coN : coF;
     refs = t.dd < 60 ? [] : null; ghost = t.ghost; wk = t.k;
+    if (t.kind === 2 && t.sp === 'xmas') {
+      // a Christmas tree (the default north of St. Louis, XMAS_LAT): boughs almost to the ground in overlapping skirts, narrowing evenly to a point; two in three
+      // deep green, the third blue-green
+      const dt = C.fieldAt(C.F.tee, t.X, t.Z), dg = C.fieldAt(C.F.green, t.X, t.Z); if (!t.fill && (dt < -.3 || dg < .5)) return;
+      const Ht = clamp(t.H > 0 ? t.H : 13 + hv * 9, 3.5, 30), th = Math.min(.6, .08 * Ht), Hc = Ht - th;
+      let R = t.own ? t.d / 2 : clamp(t.d / 2, 1, 4.8); if (!t.fill && !t.own) R = Math.max(1, Math.min(R, dt + 1, dg + 2));
+      col.setHex([0x2f5a34, 0x37633a, 0x3f6f68][(hv * 3) | 0]);
+      put(tr, t.X, y - .2, t.Z, .5 + R * .1, th + .3 * Hc, .5 + R * .1, tcol, ry);
+      const n = HX ? 3 : t.near ? 5 : 3;   // (High's cone is a whole tiered tree already, blunt at the top: two, one inside the other, and a small one for the tip)
+      for (let k = 0; k < n; k++) {
+        const u = HX ? [0, .22, .74][k] : k / n * .92, top = k === n - 1 ? 1 : HX ? .92 : Math.min(1, u + 1.9 / n);
+        put(co, t.X, y + th + u * Hc, t.Z, R * (1 - u), (top - u) * Hc, R * (1 - u), _bloomC.copy(col).offsetHSL(0, .01 * k, .012 * k), ry + k * .7);
+      }
+      [[.2, .84, .22], [.48, .56, .22], [.76, .27, .2]].forEach(([u, w, hh]) => can(t.X, y + th + u * Hc, t.Z, w * R, (w * R / (hh * Hc)) ** 2, i));
+      trunk(t.X, t.Z, y + th + .6 * Hc, i, .09);
+      plan.push({ x: t.X, z: t.Z, r: R, col: col.getHex(), far: !t.near });
+      if (refs) occ.push({ x: t.X, z: t.Z, y0: y, y1: y + Ht, r: R * .9, refs, hid: false });
+      return;
+    }
     if (t.kind === 2 && t.sp !== 'pine') {
       // blue Norwegian spruce: bare lower trunk under stacked cones
-      const R = clamp(t.d / 2, 2, 4.8), Ht = t.H > 0 ? clamp(t.H, 10, 30) : 15 + hv * 9, th = .16 * Ht;
+      const R = t.own ? t.d / 2 : clamp(t.d / 2, 2, 4.8), Ht = t.H > 0 ? clamp(t.H, 10, 30) : 15 + hv * 9, th = t.own ? CANOPY_H : .16 * Ht;
       col.setHex([0x3f6f78, 0x46788a, 0x3a6a72][(hv * 3) | 0]);
       put(tr, t.X, y - .2, t.Z, .9 + R * .12, th + .6, .9 + R * .12, tcol, ry);
       put(co, t.X, y + th, t.Z, R, .5 * Ht, R, col, ry);
@@ -3671,10 +3697,10 @@ function buildRealTrees(C, grp) {
     if (t.kind === 29) {
       // a common pine: the same needle tufts in three tiers, branches from a fifth of the way up, narrowing to the top (not a spruce's cone)
       if (C.fieldAt(C.F.tee, t.X, t.Z) < -.3 || C.fieldAt(C.F.green, t.X, t.Z) < .5) return;
-      const Ht = clamp(t.H > 0 ? t.H : 22, 4, 32), Rw = clamp(t.d / 2, 2, 10.4);
+      const Ht = clamp(t.H > 0 ? t.H : 22, 4, 32), Rw = t.own ? t.d / 2 : clamp(t.d / 2, 2, 10.4), at0 = t.own ? CANOPY_H / Math.max(Ht, 12) : .2;
       col.setHSL(.3 + hv * .04, .12 + hv * .1, .78 + hv * .14);
       put(tr, t.X, y - .2, t.Z, 1.05 + .05 * Rw, .8 * Ht, 1.05 + .05 * Rw, pcol, ry);
-      [[.2, .36, 1], [.42, .34, .84], [.66, .34, .62]].forEach(([at, span, wk], j) => {
+      [[at0, .56 - at0, 1], [.42, .34, .84], [.66, .34, .62]].forEach(([at, span, wk], j) => {
         const w = Rw * wk, y0 = y + at * Ht, hh = span * Ht / 2;
         put((t.near ? piN : piF)[pv(t, i + j)], t.X, y0, t.Z, w, span * Ht / 1.65, w, col, ry + j * 2.1);
         can(t.X, y0 + .9 * hh, t.Z, .85 * w, (.85 * w / hh) ** 2, i);
@@ -3687,7 +3713,7 @@ function buildRealTrees(C, grp) {
     if (t.kind === 4 || t.sp === 'pine') {
       // northern pine (and the Augusta loblolly): a tall, bare, rust-grey trunk; the crown a loose cluster of flattened tufts high up
       if (C.fieldAt(C.F.tee, t.X, t.Z) < -.3 || C.fieldAt(C.F.green, t.X, t.Z) < .5) return;
-      const Ht = clamp(t.H > 0 ? t.H : 24, 12, 40), R = clamp(t.d / 2, 2, 5.2), th = Ht - 1.65 * R, cy = y + th + .75 * R;
+      const Ht = clamp(t.H > 0 ? t.H : 24, 12, 40), R = t.own ? t.d / 2 : clamp(t.d / 2, 2, 5.2), th = Ht - 1.65 * R, cy = y + th + .75 * R;
       col.setHSL(.3 + hv * .04, .12 + hv * .1, .78 + hv * .14); // a slight tint per tree over the crown's own colours
       put(tr, t.X, y - .2, t.Z, 1.05 + .05 * R, th + 1.1 * R, 1.05 + .05 * R, pcol, ry);
       const sq = .85 + .3 * hash2(i, 4, 9); // some crowns rounder, some flatter
@@ -3829,23 +3855,24 @@ function buildRealTrees(C, grp) {
       return;
     }
     let R, Ht, th;
-    if (t.kind === 1) { R = clamp(t.d / 2, .9, 2.3); Ht = 2.2 * R + 1.2; th = .7; }
+    if (t.kind === 1) { R = t.own ? t.d / 2 : clamp(t.d / 2, .9, 2.3); Ht = 2.2 * Math.min(R, 2.3) + 1.2; th = .7; }
     else if (t.kind === 3 || t.kind === 5 || t.kind === 9 || t.kind === 10 || t.kind === 11) { R = clamp(t.d / 2, 1.8, 2.8); Ht = 2.1 * R + 1.6; th = 1.5; }
-    else { R = clamp(t.d / 2, 1.6, 10.5); Ht = t.own && t.H > 0 ? clamp(t.H, 6, 36) : clamp(t.d * 1.05 + 3.2, 6, 30); th = Math.max(1.8, Ht - 1.8 * R); }   // (t.own: a hand-sized tree keeps its height)
-    // a hand-sized broadleaf over 21 m wide (course.TREE_FINAL) is drawn exactly as wide and tall as it says, never pruned
-    if (t.big) { R = Math.min(t.d / 2, 16); Ht = clamp(t.H, 6, 32); th = Math.max(1.8, Ht - 1.8 * R); }
+    else {
+      R = t.own ? t.d / 2 : clamp(t.d / 2, 1.6, 10.5);
+      Ht = t.ownH && t.H > 0 ? clamp(t.H, 6, 36) : clamp(t.d * 1.05 + 3.2, 6, 30);
+      th = t.own ? CANOPY_H : Math.max(1.8, Ht - 1.8 * R);
+    }
     if (!t.fill) {
       // the club keeps its trees pruned back from tees and greens: crowns overhang a tee by a metre at most, a green by two
       const dt = C.fieldAt(C.F.tee, t.X, t.Z), dg = C.fieldAt(C.F.green, t.X, t.Z);
       if (dt < -.3 || dg < -.3) return; // a trunk drawn on a tee or a green: left out
       const lim = Math.min(dt + 1, dg + 2);
-      if (lim < R && !t.big) { R = Math.max(1.2, lim); th = Math.max(th, Ht - 1.8 * R); }
+      if (lim < R && !t.own) { R = Math.max(1.2, lim); th = Math.max(th, Ht - 1.8 * R); }
     }
-    // Rv: the crown's half height over .9 (R for a round crown). A hand-sized tree's crown starts a quarter of the way up, however tall the tree
-    let Rv = R;
-    if (t.own && !t.big && th > .25 * Ht) { th = .25 * Ht; Rv = (Ht - th) / 1.8; }
+    // Rv: the crown's half height over .9: R for a round crown; an own tree's crown fills the height from its canopy's start (th) to its top
+    const Rv = t.own ? (Ht - th) / 1.8 : R;
     let Rh = R * ((TREE_TWEAK[t.id] || {}).slim || 1);
-    if (t.big) Rh = R; else if (t.sp === 'oak') Rh *= 1.1; else if (t.sp === 'maple') Rh *= .94; // oaks broad and heavy, maples compact and rounded
+    if (t.own) Rh = R; else if (t.sp === 'oak') Rh *= 1.1; else if (t.sp === 'maple') Rh *= .94; // oaks broad and heavy, maples compact and rounded
     col.setHex(
       t.kind === 5 || t.kind === 9 || t.kind === 10 || t.kind === 11
         ? [0x55813f, 0x4d7a3c, 0x5e8a46][(hv * 3) | 0]
