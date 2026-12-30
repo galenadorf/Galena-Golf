@@ -121,6 +121,7 @@ Ground-level scenery
     Shrubs under 4 m.
 
 Man-made objects
+  - The ball: white, or the color and design the player chose (Settings > Player profile > Ball: 10 colors, 9 designs); a disc on a disc golf course.
   - Flagstick, flag and cup on every green (on a disc golf course a basket instead).
   - Tee markers in four colours (white, yellow, blue, red), two per tee set, always standing inside the tee box. None on a disc golf course.
   - White boundary stakes (out of bounds); red stakes round the ponds (penalty areas).

@@ -406,6 +406,14 @@ body.pg.swing #pgBar,body.pg.flight #pgBar{opacity:0;pointer-events:none}
 .pfAv{flex:none;width:72px;height:72px;border-radius:50%;background:var(--g1);color:#fff;display:flex;align-items:center;justify-content:center;font:600 28px var(--cond)}
 .pfWho{flex:1;min-width:0}.pfWho b{display:block;font:400 20px/1.7 var(--hand);color:var(--pen);overflow-wrap:anywhere}
 .pfWho span{font:600 13px var(--body);color:var(--ink2)}
+.pfBall{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:6px 12px 6px 8px;border:1px solid var(--hair);border-radius:12px;background:none;color:var(--ink);text-align:left;font:600 16px var(--body)}
+.pfBall canvas{flex:none;width:46px;height:46px}.pfBall span{flex:1;min-width:0}.pfBall i{font:600 13px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--g1)}
+.pfBall:active,.blOpt:active{transform:scale(.97)}
+.blBig{display:block;width:132px;height:132px;margin:4px auto 6px}.blName{text-align:center;font:600 17px var(--body);color:var(--ink);margin-bottom:6px}
+.blGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:4px 0 10px}.blGrid.des{grid-template-columns:repeat(3,1fr)}
+.blOpt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:64px;padding:6px 2px;border:1px solid var(--hair);border-radius:12px;background:none;color:var(--ink);font:600 12px var(--body)}
+.blOpt i{width:32px;height:32px;border-radius:50%;border:1px solid rgba(0,0,0,.25)}.blOpt canvas{width:44px;height:44px}
+.blOpt.sel{box-shadow:inset 0 0 0 3px var(--g1)}.blOpt:disabled{opacity:.3}
 .pfTop+.stFun{margin-bottom:10px}
 .pfHcp{flex:none;text-align:center}.pfHcp b{display:block;font:600 30px/1.1 var(--cond);color:var(--g1)}.pfHcp span{font:600 12px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
 .pfBag{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 10px}
@@ -707,10 +715,10 @@ body:has(.sheet.page.on) #scrim{background:rgba(10,30,18,.25)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* Settings, Practice, Leaderboard, Stats, Hole by hole and How to play are full pages like Play and Boards: a floating title and a back arrow over the course, the content on a paper card */
 .sheet.page .shX,.sheet.page .shBack,.sheet.page .grab{display:none!important}
-:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#holeSheet,#helpSheet).page{top:0;max-height:none;max-width:none;width:auto;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:0;overflow:hidden;
+:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#ballSheet,#holeSheet,#helpSheet).page{top:0;max-height:none;max-width:none;width:auto;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:0;overflow:hidden;
   padding:calc(var(--st) + 26px) calc(var(--sr) + 16px) calc(var(--sb) + 8px) calc(var(--sl) + 16px);background:linear-gradient(180deg,rgba(10,40,20,0) 30%,rgba(10,40,20,.35) 100%);
   transform:none;opacity:0;pointer-events:none;transition:opacity .35s var(--ease)}
-:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#holeSheet,#helpSheet).page.on{opacity:1;pointer-events:auto}
+:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#ballSheet,#holeSheet,#helpSheet).page.on{opacity:1;pointer-events:auto}
 .sheet.page .scBody{padding-bottom:16px}#practiceSheet.page .pracGrid{padding-bottom:6px}
 #practiceSheet.page .pracPair{margin-top:0}
 body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:none}   /* (the page covers the home screen, as the Play and Boards pages do) */
@@ -990,6 +998,10 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
     stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lt"><p
     class="pcName">Player profile</p><p class="scSub" id="pfSub"></p></div></div><div class="scCard scFill"><div class="scBody"><div
     id="profBody"></div></div></div></div>
+<div class="sheet page" id="ballSheet"><div class="scTop"><button class="playBack pageBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lt"><p
+    class="pcName">My ball</p><p class="scSub" id="blSub"></p></div></div><div class="scCard scFill"><div class="scBody"><div
+    id="ballBody"></div></div></div></div>
 <div class="sheet page" id="helpSheet"><div class="scTop"><button class="playBack pageBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none"
     stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lt"><p
     class="pcName">How to play</p></div></div><div class="scCard scFill"><div class="scBody"><div class="help">
@@ -6400,9 +6412,10 @@ function makeBallTextures() {
       iM.data[k] = iM.data[k + 1] = iM.data[k + 2] = shade; iM.data[k + 3] = 255;
     }
   }
+  const shade = new Uint8Array(W2 * H2); for (let k = 0; k < shade.length; k++) shade[k] = iM.data[k * 4];   // (kept for ballLook, which paints the player's colours over it)
   gM.putImageData(iM, 0, 0); gB.putImageData(iB, 0, 0);
   const tx = cv => { const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
-  return { map: tx(cvM), bump: tx(cvB) };
+  return { map: tx(cvM), bump: tx(cvB), cv: cvM, shade };
 }
 // 4 pm golden hour: the sun hangs low (about 14 degrees) behind the golfer's left shoulder and throws long shadows down the hole
 const SUN_OFF = [-118, 36, 82];
@@ -6732,7 +6745,7 @@ function initThree() {
       emissiveIntensity: .17
     })
   );
-  W.ball.castShadow = true;
+  W.ball.castShadow = true; W.ballSkin = { m: W.ball.material, map: bt.map, cv: bt.cv, shade: bt.shade }; ballLook();
   scene.add(W.ball);
   discLook();
   // tee peg
@@ -13728,7 +13741,7 @@ function mapClubFit() {
   if (ci === G.club) return;
   G.club = ci; G.suggested = ci; G.carryKey = ''; updateAim(true);
 }
-function hideSheets() { if ($('mapSheet').classList.contains('on')) mapClubFit(); const hv = $('howVid'); if (hv && !hv.paused) hv.pause(); document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on')); }
+function hideSheets() { if ($('ballSheet').classList.contains('on')) profSend(); if ($('mapSheet').classList.contains('on')) mapClubFit(); const hv = $('howVid'); if (hv && !hv.paused) hv.pause(); document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on')); }
 function syncBack() { const on = document.querySelector('.sheet.on'); document.querySelectorAll('.sheet').forEach(s => s.classList.toggle('hasBack', s === on && SHEET_BACK.length > 0)); }
 function openSheet(id) {
   const cur = document.querySelector('.sheet.on'), cid = cur && cur.id;
@@ -13738,7 +13751,7 @@ function openSheet(id) {
 }
 function sheetBack() {
   const id = SHEET_BACK.pop(); if (!id) { closeSheets(); return; }
-  hideSheets(); if (id === 'menuSheet') syncMenu(); $(id).classList.add('on'); syncBack(); SFX.blip();
+  hideSheets(); if (id === 'menuSheet') syncMenu(); else if (id === 'profSheet') openProfile(true); $(id).classList.add('on'); syncBack(); SFX.blip();
 }
 // every menu screen except the main menu and Stats itself carries a small Stats shortcut with the player's level in its header
 function addStatsChip(id) {
@@ -14559,7 +14572,7 @@ function openStats(again) {
 }
 // The Player profile page (Settings > Player profile): who I am, my handicap, career numbers and bests per course, all worked out from what is already
 // filed (stats/<id>.json, handicap/handicaps.json, records/<course>.json) plus this device's unfiled rounds; a guest sees this device's own numbers.
-// The bag and ball are the standard ones and cannot be changed yet
+// The bag is the standard one and cannot be changed yet; the ball is the player's choice (openBall)
 function hcpText(pid) { const h = pid && HCP.map && HCP.map[pid], v = h && typeof h.index === 'number' ? h.index : null; return v == null ? '' : v < 0 ? '+' + (-v).toFixed(1) : v.toFixed(1); }
 function profCareer() {
   const st = isReg() ? PID.stats : null, last = st ? st.last : 0, by = {};
@@ -14586,16 +14599,124 @@ function openProfile(again) {
     (reg ? '' : '<div class="stFun"><div>These are this device\'s numbers. Get a Player ID in Settings for a handicap, records and a profile on every device.</div></div>') +
     `<div class="stGrid">${card('Rounds', rounds)}${card('Best round', top ? fmtToPar(top.d) : '–', top ? top.best + ' · ' + top.c.short : '')}` +
     `${card('World records', reg ? held : '–', reg ? 'held now' : '')}${card('Holes in one', aces)}</div>` +
-    `<div class="sub"><span>In my bag</span></div><div class="pfBag">${GOLF_BAG.map(c => `<span>${c.id}</span>`).join('')}</div><div class="stRow"><span>Ball</span><span>White</span></div>` +
+    `<div class="sub"><span>In my bag</span></div><div class="pfBag">${GOLF_BAG.map(c => `<span>${c.id}</span>`).join('')}</div><button class="pfBall" id="pfBall"><canvas></canvas><span>${ballText(PROF.ball)}</span><i>Change \u203a</i></button>` +
     (L.length
       ? '<div class="sub"><span>Courses played</span></div>' +
         L.map(x => `<div class="stRow"><span>${x.c.short} · ${x.n} round${x.n === 1 ? '' : 's'}</span><span>${isFinite(x.best) ? x.best + ' (' + fmtToPar(x.d) + ')' : '–'}</span></div>`).join('')
       : '') +
     '<div class="mbtns"><button class="mbtn wide" id="pfStats">Stats &amp; records \u203a</button></div>';
-  $('pfStats').onclick = () => openStats();
+  $('pfStats').onclick = () => openStats(); $('pfBall').onclick = () => openBall(); ballIcon($('pfBall').firstChild, PROF.ball, 46);
   if (again) return;
   openSheet('profSheet');
-  if (reg) Promise.all([pidRounds(), loadHcp()]).then(() => { if ($('profSheet').classList.contains('on')) openProfile(true); }).catch(() => { });
+  if (reg) Promise.all([pidRounds(), loadHcp(), profSync()]).then(() => { if ($('profSheet').classList.contains('on')) openProfile(true); }).catch(() => { });
+}
+// ---- what a player chooses: the ball ----
+// PROF is this player's own choices, kept on the device (localStorage ssg-prof: {pid, at, ball, sent, tries}) and, for a registered player, filed in the
+// repo as profiles/<id>.json by a signed [profile] issue (profile.yml), so they follow the player ID to every device. The newest change (at) wins. How
+// the ball looks never touches how it plays. A ball is {c: colour, d: design, i: the design's colour}, keys of BALL_COLS and BALL_DESIGNS; one this
+// version does not know is drawn as the standard white ball
+const BALL_COLS = {
+  white: ['White', 0xffffff], yellow: ['Yellow', 0xffe14a], orange: ['Orange', 0xff8a2a], red: ['Red', 0xe23a34], pink: ['Pink', 0xff7fb6],
+  purple: ['Purple', 0x8a55d0], blue: ['Blue', 0x2f74e0], sky: ['Sky', 0x7fd0f5], green: ['Green', 0x3fae4a], black: ['Black', 0x26282c]
+};
+const BALL_DESIGNS = { plain: 'Plain', stripe: 'Stripe', twin: 'Two lines', split: 'Split', quarters: 'Quarters', dots: 'Dots', swirl: 'Swirl', stars: 'Stars', bangs: '!!!' };
+const BALL_STD = { c: 'white', d: 'plain', i: 'red' }, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const ballOf = b => (b && own(BALL_COLS, b.c) && own(BALL_DESIGNS, b.d) && own(BALL_COLS, b.i) ? { c: b.c, d: b.d, i: b.i } : Object.assign({}, BALL_STD));
+const PROF = { ball: null, at: 0, pid: null, sent: 0, tries: 0, asked: 0, busy: false };
+{ const p = lsGet('ssg-prof'); if (p && typeof p === 'object') Object.assign(PROF, { at: +p.at || 0, pid: p.pid || null, sent: +p.sent || 0, tries: +p.tries || 0, ball: p.ball }); PROF.ball = ballOf(PROF.ball); }
+const profKeep = () => lsSet('ssg-prof', { pid: PROF.pid, at: PROF.at, ball: PROF.ball, sent: PROF.sent, tries: PROF.tries });
+const ballText = b => BALL_COLS[b.c][0] + (b.d === 'plain' ? '' : ' \u00b7 ' + BALL_DESIGNS[b.d]);
+// how much of the design's colour (0-1) covers the ball in direction (x, y, z), a unit vector, y up: one rule for the ball in play and its pictures
+const ICO12 = (() => { const t = (1 + Math.sqrt(5)) / 2, l = Math.hypot(1, t), a = 1 / l, b = t / l, o = []; for (const s of [1, -1]) for (const q of [1, -1]) o.push([0, s * a, q * b], [s * a, q * b, 0], [q * b, 0, s * a]); return o; })();
+function ballInk(d, x, y, z) {
+  const s = v => smooth(-.012, .012, v);
+  if (d === 'stripe') return s(.17 - Math.abs(y));
+  if (d === 'twin') return s(.06 - Math.abs(Math.abs(y) - .24));
+  if (d === 'split') return s(y);
+  if (d === 'quarters') return s(Math.min(Math.abs(x), Math.abs(y), Math.abs(z)) * Math.sign(x * y * z));
+  if (d === 'dots') { let m = -1; for (const c of ICO12) m = Math.max(m, c[0] * x + c[1] * y + c[2] * z); return s((m - .95) * 2); }
+  if (d === 'swirl') return s(Math.sin(Math.atan2(z, x) * 3 + y * 4) * .3 * Math.sqrt(Math.max(0, 1 - y * y)));
+  if (d !== 'stars' && d !== 'bangs') return 0;
+  // the picture stands on six sides of the ball: (u, v) across and up on the side this direction points to
+  const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z), m = Math.max(ax, ay, az);
+  const u = (m === ax ? -z * Math.sign(x) : m === az ? x * Math.sign(z) : x) / m, v = (m === ay ? -z * Math.sign(y) : y) / m;
+  if (d === 'stars') {
+    const T = Math.PI / 5, R = .62, r0 = .27; let a = Math.abs(Math.atan2(u, v)) % (2 * T); if (a > T) a = 2 * T - a;
+    return s(R * r0 * Math.sin(T) / (r0 * Math.sin(T - a) + R * Math.sin(a)) - Math.hypot(u, v));
+  }
+  let k = -1; for (const o of [-.3, 0, .3]) k = Math.max(k, Math.min(.085 - Math.abs(u - o), v + .12, .52 - v), .1 - Math.hypot(u - o, v + .36));
+  return s(k);
+}
+const rgbOf = c => { const h = BALL_COLS[c][1]; return [h >> 16, (h >> 8) & 255, h & 255]; };
+// paints the player's ball on the ball in play (its dimples stay); the standard white ball is exactly the one the game always had
+function ballLook() {
+  const K = W.ballSkin; if (!K) return; const b = PROF.ball, key = b.c + b.d + b.i; if (K.key === key) return;
+  const std = b.c === 'white' && b.d === 'plain'; if (std && !K.key) { K.key = key; return; } K.key = key;
+  const w = K.cv.width, h = K.cv.height, g = K.cv.getContext('2d'), im = g.createImageData(w, h), A = rgbOf(b.c), B = rgbOf(b.i);
+  for (let py = 0, k = 0; py < h; py++) {
+    const v = (py + .5) / h, st = Math.sin(Math.PI * v), y = Math.cos(Math.PI * v);
+    for (let px = 0; px < w; px++, k++) {
+      const u = TAU * (px + .5) / w, q = b.d === 'plain' ? 0 : ballInk(b.d, -Math.cos(u) * st, y, Math.sin(u) * st), sh = K.shade[k] / 255;
+      for (let c = 0; c < 3; c++) im.data[k * 4 + c] = Math.round((A[c] + (B[c] - A[c]) * q) * sh);
+      im.data[k * 4 + 3] = 255;
+    }
+  }
+  g.putImageData(im, 0, 0); K.map.needsUpdate = true; K.m.emissiveMap = std ? null : K.map; K.m.needsUpdate = true;   // (its own faint glow takes its colours)
+  W.stillDrawn = false;
+}
+// a small picture of a ball on a canvas, px CSS pixels across, turned a little so a design shows
+function ballIcon(cv, b, px) {
+  const n = Math.round(px * Math.min(2, window.devicePixelRatio || 1)), g = cv.getContext('2d'); cv.width = cv.height = n;
+  const im = g.createImageData(n, n), A = rgbOf(b.c), B = rgbOf(b.i), R = n / 2 - 1, ct = Math.cos(.35), si = Math.sin(.35), cy = Math.cos(.3), sy = Math.sin(.3);
+  for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
+    const X = (i + .5 - n / 2) / R, Y = -(j + .5 - n / 2) / R, r = Math.hypot(X, Y), al = clamp((1 - r) * R + .5, 0, 1); if (!al) continue;
+    const Z = Math.sqrt(Math.max(0, 1 - r * r)), y = Y * ct + Z * si, z0 = Z * ct - Y * si, q = b.d === 'plain' ? 0 : ballInk(b.d, X * cy + z0 * sy, y, z0 * cy - X * sy);
+    const li = clamp(.5 + .55 * (-.45 * X + .6 * Y + .66 * Z), 0, 1), hi = 70 * Math.pow(clamp(-.35 * X + .5 * Y + .79 * Z, 0, 1), 40);
+    for (let c = 0; c < 3; c++) im.data[k + c] = Math.min(255, (A[c] + (B[c] - A[c]) * q) * li + hi);
+    im.data[k + 3] = 255 * al;
+  }
+  g.putImageData(im, 0, 0);
+}
+function openBall(again) {
+  if (G.state !== 'title' && !G.practice && !G.pg && G.scores) return;   // (like the profile: never during a round)
+  const b = PROF.ball, el = $('ballBody'), top = again ? el.parentNode.scrollTop : 0;
+  const cols = (k, cur, not) => `<div class="blGrid">${Object.keys(BALL_COLS)
+    .map(c => `<button class="blOpt${c === cur ? ' sel' : ''}" data-${k}="${c}" aria-pressed="${c === cur}"${c === not ? ' disabled' : ''}><i style="background:#${BALL_COLS[c][1].toString(16).padStart(6, '0')}"></i>${BALL_COLS[c][0]}</button>`)
+    .join('')}</div>`;
+  el.innerHTML = `<canvas class="blBig" id="blBig"></canvas><div class="blName">${ballText(b)}</div><div class="sub"><span>Color</span></div>${cols('c', b.c)}` +
+    `<div class="sub"><span>Design</span></div><div class="blGrid des">${Object.keys(BALL_DESIGNS)
+      .map(d => `<button class="blOpt${d === b.d ? ' sel' : ''}" data-d="${d}" aria-pressed="${d === b.d}"><canvas></canvas>${BALL_DESIGNS[d]}</button>`)
+      .join('')}</div>` + (b.d === 'plain' ? '' : `<div class="sub"><span>Design color</span></div>${cols('i', b.i, b.c)}`);
+  ballIcon($('blBig'), b, 132); el.querySelectorAll('[data-d]').forEach(q => ballIcon(q.firstChild, { c: b.c, d: q.dataset.d, i: b.i }, 44));
+  el.querySelectorAll('.blOpt').forEach(q => (q.onclick = () => {
+    const n = Object.assign({}, PROF.ball, q.dataset); if (n.c === n.i) n.i = PROF.ball.c === n.c ? (n.c === 'red' ? 'white' : 'red') : PROF.ball.c;   // (a design never in the ball's own colour)
+    if (ballText(n) + n.i === ballText(PROF.ball) + PROF.ball.i) return;
+    Object.assign(PROF, { ball: ballOf(n), at: Date.now(), sent: 0, tries: 0, pid: isReg() ? PID.reg.pid : null }); profKeep(); ballLook(); SFX.blip(); openBall(true);
+  }));
+  if (again) { el.parentNode.scrollTop = top; return; }
+  $('blSub').textContent = ''; el.parentNode.scrollTop = 0; openSheet('ballSheet');
+}
+// files this player's choices when they changed (on leaving the page, else the next time the game starts online). A change is sent again only when an hour
+// has passed without it being filed, three times at most
+async function profSend() {
+  if (!isReg() || !ghKey() || !PROF.at || PROF.busy || PROF.tries >= 3 || Date.now() - PROF.sent < 36e5) return;
+  PROF.busy = true; const at = PROF.at;
+  try {
+    const env = await pidSign({ v: 1, pid: PID.reg.pid, at, ball: PROF.ball }), r = await ghIssue(`[profile] ${PID.reg.pid}`, 'From Galena!!! Pocket Edition.', env);
+    if (r.ok && PROF.at === at) { PROF.sent = Date.now(); PROF.tries++; PROF.pid = PID.reg.pid; profKeep(); }
+  } catch (e) { }
+  PROF.busy = false;
+}
+// the filed profile against this device's: the newer one wins (at most every 10 minutes)
+async function profSync() {
+  if (!isReg() || Date.now() - PROF.asked < 6e5) return; PROF.asked = Date.now();
+  try {
+    const id = PID.reg.pid, r = await fetch(`https://raw.githubusercontent.com/${GH_REPO}/main/profiles/${id}.json?t=${Math.floor(Date.now() / 30000)}`, { cache: 'no-store' });
+    if (!r.ok && r.status !== 404) return; const f = r.ok ? await r.json() : null;
+    if (PROF.pid && PROF.pid !== id) Object.assign(PROF, { ball: ballOf(null), at: 0, pid: null, sent: 0, tries: 0 });   // (this device was another player's)
+    if (f && f.at > PROF.at) { Object.assign(PROF, { ball: ballOf(f.ball), at: f.at, pid: id, sent: 0, tries: 0 }); profKeep(); ballLook(); }
+    else if (PROF.at && (!f || f.at < PROF.at)) profSend();
+  } catch (e) { PROF.asked = 0; }
 }
 /* ================= PLAYER + LEADERBOARD ================= */
 // Rounds go to a board on this device (always) and, when the page runs inside Claude with the db capability and the
@@ -16493,7 +16614,7 @@ function boot(data) {
   calibrateClubs(); calibrateDiscs();
   initThree(); initInput(); syncMenu();
   // a round restored after an update stays on its course (rounds from before the course switch were on the Legacy Course)
-  setCourse(courseStartKey(data)); initBoard(); pidSync().then(() => { if (isReg()) Object.keys(COURSES).forEach(k => loadRecords(k)); }).catch(() => { }); refreshResume(); setTimeout(retryUnposted, 4000);
+  setCourse(courseStartKey(data)); initBoard(); pidSync().then(() => { profSync(); if (isReg()) Object.keys(COURSES).forEach(k => loadRecords(k)); }).catch(() => { }); refreshResume(); setTimeout(retryUnposted, 4000);
   showTitleHole();
   sizeCanvases();
   if (data && data.scores) { G.practice = !!data.practice; G.scores = data.scores; G.putts = data.putts || G.putts; if (data.pins) G.pins = data.pins; titleOff(); startHole(data.hole || 0); }
