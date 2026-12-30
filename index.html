@@ -3600,7 +3600,8 @@ function buildRealTrees(C, grp) {
     let ghost = false, k = 1;
     if (!t.fill) { const keep = farKeep(d); if (keep < 1) { if (hash2(fi, 7, 29) >= keep) ghost = true; else k = Math.min(FAR_THIN.maxK, 1 / Math.sqrt(keep)); } }
     const dl = d < 25 ? polyQ(C.center, X, Z, 80).d : 1e6;
-    all.push({ X, Z, id: t.fill ? -1 : fi, d: t.d * sc * ((TREE_TWEAK[t.fill ? -1 : fi] || {}).d || 1), kind: t.kind, sp: t.sp, H: t.H, fill: !!t.fill, tier: dl < 70 ? 0 : d < 220 ? 1 : 2, dd: d, ghost, k });
+    all.push({ X, Z, id: t.fill ? -1 : fi, d: t.d * sc * ((TREE_TWEAK[t.fill ? -1 : fi] || {}).d || 1), kind: t.kind, sp: t.sp, H: t.H, own: !!t.own, big: !!t.own && t.d > 21,
+      fill: !!t.fill, tier: dl < 70 ? 0 : d < 220 ? 1 : 2, dd: d, ghost, k });
   };
   GC.trees.forEach((t, i) => add(t, 330, i)); GC.fill.forEach((t, i) => add(t, 480, i + 7919));
   let nN = 0, nF = 0; for (const t of all) { t.near = t.tier === 0; if (t.near) nN++; else nF++; }
@@ -3830,16 +3831,21 @@ function buildRealTrees(C, grp) {
     let R, Ht, th;
     if (t.kind === 1) { R = clamp(t.d / 2, .9, 2.3); Ht = 2.2 * R + 1.2; th = .7; }
     else if (t.kind === 3 || t.kind === 5 || t.kind === 9 || t.kind === 10 || t.kind === 11) { R = clamp(t.d / 2, 1.8, 2.8); Ht = 2.1 * R + 1.6; th = 1.5; }
-    else { R = clamp(t.d / 2, 1.6, 10.5); Ht = clamp(t.own && t.H > 0 ? t.H : t.d * 1.05 + 3.2, 6, 30); th = Math.max(1.8, Ht - 1.8 * R); }   // (t.own: a hand-sized tree keeps its height)
+    else { R = clamp(t.d / 2, 1.6, 10.5); Ht = t.own && t.H > 0 ? clamp(t.H, 6, 36) : clamp(t.d * 1.05 + 3.2, 6, 30); th = Math.max(1.8, Ht - 1.8 * R); }   // (t.own: a hand-sized tree keeps its height)
+    // a hand-sized broadleaf over 21 m wide (course.TREE_FINAL) is drawn exactly as wide and tall as it says, never pruned
+    if (t.big) { R = Math.min(t.d / 2, 16); Ht = clamp(t.H, 6, 32); th = Math.max(1.8, Ht - 1.8 * R); }
     if (!t.fill) {
       // the club keeps its trees pruned back from tees and greens: crowns overhang a tee by a metre at most, a green by two
       const dt = C.fieldAt(C.F.tee, t.X, t.Z), dg = C.fieldAt(C.F.green, t.X, t.Z);
       if (dt < -.3 || dg < -.3) return; // a trunk drawn on a tee or a green: left out
       const lim = Math.min(dt + 1, dg + 2);
-      if (lim < R) { R = Math.max(1.2, lim); th = Math.max(th, Ht - 1.8 * R); }
+      if (lim < R && !t.big) { R = Math.max(1.2, lim); th = Math.max(th, Ht - 1.8 * R); }
     }
+    // Rv: the crown's half height over .9 (R for a round crown). A hand-sized tree's crown starts a quarter of the way up, however tall the tree
+    let Rv = R;
+    if (t.own && !t.big && th > .25 * Ht) { th = .25 * Ht; Rv = (Ht - th) / 1.8; }
     let Rh = R * ((TREE_TWEAK[t.id] || {}).slim || 1);
-    if (t.sp === 'oak') Rh *= 1.1; else if (t.sp === 'maple') Rh *= .94; // oaks broad and heavy, maples compact and rounded
+    if (t.big) Rh = R; else if (t.sp === 'oak') Rh *= 1.1; else if (t.sp === 'maple') Rh *= .94; // oaks broad and heavy, maples compact and rounded
     col.setHex(
       t.kind === 5 || t.kind === 9 || t.kind === 10 || t.kind === 11
         ? [0x55813f, 0x4d7a3c, 0x5e8a46][(hv * 3) | 0]
@@ -3855,14 +3861,14 @@ function buildRealTrees(C, grp) {
     if (RDC.lush && t.kind !== 5 && t.kind !== 9 && t.kind !== 10 && t.kind !== 11) col.offsetHSL(.012, -.02, -.07); // Augusta: deep southern greens (oaks, magnolias)
     const BL = BLOOM_COLS[t.kind], lf = BL ? col.clone() : null;   // a tree in flower: the whole crown takes the bloom's colour, the new leaves showing through
     if (BL) col.setHex(BL[(hv * 3) | 0]);
-    const ts = t.kind ? .55 : .75 + R * .09, cy = y + th + .9 * R;
-    put(tr, t.X, y - .2, t.Z, ts, th + .5 + .4 * R, ts, tcol, ry);
-    put(bl, t.X, cy, t.Z, Rh, .9 * R, Rh, col, ry);
+    const ts = t.kind ? .55 : .75 + R * .09, cy = y + th + .9 * Rv;
+    put(tr, t.X, y - .2, t.Z, ts, th + .5 + .4 * Rv, ts, tcol, ry);
+    put(bl, t.X, cy, t.Z, Rh, .9 * Rv, Rh, col, ry);
     if (t.near && t.kind === 0) {
       // two smaller lobes break the round silhouette
       const a = ry, o = .45 * Rh;
-      put(bl, t.X + Math.cos(a) * o, cy + .28 * R, t.Z + Math.sin(a) * o, .62 * Rh, .55 * R, .62 * Rh, col.clone().offsetHSL(0, 0, .04), ry + .7);
-      put(bl, t.X - Math.cos(a + .6) * o, cy + .12 * R, t.Z - Math.sin(a + .6) * o, .58 * Rh, .52 * R, .58 * Rh, col.clone().offsetHSL(.01, 0, -.02), ry + 1.5);
+      put(bl, t.X + Math.cos(a) * o, cy + .28 * Rv, t.Z + Math.sin(a) * o, .62 * Rh, .55 * Rv, .62 * Rh, col.clone().offsetHSL(0, 0, .04), ry + .7);
+      put(bl, t.X - Math.cos(a + .6) * o, cy + .12 * Rv, t.Z - Math.sin(a + .6) * o, .58 * Rh, .52 * Rv, .58 * Rh, col.clone().offsetHSL(.01, 0, -.02), ry + 1.5);
     }
     if (t.kind === 5 || t.kind === 9 || t.kind === 10 || t.kind === 11) {
       // in flower for Masters week, the bloom over most of the crown with the new leaves showing through: 5 white dogwood (creamy white bracts),
@@ -3873,9 +3879,9 @@ function buildRealTrees(C, grp) {
       }
       put(bl, t.X, cy + .32 * R, t.Z, .64 * Rh, .4 * R, .64 * Rh, _bloomC.setHex(BL[1]), ry);   // the top of the crown
     }
-    can(t.X, cy, t.Z, .98 * Rh, 1.2, i); trunk(t.X, t.Z, cy - .4 * R, i, (.22 + .04 * R) ** 2);
+    can(t.X, cy, t.Z, .98 * Rh, 1.2 * (R / Rv) ** 2, i); trunk(t.X, t.Z, cy - .4 * Rv, i, (.22 + .04 * R) ** 2);
     plan.push({ x: t.X, z: t.Z, r: Rh, col: col.getHex(), far: !t.near });
-    if (refs) occ.push({ x: t.X, z: t.Z, y0: y, y1: cy + .9 * R, r: Rh * 1.05, refs, hid: false });
+    if (refs) occ.push({ x: t.X, z: t.Z, y0: y, y1: cy + .9 * Rv, r: Rh * 1.05, refs, hid: false });
   });
   refs = null;
   [trN, trF, blN, blF, coN, coF, ...piN, ...piF].forEach(m => { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; if (!m.count) m.visible = false; });

@@ -1412,6 +1412,18 @@ def tree_edits(F, trees, fair):
     return trees
 
 
+def final_tree_edits(trees):
+    """course.TREE_FINAL = [dict(at=(e, n), k=crown factor, d=crown m, h=height m, kind)]: single trees set after every other tree rule (PINES_ALONG would
+    undo a TREE_EDIT); the nearest tree within 3 m of `at`. Kind 8 is a broadleaf at its own height, drawn exactly `d` wide when over 21 m."""
+    for ed in getattr(course, 'TREE_FINAL', []):
+        t = min(trees, key=lambda q: math.hypot(q['e'] - ed['at'][0], q['n'] - ed['at'][1]))
+        if math.hypot(t['e'] - ed['at'][0], t['n'] - ed['at'][1]) > 3:
+            print('TREE_FINAL: no tree within 3 m of', ed['at']); continue
+        was = (t['kind'], t['d'], t['h'])
+        t.update(kind=ed.get('kind', t['kind']), d=round(ed.get('d', t['d']) * ed.get('k', 1), 1), h=ed.get('h', t['h']))
+        print('TREE_FINAL: tree at', ed['at'], 'kind, crown, height', was, '->', (t['kind'], t['d'], t['h']))
+
+
 def drop_doubles(trees):
     """A broadleaf on a conifer's own trunk (within 1 m) is the same tree found twice (on the map and in the aerial): it goes, the conifer stays.
     Its round crown showed through the spruce's open boughs in the High graphics. With TREE_DROP_KEEP_ORDER the last tree takes its place."""
@@ -1790,6 +1802,7 @@ def main():
             if t['kind'] in (2, 4):
                 t['kind'] = 29
         print(n29, 'conifers made common pines (course.CONIFERS_COMMON)')
+    final_tree_edits(trees)
     json.dump(trees, open(os.path.join(OUT, 'trees_final.json'), 'w'))   # every tree the game gets (to look one up by position)
     tq = tree_quads(trees)
     fescue, clumps, drains = deep_rough(F, fescue, fair, trees, bound, undergrowth, pr, course_poly, paths)
