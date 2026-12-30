@@ -9,6 +9,7 @@ layer (`relief`) holding what the coarse grid can't (the mounds), and each green
 import base64
 import json
 import math
+import random
 import os
 
 import numpy as np
@@ -1380,6 +1381,16 @@ def tree_edits(F, trees, fair):
             if t['kind'] == k0:
                 t.update(kind=k1, h=tree_height(k1, t['d'])); nk += 1
         print(nk, f'trees of kind {k0} made kind {k1} (course.TREES_KIND)')
+    # course.PINES_ALONG = [dict(hole, reach m, creek m)]: every tree (not a shrub, bush or road spear) within `reach` of that hole's line, and more than `creek` m from
+    # the creek, is a southern (loblolly) pine, kind 4, its height and crown in a pine's range
+    for pa in getattr(course, 'PINES_ALONG', []):
+        hl = [h for h in F['hole'] if str(h['ref']) == str(pa['hole'])][0]['line']
+        cr, nk = unary_union(creek_pieces() or [Point(0, 0).buffer(0)]), 0
+        for t in trees:
+            p = Point(t['e'], t['n'])
+            if t['kind'] in (0, 2, 8) and hl.distance(p) < pa['reach'] and cr.distance(p) > pa.get('creek', 14):
+                t.update(kind=4, d=round(min(9.0, max(5.0, t['d'])), 1), h=round(min(27.0, max(18.0, t['h'] * 1.3)), 1)); nk += 1
+        print(nk, f"trees along hole {pa['hole']} made southern pines (course.PINES_ALONG)")
     if getattr(course, 'PINES_NEAR_GREENS', None):   # course.PINES_NEAR_GREENS = m (Augusta 60): every lidar broadleaf whose trunk is within that many metres of a green is a pine
         # (the lidar's broadleaf / conifer split is wrong round Augusta's greens: the photographs show tall pines there). The crown is narrowed to a pine's (at
         # most 11 m) and the height kept at the lidar's, but at least 18 m. Trees painted in by hand (trees_x_added.json) stay as painted
@@ -1482,7 +1493,35 @@ def creek_trees(F, trees, water, creek, fair, paths, bound):
         trees += keep
         band = unary_union([Point(t['e'], t['n']).buffer(t['d'] / 2 + .3, quad_segs=6) for t in keep]).difference(mown).difference(dug)
         undergrowth = [g for g in getattr(band, 'geoms', [band]) if g.geom_type == 'Polygon' and g.area > 1]
+    th = getattr(course, 'CREEK_THICKET', None)
+    if th:
+        undergrowth += creek_thicket(th, F, trees, water, creek, fair, paths)
     return trees, undergrowth
+
+
+def creek_thicket(th, F, trees, water, creek, fair, paths):
+    """course.CREEK_THICKET = dict(path=[(e, n), ...], width m): very thick forest on both banks of the creek along that path: tall bushes (kind 27)
+    packed close under trees (kind 8, their own heights), off everything mown, the paths, buildings and ponds (out of bounds too). Returns the ground under it (deep rough)."""
+    run = LineString(th['path']).buffer(th.get('reach', 18))
+    wet = unary_union(list(creek) + [water[i] for i in creek_wi(water)]).intersection(run.buffer(10))
+    band = wet.buffer(2.0 + th['width'], quad_segs=8).difference(wet.buffer(2.2)).intersection(run)
+    off = [f.buffer(3.0) for f in fair] + [t['poly'].buffer(5.0) for t in F['tee'] + F['green']] + [b['poly'].buffer(2.0) for b in F['bunker']]
+    off += [p.buffer(1.5) for p in paths] + [b['poly'].buffer(3.0) for b in F['building']] + [w.buffer(1.0) for w in water]
+    band = band.difference(unary_union(off))
+    inb, rnd = prep(band), random.Random(29)
+    e0, n0, e1, n1 = band.bounds
+
+    def grid(gap):   # spots on a jittered grid inside the band
+        for y in np.arange(n0, n1, gap):
+            for x in np.arange(e0, e1, gap):
+                p = (x + (rnd.random() - .5) * gap * .8, y + (rnd.random() - .5) * gap * .8)
+                if inb.contains(Point(p)):
+                    yield round(p[0], 2), round(p[1], 2)
+    bushes = [dict(e=e, n=n, d=round(2.8 + 1.6 * rnd.random(), 1), h=round(2.4 + 2.0 * rnd.random(), 1), kind=27) for e, n in grid(th.get('bush_gap', 2.7))]
+    tall = [dict(e=e, n=n, d=round(5.5 + 3.5 * rnd.random(), 1), h=round(10 + 8 * rnd.random(), 1), kind=8) for e, n in grid(th.get('tree_gap', 5.0))]
+    trees += bushes + tall
+    print(f'creek thicket: {len(bushes)} tall bushes and {len(tall)} trees along the creek')
+    return [g for g in getattr(band, 'geoms', [band]) if g.geom_type == 'Polygon' and g.area > 1]
 
 
 def deep_rough(F, fescue, fair, trees, bound, undergrowth, pr, course_poly, paths):
