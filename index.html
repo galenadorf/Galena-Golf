@@ -403,14 +403,17 @@ body.pg.swing #pgBar,body.pg.flight #pgBar{opacity:0;pointer-events:none}
 .stLvl b{display:block;font:700 24px/1.05 var(--cond);text-transform:uppercase}.stLvl span{font:600 12px var(--cond);letter-spacing:.1em;text-transform:uppercase;opacity:.85}
 .stBar{height:7px;border-radius:4px;background:rgba(255,255,255,.28);margin-top:8px;overflow:hidden}.stBar i{display:block;height:100%;background:#ffe85a;border-radius:4px}
 .pfTop{display:flex;align-items:center;gap:14px;padding:2px 0 14px;border-bottom:1px solid var(--hair);margin-bottom:12px}
-.pfAv{flex:none;width:72px;height:72px;border-radius:50%;background:var(--g1);color:#fff;display:flex;align-items:center;justify-content:center;font:600 28px var(--cond)}
+.pfAv{flex:none;width:72px;height:72px;border-radius:50%;position:relative;padding:0;border:0;overflow:hidden;font-family:var(--cond);font-weight:600}
+.pfAv svg{display:block;width:100%;height:100%}.pfAv canvas{position:absolute;left:14%;top:14%;width:72%;height:72%}
+.pfAv.big{width:132px;height:132px;margin:4px auto 6px}.blOpt .pfAv{width:58px;height:58px}
+.pfWho button{display:block;padding:6px 0;margin-bottom:-6px;border:0;background:none;font:600 13px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--g1);min-height:32px}
 .pfWho{flex:1;min-width:0}.pfWho b{display:block;font:400 20px/1.7 var(--hand);color:var(--pen);overflow-wrap:anywhere}
 .pfWho span{font:600 13px var(--body);color:var(--ink2)}
 .pfBall{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:6px 12px 6px 8px;border:1px solid var(--hair);border-radius:12px;background:none;color:var(--ink);text-align:left;font:600 16px var(--body)}
 .pfBall canvas{flex:none;width:46px;height:46px}.pfBall span{flex:1;min-width:0}.pfBall i{font:600 13px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--g1)}
 .pfBall:active,.blOpt:active{transform:scale(.97)}
 .blBig{display:block;width:132px;height:132px;margin:4px auto 6px}.blName{text-align:center;font:600 17px var(--body);color:var(--ink);margin-bottom:6px}
-.blGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:4px 0 10px}.blGrid.des{grid-template-columns:repeat(3,1fr)}
+.blGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:4px 0 10px}.blGrid.des{grid-template-columns:repeat(3,1fr)}#avBody .blGrid.des{grid-template-columns:repeat(4,1fr)}
 .blOpt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:64px;padding:6px 2px;border:1px solid var(--hair);border-radius:12px;background:none;color:var(--ink);font:600 12px var(--body)}
 .blOpt i{width:32px;height:32px;border-radius:50%;border:1px solid rgba(0,0,0,.25)}.blOpt canvas{width:44px;height:44px}
 .blOpt.sel{box-shadow:inset 0 0 0 3px var(--g1)}.blOpt:disabled{opacity:.3}
@@ -716,10 +719,10 @@ body:has(.sheet.page.on) #scrim{background:rgba(10,30,18,.25)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* Settings, Practice, Leaderboard, Stats, Hole by hole and How to play are full pages like Play and Boards: a floating title and a back arrow over the course, the content on a paper card */
 .sheet.page .shX,.sheet.page .shBack,.sheet.page .grab{display:none!important}
-:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#ballSheet,#holeSheet,#helpSheet).page{top:0;max-height:none;max-width:none;width:auto;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:0;overflow:hidden;
+:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#ballSheet,#avSheet,#holeSheet,#helpSheet).page{top:0;max-height:none;max-width:none;width:auto;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:0;overflow:hidden;
   padding:calc(var(--st) + 26px) calc(var(--sr) + 16px) calc(var(--sb) + 8px) calc(var(--sl) + 16px);background:linear-gradient(180deg,rgba(10,40,20,0) 30%,rgba(10,40,20,.35) 100%);
   transform:none;opacity:0;pointer-events:none;transition:opacity .35s var(--ease)}
-:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#ballSheet,#holeSheet,#helpSheet).page.on{opacity:1;pointer-events:auto}
+:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#ballSheet,#avSheet,#holeSheet,#helpSheet).page.on{opacity:1;pointer-events:auto}
 .sheet.page .scBody{padding-bottom:16px}#practiceSheet.page .pracGrid{padding-bottom:6px}
 #practiceSheet.page .pracPair{margin-top:0}
 body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:none}   /* (the page covers the home screen, as the Play and Boards pages do) */
@@ -1003,6 +1006,10 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
     stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lt"><p
     class="pcName">My ball</p><p class="scSub" id="blSub"></p></div></div><div class="scCard scFill"><div class="scBody"><div
     id="ballBody"></div></div></div></div>
+<div class="sheet page" id="avSheet"><div class="scTop"><button class="playBack pageBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lt"><p
+    class="pcName">My avatar</p><p class="scSub" id="avSub"></p></div></div><div class="scCard scFill"><div class="scBody"><div
+    id="avBody"></div></div></div></div>
 <div class="sheet page" id="helpSheet"><div class="scTop"><button class="playBack pageBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none"
     stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lt"><p
     class="pcName">How to play</p></div></div><div class="scCard scFill"><div class="scBody"><div class="help">
@@ -13742,7 +13749,7 @@ function mapClubFit() {
   if (ci === G.club) return;
   G.club = ci; G.suggested = ci; G.carryKey = ''; updateAim(true);
 }
-function hideSheets() { if ($('ballSheet').classList.contains('on')) profSend(); if ($('mapSheet').classList.contains('on')) mapClubFit(); const hv = $('howVid'); if (hv && !hv.paused) hv.pause(); document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on')); }
+function hideSheets() { if ($('ballSheet').classList.contains('on') || $('avSheet').classList.contains('on')) profSend(); if ($('mapSheet').classList.contains('on')) mapClubFit(); const hv = $('howVid'); if (hv && !hv.paused) hv.pause(); document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on')); }
 function syncBack() { const on = document.querySelector('.sheet.on'); document.querySelectorAll('.sheet').forEach(s => s.classList.toggle('hasBack', s === on && SHEET_BACK.length > 0)); }
 function openSheet(id) {
   const cur = document.querySelector('.sheet.on'), cid = cur && cur.id;
@@ -14584,7 +14591,7 @@ function profCareer(st, unfiled) {
 }
 const inRoundNow = () => G.state !== 'title' && !G.practice && !G.pg && !!G.scores;
 let profView = null;   // whose profile the page shows: null = my own, else another player's {pid, name}
-// the page itself: o = { name, pid (null: a guest), by, rounds, aces, ball, mine }; only my own can be changed
+// the page itself: o = { name, pid (null: a guest), by, rounds, aces, ball, av, mine }; only my own can be changed
 function profDraw(o) {
   const esc = t => String(t).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'), hcp = hcpText(o.pid);
   const L = Object.values(COURSES).filter(c => o.by[c.key] && o.by[c.key].n).map(c => {
@@ -14594,9 +14601,10 @@ function profDraw(o) {
   const rounds = Math.max(L.reduce((a, x) => a + x.n, 0), o.rounds || 0), top = L.filter(x => isFinite(x.best)).sort((a, b) => a.d - b.d)[0];
   const held = Object.values(Rec.gh).reduce((a, g) => a + REC_KEYS.filter(k => g && g.rec && g.rec[k] && g.rec[k][0] && g.rec[k][0].pid === o.pid).length, 0);
   const card = (k, v, n) => `<div class="stCard"><div class="k">${k}</div><div class="v">${v}</div>${n ? `<div class="n">${n}</div>` : ''}</div>`;
-  const ini = o.name.trim().split(/\s+/).map(w => Array.from(w)[0] || '').slice(0, 2).join('').toUpperCase(), tag = o.mine ? 'button' : 'div';
+  const tag = o.mine ? 'button' : 'div';
   $('profBody').innerHTML =
-    `<div class="pfTop"><div class="pfAv" aria-hidden="true">${esc(ini)}</div><div class="pfWho"><b>${esc(o.name)}</b><span>${o.pid ? 'Player ' + esc(o.pid) : 'Guest'}</span></div>` +
+    `<div class="pfTop"><${tag} class="pfAv" id="pfAv" aria-label="${o.mine ? 'Change my avatar' : 'Avatar'}">${avHtml(o.av, o.name)}</${tag}>` +
+    `<div class="pfWho"><b>${esc(o.name)}</b><span>${o.pid ? 'Player ' + esc(o.pid) : 'Guest'}</span>${o.mine ? '<button id="pfAvCh">Change avatar \u203a</button>' : ''}</div>` +
     `<div class="pfHcp"><b>${hcp || '–'}</b><span>Handicap</span></div></div>` +
     (o.pid ? '' : '<div class="stFun"><div>These are this device\'s numbers. Get a Player ID in Settings for a handicap, records and a profile on every device.</div></div>') +
     `<div class="stGrid">${card('Rounds', rounds)}${card('Best round', top ? fmtToPar(top.d) : '–', top ? top.best + ' · ' + top.c.short : '')}` +
@@ -14608,15 +14616,15 @@ function profDraw(o) {
         L.map(x => `<div class="stRow"><span>${x.c.short} · ${x.n} round${x.n === 1 ? '' : 's'}</span><span>${isFinite(x.best) ? x.best + ' (' + fmtToPar(x.d) + ')' : '–'}</span></div>`).join('')
       : '') +
     (o.mine ? '<div class="mbtns"><button class="mbtn wide" id="pfStats">Stats &amp; records \u203a</button></div>' : '');
-  ballIcon($('pfBall').firstChild, o.ball, 46);
-  if (o.mine) { $('pfStats').onclick = () => openStats(); $('pfBall').onclick = () => openBall(); }
+  ballIcon($('pfBall').firstChild, o.ball, 46); avBalls($('profBody'), o.ball);
+  if (o.mine) { $('pfStats').onclick = () => openStats(); $('pfBall').onclick = () => openBall(); $('pfAv').onclick = $('pfAvCh').onclick = () => openAvatar(); }
 }
 function openProfile(again) {
   if (inRoundNow()) return;   // (my own, never during a round: syncMenu hides the button too)
   const reg = isReg(), st = reg ? PID.stats : null; profView = null;
   profDraw({
     name: playerName(), pid: reg ? PID.reg.pid : null, by: profCareer(st, histLocal()), rounds: reg ? 0 : ST.rounds,
-    aces: st && Array.isArray(st.aces) ? st.aces.length : ST.aces, ball: PROF.ball, mine: true
+    aces: st && Array.isArray(st.aces) ? st.aces.length : ST.aces, ball: PROF.ball, av: PROF.av, mine: true
   });
   if (again) return;
   $('profBody').parentNode.scrollTop = 0; openSheet('profSheet');
@@ -14637,13 +14645,13 @@ function openPlayer(pid, name) {
   openSheet('profSheet');
   if (c && Date.now() - c.at < 6e5) return;
   Promise.all([rawJson(`stats/${pid}.json`), rawJson(`profiles/${pid}.json`), loadHcp(), ...Object.values(COURSES).filter(q => !q.alpha).map(q => loadRecords(q.key).catch(() => { }))]).then(
-    ([st, pf]) => { PLAYERS[pid] = { at: Date.now(), st, ball: ballOf(pf && pf.ball) }; if (here()) playerDraw(); },
+    ([st, pf]) => { PLAYERS[pid] = { at: Date.now(), st, ball: ballOf(pf && pf.ball), av: avOf(pf && pf.av) }; if (here()) playerDraw(); },
     () => { if (here() && !c) $('profBody').innerHTML = '<div class="lb"><div class="empty">This profile could not be reached.</div></div>'; }
   );
 }
 function playerDraw() {
   const v = profView, c = v && PLAYERS[v.pid]; if (!c) return;
-  profDraw({ name: v.name, pid: v.pid, by: profCareer(c.st, []), aces: c.st && Array.isArray(c.st.aces) ? c.st.aces.length : 0, ball: c.ball });
+  profDraw({ name: v.name, pid: v.pid, by: profCareer(c.st, []), aces: c.st && Array.isArray(c.st.aces) ? c.st.aces.length : 0, ball: c.ball, av: c.av });
 }
 // makes a leaderboard row open its player's profile
 function playerTap(el, pid, name) {
@@ -14651,7 +14659,7 @@ function playerTap(el, pid, name) {
   el.classList.add('tapP'); el.setAttribute('role', 'button'); el.onclick = e => { e.stopPropagation(); openPlayer(pid, String(name)); };
 }
 // ---- what a player chooses: the ball ----
-// PROF is this player's own choices, kept on the device (localStorage ssg-prof: {pid, at, ball, sent, tries}) and, for a registered player, filed in the
+// PROF is this player's own choices, kept on the device (localStorage ssg-prof: {pid, at, ball, av, sent, tries}) and, for a registered player, filed in the
 // repo as profiles/<id>.json by a signed [profile] issue (profile.yml), so they follow the player ID to every device. The newest change (at) wins. How
 // the ball looks never touches how it plays. A ball is {c: colour, d: design, i: the design's colour}, keys of BALL_COLS and BALL_DESIGNS; one this
 // version does not know is drawn as the standard white ball
@@ -14662,9 +14670,67 @@ const BALL_COLS = {
 const BALL_DESIGNS = { plain: 'Plain', stripe: 'Stripe', twin: 'Two lines', split: 'Split', quarters: 'Quarters', dots: 'Dots', swirl: 'Swirl', stars: 'Stars', bangs: '!!!' };
 const BALL_STD = { c: 'white', d: 'plain', i: 'red' }, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const ballOf = b => (b && own(BALL_COLS, b.c) && own(BALL_DESIGNS, b.d) && own(BALL_COLS, b.i) ? { c: b.c, d: b.d, i: b.i } : Object.assign({}, BALL_STD));
-const PROF = { ball: null, at: 0, pid: null, sent: 0, tries: 0, asked: 0, busy: false };
-{ const p = lsGet('ssg-prof'); if (p && typeof p === 'object') Object.assign(PROF, { at: +p.at || 0, pid: p.pid || null, sent: +p.sent || 0, tries: +p.tries || 0, ball: p.ball }); PROF.ball = ballOf(PROF.ball); }
-const profKeep = () => lsSet('ssg-prof', { pid: PROF.pid, at: PROF.at, ball: PROF.ball, sent: PROF.sent, tries: PROF.tries });
+// ---- what a player chooses: the avatar ----
+// A ready-made picture (AV_PICS) with options: every one its background colour, the golfers also skin, hair and clothes. An avatar is {p: picture, b: background,
+// s: skin, h: hair, c: clothes}, keys of these lists, filed with the ball (PROF). Each picture is drawn as SVG on a 100 x 100 square and shown in a circle;
+// 'initials' is the player's initials, 'ball' the player's own ball
+const AV_SKIN = { fair: ['Fair', 0xf8d9c0], light: ['Light', 0xeebb94], tan: ['Tan', 0xd69a6a], olive: ['Olive', 0xb98352], brown: ['Brown', 0x8d5a38], deep: ['Deep', 0x5b3826] };
+const AV_HAIR = { black: ['Black', 0x24201f], brown: ['Brown', 0x5d3a22], auburn: ['Auburn', 0x9a4522], blond: ['Blond', 0xe0b65c], gray: ['Gray', 0x9b9b9b], white: ['White', 0xf1efe9] };
+const AV_PICS = {
+  initials: 'Initials', cap: 'Cap', visor: 'Visor', bucket: 'Bucket hat', flatcap: 'Flat cap', shades: 'Shades', curly: 'Curly', long: 'Long hair',
+  gopher: 'Gopher', turkey: 'Turkey', deer: 'Deer', eagle: 'Eagle', bear: 'Bear', corn: 'Corn cob', flag: 'Flag', ball: 'My ball'
+};
+const AV_GOLFER = ['cap', 'visor', 'bucket', 'flatcap', 'shades', 'curly', 'long'], AV_STD = { p: 'initials', b: 'green', s: 'light', h: 'brown', c: 'red' };
+const avOf = a => (a && own(AV_PICS, a.p) && own(BALL_COLS, a.b) && own(AV_SKIN, a.s) && own(AV_HAIR, a.h) && own(BALL_COLS, a.c) ? { p: a.p, b: a.b, s: a.s, h: a.h, c: a.c } : Object.assign({}, AV_STD));
+const hexOf = (h, k = 1) => 'rgb(' + [h >> 16, (h >> 8) & 255, h & 255].map(v => Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k)).join() + ')';   // k under 1 darker, over 1 lighter
+function avGolfer(p, sk, hr, cl) {
+  const S = hexOf(sk), S2 = hexOf(sk, .82), H = hexOf(hr), H2 = hexOf(hr, .8), C = hexOf(cl), C2 = hexOf(cl, .74), f = (d, c) => `<path d="${d}" fill="${c}"/>`;
+  const ln = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const el = (x, y, a, b, c) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${c}"/>`;
+  let back = '', top = '', face = '';
+  if (p === 'long') back = f('M50 18c-22 0-29 16-28 36 1 12-2 22-6 30h68c-4-8-7-18-6-30 1-20-6-36-28-36z', H);
+  if (p === 'curly') back = [[29, 36, 11], [25, 48, 9], [71, 36, 11], [75, 48, 9], [38, 25, 12], [50, 21, 13], [62, 25, 12]].map(q => el(q[0], q[1], q[2], q[2], H)).join('');
+  if (p === 'visor') back = f('M70 34c14 2 17 16 13 34-1 6-6 8-7 3 1-10-1-20-9-24z', H) + el(50, 34, 22.5, 17, H);
+  const sides = f('M28.5 36h5v14c-3 0-5-3-5-7zM71.5 36h-5v14c3 0 5-3 5-7z', H);
+  if (p === 'cap') top = sides + f('M28 38c0-15 9-23 22-23s22 8 22 23z', C) + el(50, 15.5, 2.6, 1.8, C2) + f('M24 39c6-6 46-6 52 0 1 3-4 4-26 4s-27-1-26-4z', C2) + f('M44 24h12v8H44z', '#fff') + el(50, 28, 2.4, 2.4, C2);
+  if (p === 'visor') top = f('M28 37c2-7 42-7 44 0v3H28z', '#fff') + f('M23 41c6-6 48-6 54 0 1 3-4 4-27 4s-28-1-27-4z', C);
+  if (p === 'bucket') top = sides + f('M31 34l4-15c2-4 28-4 30 0l4 15z', C) + f('M31 29.5l-1 5h40l-1-5z', C2) + f('M30 33h40l10 9c-6 4-54 4-60 0z', C);
+  if (p === 'flatcap') top = sides + f('M27 37c-2-14 10-20 26-20 14 0 24 8 21 19-8 3-38 4-47 1z', C) + ln('M37 23c-2 4-3 8-2 12M53 20c1 5 1 11 0 16M65 24c2 4 2 7 1 11', C2, 1.2) + f('M26 36c10-3 38-3 48 0 0 4-6 6-24 6s-25-2-24-6z', C2);
+  if (p === 'shades') top = f('M27 42c-3-18 8-26 24-26 15 0 24 9 22 26-3-5-4-9-6-11-8 2-22 1-30-4-3 4-7 8-10 15z', H);
+  if (p === 'curly') top = [[36, 28, 8], [46, 25, 8], [56, 25, 8], [65, 29, 7]].map(q => el(q[0], q[1], q[2], q[2] - 1, H)).join('');
+  if (p === 'long') top = f('M28 46c-1-18 9-26 22-26s23 8 22 26c-3-8-9-13-13-15-8 5-21 6-27 7-2 2-3 5-4 8z', H) + f('M28.5 33c10-6 33-6 43 0l.6 5c-12-5-32-5-44 0z', C);
+  if (p === 'shades') face = f('M31 43h16c1 8-2 11-8 11s-9-4-8-11zM53 43h16c1 7-2 11-8 11s-9-3-8-11z', '#1d2126') + ln('M46 44.5h8', '#1d2126', 2.4) + ln('M35 46l3 4M57 46l3 4', '#6b7580', 1.5);
+  else face = el(42, 48.5, 2.5, 2.9, '#241d1a') + el(58, 48.5, 2.5, 2.9, '#241d1a') + el(42.8, 47.5, .8, .8, '#fff') + el(58.8, 47.5, .8, .8, '#fff') + (p === 'cap' || p === 'visor' || p === 'bucket' || p === 'flatcap' ? '' : ln('M38.500 43.200q3.500-2 7-.4M54.500 42.800q3.500-1.600 7 .4', H2, 1.7));
+  if (p === 'bucket') face += f('M29 50c1 18 9 25 21 25s20-7 21-25c-3 5-6 8-9 8-5-3-19-3-24 0-3 0-6-3-9-8z', H) + f('M43 61.500q7 5 14 0q-1 5-7 5t-7-5z', '#fff');
+  else if (p === 'flatcap') face += f('M38 60c4-5 9-5 12-2 3-3 8-3 12 2-5 3-9 2-12 0-3 2-7 3-12 0z', H) + ln('M45 65q5 3 10 0', '#8a3b2e', 1.8);
+  else face += f('M41.500 59.500q8.500 3 17 0q-1.500 7.500-8.500 7.500t-8.500-7.500z', '#fff') + ln('M41.500 59.500q8.500 3 17 0', '#8a3b2e', 1.4);
+  return back + f('M10 100c1-18 15-25 40-25s39 7 40 25z', C) + f('M42 64h16v13c-3 6-13 6-16 0z', S2) + f('M42 74l8 8 8-8 5 3-9 11-4-5-4 5-9-11z', hexOf(cl, 1.55)) +
+    el(28.5, 49, 4, 5.5, S2) + el(71.5, 49, 4, 5.5, S2) + f('M29 42c0-14 8-22 21-22s21 8 21 22c0 18-8 30-21 30S29 60 29 42z', S) + ln('M50 50q-2.500 5 .5 5.500', S2, 1.8) + face + top;
+}
+const AV_ART = {
+  gopher: '<path d="M18 100c0-22 10-36 32-36s32 14 32 36z" fill="#9a6a3c"/><ellipse cx="50" cy="98" rx="17" ry="20" fill="#d9b483"/><circle cx="29" cy="27" r="8" fill="#8a5c33"/><circle cx="71" cy="27" r="8" fill="#8a5c33"/><circle cx="29" cy="28" r="4" fill="#d99a7a"/><circle cx="71" cy="28" r="4" fill="#d99a7a"/><path d="M24 46c0-18 11-28 26-28s26 10 26 28-10 29-26 29-26-11-26-29z" fill="#a87443"/><ellipse cx="40" cy="58" rx="13" ry="10.500" fill="#e3c096"/><ellipse cx="60" cy="58" rx="13" ry="10.500" fill="#e3c096"/><path d="M44 62h5.500v11c-4 1-5.500 0-5.500-2zM50.500 62H56v9c0 2-1.500 3-5.500 2z" fill="#fff" stroke="#b9a58a" stroke-width=".8"/><ellipse cx="50" cy="51" rx="5.500" ry="4" fill="#3a2418"/><circle cx="38" cy="41" r="4" fill="#20140d"/><circle cx="62" cy="41" r="4" fill="#20140d"/><circle cx="39.400" cy="39.600" r="1.300" fill="#fff"/><circle cx="63.400" cy="39.600" r="1.300" fill="#fff"/><path d="M34 58l-13-2M34 61l-12 3M66 58l13-2M66 61l12 3" stroke="#6b4526" stroke-width="1.200"/>',
+  turkey: '<g fill="#6e3f22">' + [-75, -50, -25, 0, 25, 50, 75].map((a, i) => `<g transform="rotate(${a} 50 72)"><path d="M41 38c0-32 18-32 18 0l-5 34h-8z" fill="${i % 2 ? '#8a4f28' : '#6e3f22'}"/><path d="M42.500 24c2-14 13-14 15 0-4 3-11 3-15 0z" fill="#e9c98f"/><path d="M42 28c4 3 12 3 16 0l-.4 4c-4 2.500-11 2.500-15.200 0z" fill="#2c1a10"/></g>`).join('') + '</g><path d="M22 100c0-24 12-36 28-36s28 12 28 36z" fill="#4a2a18"/><path d="M42 76c1-10 1-22 0-32 0-7 4-11 9-11s9 4 9 10c-1 11 0 23 2 33z" fill="#7fa6c4"/><path d="M43 58c-2 8-2 14 0 20h17c2-6 1-13-1-20z" fill="#c8413a"/><path d="M58 40l13 5-12 5z" fill="#e8b23c"/><path d="M58 47c5 2 6 8 4 15-1 4-5 3-5-1z" fill="#d8332c"/><circle cx="52" cy="42" r="3" fill="#fff"/><circle cx="52.700" cy="42" r="1.700" fill="#1a1210"/>',
+  deer: '<g fill="none" stroke="#7a5a3a" stroke-width="4" stroke-linecap="round"><path d="M41 33C35 24 28 23 25 8M31 21c-6 0-11-3-13-9M36 27c0-7-1-11 1-16M59 33c6-9 13-10 16-25M69 21c6 0 11-3 13-9M64 27c0-7 1-11-1-16"/></g><path d="M24 100c2-20 10-30 26-30s24 10 26 30z" fill="#a8703f"/><path d="M39 100c0-14 4-20 11-20s11 6 11 20z" fill="#f3e6d2"/><path d="M36 41c-10-8-19-7-23-3 3 9 13 13 24 11zM64 41c10-8 19-7 23-3-3 9-13 13-24 11z" fill="#a8703f"/><path d="M32 42c-6-4-11-4-14-3 3 5 8 7 14 6zM68 42c6-4 11-4 14-3-3 5-8 7-14 6z" fill="#eab79a"/><path d="M33 45c0-10 7-15 17-15s17 5 17 15c0 12-7 18-8 27-1 6-4 9-9 9s-8-3-9-9c-1-9-8-15-8-27z" fill="#b97d48"/><path d="M41 68c2-5 16-5 18 0 1 9-3 13-9 13s-10-4-9-13z" fill="#f3e6d2"/><ellipse cx="50" cy="69" rx="6" ry="4.200" fill="#2a1a12"/><circle cx="39.500" cy="51" r="3.600" fill="#20140d"/><circle cx="60.500" cy="51" r="3.600" fill="#20140d"/><circle cx="40.700" cy="49.800" r="1.200" fill="#fff"/><circle cx="61.700" cy="49.800" r="1.200" fill="#fff"/><path d="M46.500 75.500q3.500 2.500 7 0" stroke="#6a4a30" stroke-width="1.400" fill="none"/>',
+  eagle: '<path d="M12 100c2-24 16-36 38-36s36 12 38 36z" fill="#4b3323"/><path d="M27 84c4-8 3-16 0-26-6-24 8-42 27-42 17 0 27 13 25 30-2 14-1 26 4 36l-9-4-4 9-8-7-7 9-7-9-8 7-3-9z" fill="#fbfaf5"/><path d="M58 39c12-5 26 0 28 12 1 7-3 12-5 14 0-6-4-8-11-8-7 1-13-2-14-8z" fill="#f2b630"/><path d="M61 50c8 2 17 1 23 5" stroke="#b9801a" stroke-width="1.600" fill="none"/><circle cx="68" cy="44" r="1.500" fill="#8d5f10"/><path d="M39 34l19 4-2 5z" fill="#c9c4b6"/><circle cx="50" cy="42" r="4.600" fill="#f2b630"/><circle cx="51" cy="42" r="2.500" fill="#17120d"/>',
+  bear: '<path d="M10 100c2-20 16-30 40-30s38 10 40 30z" fill="#26211f"/><circle cx="25" cy="29" r="11" fill="#2f2926"/><circle cx="75" cy="29" r="11" fill="#2f2926"/><circle cx="25" cy="30" r="5.500" fill="#7a5a44"/><circle cx="75" cy="30" r="5.500" fill="#7a5a44"/><path d="M18 51c0-19 13-30 32-30s32 11 32 30-13 30-32 30-32-11-32-30z" fill="#39322e"/><ellipse cx="50" cy="62" rx="17" ry="14" fill="#b48a64"/><path d="M42 55c0-4 16-4 16 0s-5 7-8 7-8-3-8-7z" fill="#15100e"/><path d="M50 62v5M42 69q4 3 8-2q4 5 8 2" stroke="#15100e" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="36" cy="46" r="3.800" fill="#0e0b0a"/><circle cx="64" cy="46" r="3.800" fill="#0e0b0a"/><circle cx="37.300" cy="44.700" r="1.300" fill="#fff"/><circle cx="65.300" cy="44.700" r="1.300" fill="#fff"/>',
+  corn: '<path d="M50 8c14 0 20 22 20 44S62 90 50 90 30 74 30 52 36 8 50 8z" fill="#f4c62f"/><g fill="#ffe07a" stroke="#d79f18" stroke-width=".9">' + [0, 1, 2, 3, 4, 5, 6].map(r => [-2, -1, 0, 1, 2].map(c => { const y = 17 + r * 7.5, w = [4.5, 6.2, 7.2, 7.8, 8, 8, 8][r]; return `<rect x="${(50 + c * w - w / 2 + .4).toFixed(1)}" y="${y}" width="${(w - .8).toFixed(1)}" height="6.600" rx="2.600"/>`; }).join('')).join('') + '</g><path d="M50 98C28 98 18 76 20 44c10 10 18 22 30 50z" fill="#4c9a3c"/><path d="M50 98c22 0 32-22 30-54-10 10-18 22-30 50z" fill="#3c8231"/><path d="M50 98C40 88 36 74 36 62c8 6 12 14 14 22 2-8 6-16 14-22 0 12-4 26-14 36z" fill="#62b34c"/><circle cx="43.500" cy="38" r="3" fill="#2a1c08"/><circle cx="56.500" cy="38" r="3" fill="#2a1c08"/><circle cx="44.400" cy="37" r="1" fill="#fff"/><circle cx="57.400" cy="37" r="1" fill="#fff"/><path d="M42.500 46q7.500 7 15 0" stroke="#2a1c08" stroke-width="2.200" fill="none" stroke-linecap="round"/>',
+  flag: '<path d="M0 70c18-10 34-12 50-10s34 2 50-6v46H0z" fill="#5fb04e"/><path d="M0 80c24-8 54-8 100-4v24H0z" fill="#4a9a3f"/><ellipse cx="48" cy="80" rx="13" ry="4" fill="#1f3d1c"/><path d="M46.500 14h3v66h-3z" fill="#f7f4ea"/><path d="M49.500 15c10-5 16 5 32 0-3 8-3 14 0 22-16 5-22-5-32 0z" fill="#e23a34"/><circle cx="70" cy="85" r="5.500" fill="#fff"/><circle cx="68.500" cy="83.500" r="1" fill="#cfd3d6"/><circle cx="71.500" cy="84.500" r="1" fill="#cfd3d6"/><circle cx="69.500" cy="87" r="1" fill="#cfd3d6"/>'
+};
+// the avatar's inside (its circle is .pfAv): name for the initials, ball for 'ball' (a canvas that avBalls then draws)
+function avHtml(a, name) {
+  const bg = BALL_COLS[a.b][1], light = (bg >> 16) * .3 + ((bg >> 8) & 255) * .59 + (bg & 255) * .11 > 165;
+  if (a.p === 'initials') {
+    const t = name.trim().split(/\s+/).map(w => Array.from(w)[0] || '').slice(0, 2).join('').toUpperCase().replace(/[&<>"]/g, '');
+    return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="${hexOf(bg, a.b === 'green' ? .72 : 1)}"/><text x="50" y="65" text-anchor="middle" font-size="42" fill="${light ? '#26282c' : '#fff'}">${t}</text></svg>`;
+  }
+  const art = a.p === 'ball' ? '' : AV_GOLFER.includes(a.p) ? avGolfer(a.p, AV_SKIN[a.s][1], AV_HAIR[a.h][1], BALL_COLS[a.c][1]) : AV_ART[a.p];
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${hexOf(bg)}"/>${art}</svg>${a.p === 'ball' ? '<canvas></canvas>' : ''}`;
+}
+const PROF = { ball: null, av: null, at: 0, pid: null, sent: 0, tries: 0, asked: 0, busy: false };
+{ const p = lsGet('ssg-prof'); if (p && typeof p === 'object') Object.assign(PROF, { at: +p.at || 0, pid: p.pid || null, sent: +p.sent || 0, tries: +p.tries || 0, ball: p.ball, av: p.av }); PROF.ball = ballOf(PROF.ball); PROF.av = avOf(PROF.av); }
+const profKeep = () => lsSet('ssg-prof', { pid: PROF.pid, at: PROF.at, ball: PROF.ball, av: PROF.av, sent: PROF.sent, tries: PROF.tries });
+// a choice changed: kept here, filed when the page is left
+const profSet = o => { Object.assign(PROF, o, { at: Date.now(), sent: 0, tries: 0, pid: isReg() ? PID.reg.pid : null }); profKeep(); };
 const ballText = b => BALL_COLS[b.c][0] + (b.d === 'plain' ? '' : ' \u00b7 ' + BALL_DESIGNS[b.d]);
 // how much of the design's colour (0-1) covers the ball in direction (x, y, z), a unit vector, y up: one rule for the ball in play and its pictures
 const ICO12 = (() => { const t = (1 + Math.sqrt(5)) / 2, l = Math.hypot(1, t), a = 1 / l, b = t / l, o = []; for (const s of [1, -1]) for (const q of [1, -1]) o.push([0, s * a, q * b], [s * a, q * b, 0], [q * b, 0, s * a]); return o; })();
@@ -14717,21 +14783,39 @@ function ballIcon(cv, b, px) {
   }
   g.putImageData(im, 0, 0);
 }
+// a grid of colour buttons: list {key: [name, colour]}, data-<k> = the key; cur is picked, not cannot be
+const colorGrid = (list, k, cur, not) => `<div class="blGrid${Object.keys(list).length === 6 ? ' des' : ''}">${Object.keys(list)
+  .map(c => `<button class="blOpt${c === cur ? ' sel' : ''}" data-${k}="${c}" aria-pressed="${c === cur}"${c === not ? ' disabled' : ''}><i style="background:${hexOf(list[c][1])}"></i>${list[c][0]}</button>`)
+  .join('')}</div>`;
+const avBalls = (el, ball) => el.querySelectorAll('.pfAv canvas').forEach(c => ballIcon(c, ball, c.clientWidth || 52));   // the ball of every 'ball' avatar in el
+// the My avatar page: the pictures, then the options the picked one has
+function openAvatar(again) {
+  if (inRoundNow()) return;
+  const a = PROF.av, el = $('avBody'), top = again ? el.parentNode.scrollTop : 0, sub = t => `<div class="sub"><span>${t}</span></div>`;
+  el.innerHTML = `<div class="pfAv big">${avHtml(a, playerName())}</div><div class="blName">${AV_PICS[a.p]}</div>${sub('Picture')}<div class="blGrid des">${Object.keys(AV_PICS)
+    .map(p => `<button class="blOpt${p === a.p ? ' sel' : ''}" data-p="${p}" aria-pressed="${p === a.p}"><span class="pfAv">${avHtml(Object.assign({}, a, { p }), playerName())}</span>${AV_PICS[p]}</button>`)
+    .join('')}</div>` +
+    (AV_GOLFER.includes(a.p) ? sub('Skin') + colorGrid(AV_SKIN, 's', a.s) + sub('Hair') + colorGrid(AV_HAIR, 'h', a.h) + sub('Clothes') + colorGrid(BALL_COLS, 'c', a.c) : '') +
+    sub('Background') + colorGrid(BALL_COLS, 'b', a.b);
+  el.querySelectorAll('.blOpt').forEach(q => (q.onclick = () => {
+    const n = avOf(Object.assign({}, PROF.av, q.dataset)); if (Object.keys(n).every(k => n[k] === PROF.av[k])) return;
+    profSet({ av: n }); SFX.blip(); openAvatar(true);
+  }));
+  if (!again) openSheet('avSheet');
+  avBalls(el, PROF.ball); el.parentNode.scrollTop = top;
+}
 function openBall(again) {
-  if (G.state !== 'title' && !G.practice && !G.pg && G.scores) return;   // (like the profile: never during a round)
+  if (inRoundNow()) return;   // (like the profile: never during a round)
   const b = PROF.ball, el = $('ballBody'), top = again ? el.parentNode.scrollTop : 0;
-  const cols = (k, cur, not) => `<div class="blGrid">${Object.keys(BALL_COLS)
-    .map(c => `<button class="blOpt${c === cur ? ' sel' : ''}" data-${k}="${c}" aria-pressed="${c === cur}"${c === not ? ' disabled' : ''}><i style="background:#${BALL_COLS[c][1].toString(16).padStart(6, '0')}"></i>${BALL_COLS[c][0]}</button>`)
-    .join('')}</div>`;
-  el.innerHTML = `<canvas class="blBig" id="blBig"></canvas><div class="blName">${ballText(b)}</div><div class="sub"><span>Color</span></div>${cols('c', b.c)}` +
+  el.innerHTML = `<canvas class="blBig" id="blBig"></canvas><div class="blName">${ballText(b)}</div><div class="sub"><span>Color</span></div>${colorGrid(BALL_COLS, 'c', b.c)}` +
     `<div class="sub"><span>Design</span></div><div class="blGrid des">${Object.keys(BALL_DESIGNS)
       .map(d => `<button class="blOpt${d === b.d ? ' sel' : ''}" data-d="${d}" aria-pressed="${d === b.d}"><canvas></canvas>${BALL_DESIGNS[d]}</button>`)
-      .join('')}</div>` + (b.d === 'plain' ? '' : `<div class="sub"><span>Design color</span></div>${cols('i', b.i, b.c)}`);
+      .join('')}</div>` + (b.d === 'plain' ? '' : `<div class="sub"><span>Design color</span></div>${colorGrid(BALL_COLS, 'i', b.i, b.c)}`);
   ballIcon($('blBig'), b, 132); el.querySelectorAll('[data-d]').forEach(q => ballIcon(q.firstChild, { c: b.c, d: q.dataset.d, i: b.i }, 44));
   el.querySelectorAll('.blOpt').forEach(q => (q.onclick = () => {
     const n = Object.assign({}, PROF.ball, q.dataset); if (n.c === n.i) n.i = PROF.ball.c === n.c ? (n.c === 'red' ? 'white' : 'red') : PROF.ball.c;   // (a design never in the ball's own colour)
     if (ballText(n) + n.i === ballText(PROF.ball) + PROF.ball.i) return;
-    Object.assign(PROF, { ball: ballOf(n), at: Date.now(), sent: 0, tries: 0, pid: isReg() ? PID.reg.pid : null }); profKeep(); ballLook(); SFX.blip(); openBall(true);
+    profSet({ ball: ballOf(n) }); ballLook(); SFX.blip(); openBall(true);
   }));
   if (again) { el.parentNode.scrollTop = top; return; }
   $('blSub').textContent = ''; el.parentNode.scrollTop = 0; openSheet('ballSheet');
@@ -14742,7 +14826,7 @@ async function profSend() {
   if (!isReg() || !ghKey() || !PROF.at || PROF.busy || PROF.tries >= 3 || Date.now() - PROF.sent < 36e5) return;
   PROF.busy = true; const at = PROF.at;
   try {
-    const env = await pidSign({ v: 1, pid: PID.reg.pid, at, ball: PROF.ball }), r = await ghIssue(`[profile] ${PID.reg.pid}`, 'From Galena!!! Pocket Edition.', env);
+    const env = await pidSign({ v: 1, pid: PID.reg.pid, at, ball: PROF.ball, av: PROF.av }), r = await ghIssue(`[profile] ${PID.reg.pid}`, 'From Galena!!! Pocket Edition.', env);
     if (r.ok && PROF.at === at) { PROF.sent = Date.now(); PROF.tries++; PROF.pid = PID.reg.pid; profKeep(); }
   } catch (e) { }
   PROF.busy = false;
@@ -14753,8 +14837,8 @@ async function profSync() {
   try {
     const id = PID.reg.pid, r = await fetch(`https://raw.githubusercontent.com/${GH_REPO}/main/profiles/${id}.json?t=${Math.floor(Date.now() / 30000)}`, { cache: 'no-store' });
     if (!r.ok && r.status !== 404) return; const f = r.ok ? await r.json() : null;
-    if (PROF.pid && PROF.pid !== id) Object.assign(PROF, { ball: ballOf(null), at: 0, pid: null, sent: 0, tries: 0 });   // (this device was another player's)
-    if (f && f.at > PROF.at) { Object.assign(PROF, { ball: ballOf(f.ball), at: f.at, pid: id, sent: 0, tries: 0 }); profKeep(); ballLook(); }
+    if (PROF.pid && PROF.pid !== id) Object.assign(PROF, { ball: ballOf(null), av: avOf(null), at: 0, pid: null, sent: 0, tries: 0 });   // (this device was another player's)
+    if (f && f.at > PROF.at) { Object.assign(PROF, { ball: ballOf(f.ball), av: avOf(f.av), at: f.at, pid: id, sent: 0, tries: 0 }); profKeep(); ballLook(); }
     else if (PROF.at && (!f || f.at < PROF.at)) profSend();
   } catch (e) { PROF.asked = 0; }
 }
