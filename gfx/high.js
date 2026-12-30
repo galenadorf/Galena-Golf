@@ -735,10 +735,13 @@ function mkHide(tubes, segs = 14) {
     d = new THREE.Color();
   for (const st of tubes) {
     const V = st.map(s => new THREE.Vector3(s[0], s[1], s[2]));
+    let prev = null;
     const rings = st.map((s, i) => {
       t.subVectors(V[Math.min(i + 1, st.length - 1)], V[Math.max(i - 1, 0)]).normalize();
       a.copy(X).addScaledVector(t, -t.x).normalize(); b.crossVectors(t, a).normalize();
-      if (b.y < -.01 || (Math.abs(b.y) <= .01 && b.z < 0)) b.negate();   // (b points up, or forward on an upright part)
+      // b points up, or forward on an upright part, at the first ring; each ring after follows the one before, or the tube twists where it leans past vertical
+      if (prev ? b.dot(prev) < 0 : b.y < -.01 || (Math.abs(b.y) <= .01 && b.z < 0)) b.negate();
+      prev = b.clone();
       return Array.from({ length: segs + 1 }, (_, k) => {
         const th = k / segs * TAU, cs = Math.cos(th), sn = Math.sin(th);
         const p = V[i].clone().addScaledVector(a, cs * s[3]).addScaledVector(b, sn * s[4]);
@@ -1019,8 +1022,259 @@ function mkReindeer(nose) {
 }
 const MK_ANIMALS = { deer: mkDeer, elk: mkElk, turkey: mkTurkey, coyote: mkCoyote, bear: mkBear, squirrel: mkSquirrel, bird: mkBirdParts, cow: mkCow, pdog: mkPdog,
   gopher: mkGopher, reindeer: mkReindeer };
+/* ===== PEOPLE AND CARTS ===== */
+// The High golf cart and people: rounded bodywork and jointed figures in place of the Standard boxes, the same size and in the same places. They are
+// parts for mergeParts with `smooth` set, which keeps their own normals. Nothing here is solid: the colliders are the engine's.
+const mkPart = (g, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => ({ g, c, smooth: true,
+  m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)) });
+// a box with rounded edges (radius r, k steps round each edge)
+function mkRBox(w, h, d, r, k = 3) {
+  const n = 2 * k + 1, g = new THREE.BoxGeometry(1, 1, 1, n, n, n), P = g.attributes.position, N = g.attributes.normal, v = [0, 0, 0], q = [0, 0, 0], size = [w, h, d];
+  for (let i = 0; i < P.count; i++) {
+    for (let a = 0; a < 3; a++) {
+      const half = size[a] / 2, rr = Math.min(r, half), j = Math.round(([P.getX(i), P.getY(i), P.getZ(i)][a] + .5) * n);
+      v[a] = j <= k ? -half + rr * j / k : half - rr * (n - j) / k;
+      q[a] = clamp(v[a], rr - half, half - rr);
+    }
+    const dx = v[0] - q[0], dy = v[1] - q[1], dz = v[2] - q[2], l = Math.hypot(dx, dy, dz) || 1, rr = Math.min(r, w / 2, h / 2, d / 2);
+    P.setXYZ(i, q[0] + dx / l * rr, q[1] + dy / l * rr, q[2] + dz / l * rr); N.setXYZ(i, dx / l, dy / l, dz / l);
+  }
+  return g;
+}
+const mkRB = (w, h, d, r, x, y, z, c, rx, ry, rz) => mkPart(mkRBox(w, h, d, r), c, x, y, z, rx, ry, rz);
+const mkBall = (sx, sy, sz, x, y, z, c, seg = 12) => mkPart(new THREE.SphereGeometry(1, seg, Math.max(6, seg - 4)), c, x, y, z, 0, 0, 0, sx, sy, sz);
+// a round bar from a to b
+function mkBar(a, b, r, c, seg = 10) {
+  const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), L = d.length(), g = new THREE.CylinderGeometry(r, r, L, seg);
+  const Q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return { g, c, smooth: true, m: new THREE.Matrix4().compose(A.addScaledVector(d, L / 2), Q, new THREE.Vector3(1, 1, 1)) };
+}
+// bodywork: a side profile [z, y]... given its width, the edges rounded over
+function mkShell(pts, width, c, bev = .06) {
+  const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1])));
+  const g = new THREE.ExtrudeGeometry(s, { depth: width - 2 * bev, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 4, curveSegments: 4 });
+  return mkPart(g, c, width / 2 - bev, 0, 0, 0, -Math.PI / 2);
+}
+// a seated person facing +z: the hips at (x, .72 + dy, -.08 + dz), the hands at `hands` [dx from x, y, z]
+function mkSeated({ x = 0, dy = 0, dz = 0, shirt, pants, cap, skin = CART_SKIN, hair = CART_HAIR, hands = [.12, .94, .34] }) {
+  const Y = y => y + dy, Z = z => z + dz, shoe = 0x1c1c1e, T = [], P = [];
+  const at = (px, y, z, ...more) => [x + px, Y(y), Z(z), ...more];
+  // torso (hips to neck), with a belt
+  T.push([at(0, .69, -.09, .12, .085, pants), at(0, .76, -.1, .165, .115, pants), at(0, .83, -.1, .158, .11, pants), at(0, .85, -.1, .156, .108, 0x23201d),
+    at(0, .87, -.1, .156, .108, shirt), at(0, 1.04, -.11, .17, .115, shirt), at(0, 1.2, -.1, .2, .127, shirt), at(0, 1.3, -.09, .19, .11, shirt),
+    at(0, 1.36, -.08, .1, .078, shirt), at(0, 1.38, -.078, .055, .055, shirt)]);
+  T.push(mkLimb(skin, at(0, 1.33, -.08, .055), at(0, 1.44, -.065, .05)));
+  for (const s of [-1, 1]) {
+    const h = [s * hands[0], hands[1], hands[2]], el = [s * .285, (1.25 + h[1]) / 2 - .09, (h[2] - .09) / 2 - .02];
+    // thigh, shin
+    T.push(mkLimb(pants, at(s * .085, .74, -.09, .088), at(s * .093, .735, .1, .08), at(s * .097, .72, .3, .064)));
+    T.push(mkLimb(pants, at(s * .097, .73, .3, .064), at(s * .098, .56, .34, .057), at(s * .098, .39, .4, .043)));
+    // short sleeve, then the bare arm to the wrist
+    T.push(mkLimb(shirt, at(s * .15, 1.26, -.1, .062), at(s * .24, 1.23, -.09, .054), at((s * .24 + el[0]) / 2, (1.24 + el[1]) / 2, (el[2] - .09) / 2, .048)));
+    T.push(mkLimb(skin, at((s * .24 + el[0]) / 2, (1.24 + el[1]) / 2, (el[2] - .09) / 2, .041), at(el[0], el[1], el[2], .039),
+      at((el[0] + h[0]) / 2, (el[1] + h[1]) / 2, (el[2] + h[2]) / 2, .035), at(h[0], h[1], h[2] - .03, .026)));
+    P.push(mkBall(.032, .028, .045, x + h[0], Y(h[1]), Z(h[2]), skin, 10));
+    P.push(mkRB(.105, .08, .24, .037, x + s * .098, Y(.345), Z(.45), shoe));
+    P.push(mkBall(.018, .03, .022, x + s * .103, Y(1.485), Z(-.06), skin, 8), mkBall(.012, .009, .006, x + s * .036, Y(1.505), Z(.045), 0x241a15, 8));
+  }
+  P.push({ g: mkHide(T, 12), c: 0xffffff, smooth: true });
+  // head: skull, jaw, nose, hair at the back and sides, then the cap and its brim
+  P.push(mkBall(.103, .122, .11, x, Y(1.505), Z(-.058), skin, 18), mkBall(.082, .062, .085, x, Y(1.45), Z(-.032), skin, 14));
+  P.push(mkBall(.019, .03, .026, x, Y(1.478), Z(.052), skin, 8), mkBall(.11, .11, .1, x, Y(1.51), Z(-.088), hair, 16));
+  P.push(mkPart(new THREE.SphereGeometry(1, 18, 8, 0, TAU, 0, Math.PI / 2), cap, x, Y(1.555), Z(-.06), -.08, 0, 0, .118, .09, .128));
+  P.push(mkRB(.15, .022, .13, .01, x, Y(1.552), Z(.085), cap, .1));
+  return P;
+}
+function mkCartBody(riders) {
+  const body = 0xfcfbf6, black = 0x1a1a1c, seat = 0xb89f6e, post = 0x2a2b2e, chrome = 0xc7cbd0, trim = 0x3a7a52, P = [];
+  P.push(mkRB(1.04, .11, 2.15, .045, 0, .26, 0, black));   // chassis and floor
+  P.push(mkShell([[.42, .36], [1.2, .36], [1.25, .47], [1.21, .6], [1.08, .72], [.88, .81], [.66, .86], [.54, .85], [.46, .74], [.42, .55]], 1.14, body, .08));
+  P.push(mkShell([[-.3, .34], [-1.2, .34], [-1.25, .5], [-1.21, .67], [-1.08, .73], [-.4, .73], [-.3, .66]], 1.16, body, .07));
+  P.push(mkRB(.96, .07, .2, .03, 0, .855, .57, black));   // the dash and its cup holders
+  for (const x of [-.33, .33]) P.push(mkBar([x, .86, .57], [x, .905, .57], .045, post, 12));
+  P.push(mkRB(1.12, .15, .13, .06, 0, .33, 1.23, black), mkRB(1.14, .17, .15, .065, 0, .36, -1.24, black));   // bumpers
+  for (const x of [-.37, .37]) {   // lamps
+    P.push(mkRB(.15, .06, .03, .014, x, .57, 1.232, 0xf4f1dc), mkRB(.17, .08, .02, .009, x, .57, 1.228, post), mkRB(.13, .09, .04, .018, x * 1.24, .57, -1.232, 0xb8231c));
+  }
+  for (const s of [-1, 1]) {
+    P.push(mkRB(.07, .22, 1.3, .033, s * .57, .47, -.1, body), mkRB(.09, .06, 1.0, .025, s * .58, .34, .05, black));   // side panel and step
+    P.push(mkBar([s * .55, .7, .72], [s * .56, 1.84, .58], .022, post), mkBar([s * .55, .7, -.78], [s * .57, 1.84, -.9], .022, post));
+    P.push(mkBar([s * .56, 1.84, .58], [s * .57, 1.84, -.9], .02, post));
+    P.push(mkBar([s * .55, .62, -.3], [s * .55, .9, -.27], .018, chrome), mkBar([s * .55, .9, -.27], [s * .55, .87, .02], .02, chrome));   // hip rest
+    for (const z of [.85, -.78]) P.push(mkPart(new THREE.TorusGeometry(.295, .045, 10, 24, Math.PI), body, s * .57, .23, z, 0, Math.PI / 2, 0, 1, 1, 2.6));
+  }
+  P.push(mkRB(1.34, .09, 2.02, .042, 0, 1.875, -.11, black), mkRB(1.18, .05, 1.82, .025, 0, 1.93, -.11, 0x262628));   // the canopy
+  P.push(mkRB(1.02, .14, .46, .065, 0, .565, -.02, seat), mkRB(1.02, .4, .12, .057, 0, .84, -.3, seat, -.08));
+  P.push(mkRB(.012, .11, .46, .005, 0, .59, -.02, 0x98825a), mkRB(.012, .34, .13, .005, 0, .84, -.296, 0x98825a, -.08));   // the seam between the two seats
+  P.push(mkRB(1.12, .3, .34, .08, 0, .42, -.12, body));
+  for (const [bx, c] of [[-.29, 0x24364f], [.29, 0x6a2a2e]]) {   // two golf bags: the body, a pocket, the collar, a strap and clubs
+    P.push(mkPart(new THREE.CylinderGeometry(.135, .11, .84, 18), c, bx, .98, -1.04, -.12), mkRB(.17, .36, .09, .04, bx, .86, -1.14, c, -.12));
+    P.push(mkPart(new THREE.TorusGeometry(.132, .022, 8, 18), trim, bx, 1.39, -1.09, Math.PI / 2 - .12), mkBar([bx - .1, 1.3, -1.2], [bx - .07, .8, -1.16], .012, black, 6));
+    for (let i = 0; i < 6; i++) {
+      const hx = bx + (i % 3 - 1) * .065, hz = -1.09 + (i < 3 ? -.045 : .045), top = 1.55 + (i * 37 % 5) * .025;
+      P.push(mkBar([hx, 1.34, hz], [hx, top, hz - .03], .007, chrome, 6));
+      if (i < 3) P.push(mkBall(.042, .033, .05, hx, top + .015, hz - .02, i === 1 ? trim : black, 10));
+      else P.push(mkRB(.025, .04, .085, .01, hx, top, hz - .005, chrome, .3));
+    }
+  }
+  P.push(mkBar([CART_RIDERS[0].x, .76, .56], [CART_RIDERS[0].x, .9, .38], .022, black));   // steering column and wheel
+  P.push(mkPart(new THREE.TorusGeometry(.14, .018, 8, 24), black, CART_RIDERS[0].x, .91, .37, -.47));
+  for (const a of [0, 2.1, -2.1]) P.push(mkBar([CART_RIDERS[0].x, .91, .37], [CART_RIDERS[0].x + .13 * Math.sin(a), .91 + .116 * Math.cos(a), .37 - .058 * Math.cos(a)], .01,
+    black, 6));
+  if (riders) for (const [i, R] of CART_RIDERS.entries()) {
+    P.push(...mkSeated({ x: R.x, shirt: R.shirt, cap: R.shirt, pants: CART_PANTS, hands: i ? [.09, .85, .16] : [.12, .95, .33] }));
+  }
+  const geo = mergeParts(P); for (const p of P) p.g.dispose(); return geo;
+}
+// a wheel, its axle along y: a rounded tyre, a dished silver rim with five spokes (so its spin shows)
+function mkCartWheel() {
+  const tyre = [[.135, -.078], [.17, -.092], [.205, -.088], [.226, -.064], [.232, -.02], [.232, .02], [.226, .064], [.205, .088], [.17, .092], [.135, .078], [.135, -.078]];
+  const P = [mkPart(new THREE.LatheGeometry(tyre.map(p => new THREE.Vector2(p[0], p[1])), 32), 0x18181a)];
+  P.push(mkPart(new THREE.CylinderGeometry(.14, .14, .11, 28), 0x6d7075), mkPart(new THREE.TorusGeometry(.128, .014, 8, 28), 0xd5d8dc, 0, .078, 0, Math.PI / 2),
+    mkPart(new THREE.TorusGeometry(.128, .014, 8, 28), 0xd5d8dc, 0, -.078, 0, Math.PI / 2), mkPart(new THREE.CylinderGeometry(.048, .048, .18, 16), 0xc7cbd0));
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * TAU;
+    P.push(mkRB(.1, .165, .032, .012, Math.cos(a) * .082, 0, -Math.sin(a) * .082, 0xc7cbd0, 0, a));
+  }
+  const geo = mergeParts(P); for (const p of P) p.g.dispose(); return geo;
+}
+// an Augusta patron: the four instanced pieces of dressPatrons, each tinted whole (few sides: there can be thousands)
+function mkPatron() {
+  const one = tubes => mkHide(tubes, 7), W = 0xffffff;
+  const legs = one([-1, 1].map(s => mkLimb(W, [s * .085, .82, 0, .088], [s * .09, .45, .01, .062], [s * .092, .09, 0, .05], [s * .092, .03, .04, .062],
+    [s * .092, .025, .13, .02])));
+  const body = one([[[0, .8, 0, .16, .11, W], [0, 1.02, 0, .165, .115, W], [0, 1.27, 0, .22, .13, W], [0, 1.4, 0, .19, .1, W], [0, 1.47, 0, .05, .05, W]],
+    ...[-1, 1].map(s => mkLimb(W, [s * .18, 1.37, 0, .065], [s * .265, 1.24, 0, .052], [s * .285, 1.08, .005, .042]))]);
+  // (the head carries the bare skin: neck, face, forearms and hands)
+  const head = one([[[0, 1.44, 0, .048, .048, W], [0, 1.5, .01, .09, .095, W], [0, 1.58, 0, .112, .118, W], [0, 1.66, -.005, .095, .1, W], [0, 1.7, -.005, .04, .045, W]],
+    ...[-1, 1].map(s => mkLimb(W, [s * .285, 1.09, .005, .037], [s * .29, .94, .025, .03], [s * .29, .87, .04, .033], [s * .29, .82, .045, .016]))]);
+  const cap = mergeParts([mkPart(new THREE.SphereGeometry(1, 10, 4, 0, TAU, 0, Math.PI / 2), W, 0, 1.64, 0, 0, 0, 0, .128, .09, .134),
+    mkPart(new THREE.CylinderGeometry(.11, .11, .016, 10), W, 0, 1.648, .09, .08, 0, 0, 1, 1, .9)]);
+  return { legs, body, head, cap };
+}
+// the grounds crew's machines, the sizes of the Standard ones (rollerGeo, mowerGeo)
+const mkDone = P => { const geo = mergeParts(P); for (const p of P) p.g.dispose(); return geo; };
+// a tyre and hub, its axle along x, resting on the ground at (x, z)
+function mkTyre(x, z, r, w, dk, hub) {
+  const h = w / 2, pts = [[r * .55, -h * .85], [r * .82, -h], [r * .95, -h * .8], [r, -h * .45], [r, h * .45], [r * .95, h * .8], [r * .82, h], [r * .55, h * .85],
+    [r * .55, -h * .85]];
+  const P = [mkPart(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), 24), dk, x, r, z, 0, 0, Math.PI / 2),
+    mkPart(new THREE.CylinderGeometry(r * .58, r * .58, w * .72, 20), hub, x, r, z, 0, 0, Math.PI / 2),
+    mkPart(new THREE.CylinderGeometry(r * .2, r * .2, w * 1.04, 12), 0x9a9da2, x, r, z, 0, 0, Math.PI / 2)];
+  return P;
+}
+function mkRoller() {
+  const red = 0xc93a22, redD = 0xa52e1b, dk = 0x1d1e21, steel = 0x9a9da2, pale = 0xe6e6e2, P = [];
+  for (const x of [-.72, .72]) {
+    P.push(mkPart(new THREE.CylinderGeometry(.118, .118, 1.14, 24), 0x34363a, x, .12, 0, Math.PI / 2));
+    for (const z of [-.58, .58]) P.push(mkPart(new THREE.TorusGeometry(.098, .022, 8, 24), dk, x, .12, z), mkBall(.045, .045, .04, x, .12, z * 1.02, steel, 10));
+    P.push(mkRB(.36, .14, 1.22, .06, x, .29, 0, red), mkRB(.24, .05, 1.06, .022, x, .37, 0, redD));
+    for (const z of [-.6, .6]) P.push(mkRB(.1, .2, .05, .022, x, .2, z, red));
+    P.push(mkBar([x, .36, -.5], [x, .52, -.5], .018, steel, 8), mkBar([x, .36, .5], [x, .52, .5], .018, steel, 8), mkBar([x, .52, -.5], [x, .52, .5], .018, steel, 8));
+  }
+  P.push(mkRB(1.16, .1, .5, .045, 0, .36, -.04, red), mkRB(.56, .05, .34, .022, 0, .42, .36, dk));
+  P.push(mkRB(.36, .28, .34, .07, 0, .55, -.14, redD), mkRB(.46, .1, .4, .048, 0, .73, -.14, pale), mkRB(.46, .42, .1, .048, 0, .96, -.36, pale, -.1));
+  P.push(mkRB(.46, .34, .42, .1, -.48, .62, -.3, dk), mkRB(.34, .12, .32, .055, -.48, .84, -.3, 0x34363a));   // the engine and its tank
+  P.push(mkBall(.05, .03, .05, -.48, .915, -.3, steel, 10), mkBar([-.66, .66, -.44], [-.66, .98, -.5], .032, steel, 10));
+  P.push(mkRB(.22, .66, .16, .065, 0, .72, .43, red), mkBar([0, 1.02, .41], [0, 1.14, .34], .028, dk, 10));
+  P.push(mkPart(new THREE.TorusGeometry(.17, .022, 10, 28), dk, 0, 1.14, .34, -Math.PI / 2 + .45));
+  for (const a of [.3, 2.4, -1.8]) P.push(mkBar([0, 1.14, .34], [.165 * Math.sin(a), 1.14 + .072 * Math.cos(a), .34 + .15 * Math.cos(a)], .012, dk, 6));
+  P.push(...mkSeated({ dy: .12, dz: -.04, shirt: 0x2f5fa8, pants: 0x6d6c52, cap: 0x6f7378, skin: 0xc98f66, hands: [.16, 1.03, .34] }));
+  return mkDone(P);
+}
+// a cutting reel: end discs, a spindle and twisted blades under a curved hood
+function mkReel(P, x, z, wd, body) {
+  const steel = 0xb9bec4, dk = 0x222326, a = wd / 2;
+  P.push(mkBar([x - a, .15, z], [x + a, .15, z], .03, dk, 8));
+  for (const s of [-1, 1]) P.push(mkPart(new THREE.CylinderGeometry(.15, .15, .035, 20), dk, x + s * a, .15, z, 0, 0, Math.PI / 2));
+  for (let i = 0; i < 6; i++) {
+    const pt = k => [x - a + wd * k / 4, .15 + .13 * Math.cos(i / 6 * TAU + k * .32), z + .13 * Math.sin(i / 6 * TAU + k * .32)];
+    for (let k = 0; k < 4; k++) P.push(mkBar(pt(k), pt(k + 1), .011, steel, 5));
+  }
+  P.push(mkRB(wd + .08, .1, .3, .047, x, .33, z - .02, body), mkRB(wd, .06, .06, .028, x, .08, z - .19, dk));
+}
+function mkMower(kind) {
+  if (kind === 'green') return mkRoller();
+  const M = MOWERS[kind], dk = 0x222326, steel = 0x9a9da2, P = [];
+  for (const s of [-1, 1]) {
+    P.push(...mkTyre(s * .55, .45, .3, .22, dk, M.trim));
+    P.push(mkPart(new THREE.TorusGeometry(.355, .04, 10, 24, Math.PI), M.body, s * .53, .3, .45, 0, Math.PI / 2, 0, 1, 1, 3));
+  }
+  P.push(...mkTyre(0, -.75, .22, .18, dk, M.trim));
+  P.push(mkRB(.8, .28, 1.45, .1, 0, .52, -.12, M.body), mkRB(.76, .07, .62, .03, 0, .66, .16, dk));
+  P.push(mkShell([[-.9, .6], [-.3, .6], [-.3, .9], [-.4, .96], [-.7, .97], [-.86, .9], [-.92, .76]], .74, M.body, .08));   // the engine hood
+  P.push(mkRB(.5, .04, .36, .018, 0, .975, -.56, M.trim));
+  for (let i = 0; i < 5; i++) P.push(mkRB(.46, .025, .02, .008, 0, .68 + i * .045, -.918, dk));
+  P.push(mkBar([.26, .9, -.72], [.26, 1.3, -.72], .032, dk, 10), mkBall(.045, .02, .045, .26, 1.31, -.72, steel, 10));
+  for (const s of [-1, 1]) P.push(mkBall(.05, .045, .03, s * .24, .72, -.915, 0xf4f1dc, 10), mkRB(.05, .05, .5, .02, s * .42, .42, .42, dk));
+  P.push(mkRB(.42, .11, .4, .05, 0, .82, -.12, dk), mkRB(.42, .42, .1, .048, 0, 1.03, -.34, dk, -.08));   // the seat
+  P.push(mkBar([0, .66, .46], [0, 1.18, .3], .03, dk, 10), mkPart(new THREE.TorusGeometry(.16, .022, 10, 28), dk, 0, 1.2, .29, -Math.PI / 2 + .35));
+  for (const a of [.3, 2.4, -1.8]) P.push(mkBar([0, 1.2, .29], [.155 * Math.sin(a), 1.2 + .053 * Math.cos(a), .29 + .147 * Math.cos(a)], .011, dk, 6));
+  if (kind === 'fair') {
+    mkReel(P, 0, 1.05, .85, M.body); mkReel(P, -.88, .7, .75, M.body); mkReel(P, .88, .7, .75, M.body);
+    P.push(mkBar([0, .42, .55], [0, .34, 1], .035, dk, 8));
+    for (const s of [-1, 1]) P.push(mkBar([s * .35, .45, .3], [s * .88, .36, .66], .035, dk, 8));
+  } else {   // a wide rotary deck: three cutting domes and anti-scalp rollers
+    P.push(mkRB(2.05, .17, 1, .08, 0, .23, .75, M.body), mkRB(1.7, .07, .66, .032, 0, .34, .75, M.trim));
+    for (const x of [-.66, 0, .66]) P.push(mkBall(.2, .09, .2, x, .36, .75, M.body, 18), mkBall(.06, .04, .06, x, .45, .75, steel, 10));
+    for (const x of [-.95, .95]) P.push(mkPart(new THREE.CylinderGeometry(.08, .08, .08, 14), dk, x, .09, 1.22, 0, 0, Math.PI / 2));
+  }
+  P.push(...mkSeated({ dy: .13, dz: -.03, shirt: M.vest, pants: 0x3c4658, cap: M.trim, skin: 0xd9a178, hands: [.15, 1.09, .3] }));
+  return mkDone(P);
+}
+// Santa in his sleigh (sleighGeo): curved sides on gold runners that curl up in front, the sack and presents behind
+function mkSleigh() {
+  const red = 0xb81f24, dark = 0x7d1418, gold = 0xd9ae3c, white = 0xf4f2ec, skin = 0xe8b591, black = 0x1d1b1c, sack = 0x7a5a34, P = [];
+  const tube = (pts, r, c) => P.push(mkPart(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 48, r, 8), c));
+  const side = [[-1.45, .06], [.75, .06], [1.08, .28], [1.26, .72], [1.3, 1.02], [1.16, 1.14], [1.02, 1.0], [.82, .72], [.35, .56], [-.55, .56], [-1.05, .8], [-1.3, 1.34],
+    [-1.55, 1.44], [-1.66, 1.28], [-1.58, .5]];
+  for (const s of [-1, 1]) {
+    const p = mkShell(side, .13, red, .045);
+    p.m.premultiply(new THREE.Matrix4().makeTranslation(s * .72, 0, 0)); P.push(p);
+    tube(side.slice(3).map(q => [s * .72, q[1] + .012, q[0]]), .034, gold);
+    tube([[s * .66, -.4, -1.75], [s * .66, -.52, -1.3], [s * .66, -.53, 0], [s * .66, -.5, 1.2], [s * .66, -.34, 1.65], [s * .66, -.05, 1.86], [s * .66, .14, 1.7],
+      [s * .66, .02, 1.55]], .048, gold);
+    for (const z of [-1, .7]) P.push(mkBar([s * .66, -.52, z], [s * .7, .1, z], .035, gold, 8));
+  }
+  P.push(mkRB(1.45, .18, 2.3, .07, 0, .13, -.3, dark), mkRB(1.46, .8, .16, .07, 0, .55, .98, red, -.25), mkRB(1.46, 1.1, .18, .08, 0, .74, -1.48, red, .2));
+  P.push(mkBar([-.72, 1.35, -1.6], [.72, 1.35, -1.6], .06, gold, 10), mkBar([-.72, .95, 1.09], [.72, .95, 1.09], .045, gold, 10));
+  // Santa: coat with white trim and a belt, mittened hands out to the reins, the beard, the hat flopping back
+  P.push({ g: mkHide([[[0, .3, -.3, .36, .32, red], [0, .65, -.3, .45, .38, red], [0, .95, -.31, .4, .34, red], [0, 1.15, -.3, .34, .27, red],
+    [0, 1.27, -.28, .16, .15, red]]], 20), c: 0xffffff, smooth: true });
+  P.push(mkPart(new THREE.TorusGeometry(.42, .055, 8, 32), black, 0, .66, -.3, Math.PI / 2, 0, 0, 1.05, .9, 1.2), mkRB(.17, .14, .04, .015, 0, .66, .08, gold),
+    mkRB(.08, .06, .02, .008, 0, .66, .1, black));
+  P.push(mkBar([0, .72, .08], [0, 1.1, .02], .035, white, 8));
+  P.push(mkBall(.21, .22, .21, 0, 1.4, -.26, skin, 18), mkBall(.045, .045, .05, 0, 1.39, -.045, 0xd98a72, 10));
+  for (const s of [-1, 1]) P.push(mkBall(.025, .025, .015, s * .075, 1.46, -.065, black, 8), mkBall(.1, .04, .05, s * .075, 1.33, -.06, white, 10),
+    mkBall(.075, .03, .03, s * .08, 1.515, -.065, white, 8), mkBall(.09, .12, .1, s * .18, 1.34, -.24, white, 10));
+  for (const [x, y, z, r] of [[0, 1.2, -.08, .14], [-.11, 1.25, -.11, .11], [.11, 1.25, -.11, .11], [0, 1.09, -.07, .09], [-.07, 1.13, -.07, .09], [.07, 1.13, -.07, .09]])
+    P.push(mkBall(r, r, r * .7, x, y, z, white, 12));
+  P.push({ g: mkHide([[[0, 1.56, -.27, .2, .2, red], [0, 1.74, -.3, .14, .14, red], [0, 1.9, -.4, .085, .085, red], [0, 1.95, -.56, .05, .05, red],
+    [0, 1.9, -.68, .03, .03, red]]], 16), c: 0xffffff, smooth: true });
+  P.push(mkPart(new THREE.TorusGeometry(.2, .055, 10, 28), white, 0, 1.575, -.265, Math.PI / 2 - .1), mkBall(.085, .085, .085, 0, 1.87, -.72, white, 12));
+  for (const s of [-1, 1]) {
+    P.push({ g: mkHide([mkLimb(red, [s * .3, 1.1, -.29, .14], [s * .46, .94, -.12, .11], [s * .44, .9, .14, .09], [s * .42, .87, .3, .085])], 12), c: 0xffffff,
+      smooth: true });
+    P.push(mkPart(new THREE.TorusGeometry(.075, .032, 8, 20), white, s * .42, .87, .3), mkBall(.085, .08, .11, s * .42, .86, .39, black, 12));
+  }
+  P.push(mkBall(.62, .7, .52, 0, .98, -1.05, sack, 22), mkPart(new THREE.CylinderGeometry(.2, .12, .24, 14), sack, .05, 1.74, -1.1, 0, 0, -.25),
+    mkPart(new THREE.TorusGeometry(.14, .025, 8, 20), gold, .02, 1.66, -1.1, Math.PI / 2, -.25));
+  for (const [w, x, y, z, c, rz, ry] of [[.34, -.42, 1.55, -1.02, 0x1f7a3a, .3, .5], [.3, .42, 1.6, -.9, 0x2a5fc8, -.2, -.4]]) {
+    const q = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, rz)), new THREE.Vector3(1, 1, 1));
+    for (const [bw, bh, bd, col] of [[w, w, w, c], [w * 1.03, w * 1.03, w * .16, gold], [w * .16, w * 1.035, w * 1.035, gold]])
+      P.push({ g: mkRBox(bw, bh, bd, .025), c: col, m: q, smooth: true });
+    for (const s of [-1, 1]) P.push({ g: new THREE.TorusGeometry(w * .14, w * .04, 8, 16), c: gold, smooth: true,
+      m: q.clone().multiply(new THREE.Matrix4().makeRotationZ(s * .6).setPosition(s * w * .13, w * .62, 0)) });
+  }
+  return mkDone(P);
+}
 /* ===== HOOKS ===== */
 HX = {
+  mower: mkMower,
+  sleigh: mkSleigh,
+  cartBody: mkCartBody,
+  cartWheel: mkCartWheel,
+  patron: mkPatron,
   animal: (kind, arg) => MK_ANIMALS[kind](arg),
   init: mkInit,
   weather: mkWeather,

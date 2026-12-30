@@ -5129,7 +5129,8 @@ function cartGeo(riders) {
   const geo = mergeParts(P); for (const p of P) p.g.dispose(); return geo;
 }
 function makeGolfCart(riders, mat) {
-  const k = riders ? 1 : 0; if (!CART_GEO[k]) CART_GEO[k] = cartGeo(riders);
+  const k = riders ? 1 : 0; if (!CART_GEO[k]) CART_GEO[k] = HX ? HX.cartBody(riders) : cartGeo(riders);   // (High's rounded cart and people, gfx/high.js)
+  if (!CART_GEO.wheel && HX) CART_GEO.wheel = HX.cartWheel();
   if (!CART_GEO.wheel) {
     const P = [
       { g: new THREE.CylinderGeometry(.23, .23, .17, 12), c: 0x18181a },
@@ -5139,7 +5140,7 @@ function makeGolfCart(riders, mat) {
     CART_GEO.wheel = mergeParts(P);
     for (const p of P) p.g.dispose();
   }
-  if (!CART_GLASS) CART_GLASS = new THREE.MeshLambertMaterial({ color: 0xbfd8e6, transparent: true, opacity: .35, side: THREE.DoubleSide, depthWrite: false });
+  if (!CART_GLASS) CART_GLASS = new THREE.MeshLambertMaterial({ color: 0xbfd8e6, transparent: true, opacity: HX ? .14 : .35, side: THREE.DoubleSide, depthWrite: false });
   const g = new THREE.Group(), bodyM = new THREE.Mesh(CART_GEO[k], mat); bodyM.castShadow = bodyM.receiveShadow = true; g.add(bodyM);
   const ws = new THREE.Mesh(unitBox, CART_GLASS); ws.scale.set(1.08, .84, .02); ws.position.set(0, 1.3, .66); ws.rotation.x = -.16; g.add(ws);   // the windshield, leaning back
   const wheels = [];
@@ -7525,20 +7526,28 @@ function mergeGeos(geos) {
 // every part (a geometry, a colour, an optional matrix) into one flat-shaded, vertex-coloured geometry: each triangle's corners take its face normal, as
 // computeVertexNormals gives a non-indexed geometry. Written straight into typed arrays (no clone, toNonIndexed or per-part normals pass): building a hole
 // merges thousands of parts (the houses, the Augusta dressing, the props), and this was a large share of the time it takes.
-const _mpA = new THREE.Vector3(), _mpB = new THREE.Vector3(), _mpC = new THREE.Vector3(), _mpN = new THREE.Vector3(), _mpU = new THREE.Vector3();
+const _mpA = new THREE.Vector3(), _mpB = new THREE.Vector3(), _mpC = new THREE.Vector3(), _mpN = new THREE.Vector3(), _mpU = new THREE.Vector3(),
+  _mpM = new THREE.Matrix3();
 function mergeParts(parts) {
   let n = 0; for (const p of parts) n += p.g.index ? p.g.index.count : p.g.attributes.position.count;
   n -= n % 3;
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), K = new Float32Array(n * 3); let o = 0;
   for (const p of parts) {
     const pa = p.g.attributes.position, ix = p.g.index, cnt = ix ? ix.count : pa.count, m = p.m;
+    const na = p.smooth ? p.g.attributes.normal : null, va = p.smooth ? p.g.attributes.color : null;   // (High's rounded parts keep their own normals and colours)
+    if (na && m) _mpM.getNormalMatrix(m);
     if (typeof p.c === 'number') _lc.setHex(p.c); else _lc.setRGB(p.c[0], p.c[1], p.c[2]);
     for (let t = 0; t + 2 < cnt && o < n; t += 3) {
       const a = ix ? ix.getX(t) : t, b = ix ? ix.getX(t + 1) : t + 1, c = ix ? ix.getX(t + 2) : t + 2;
       _mpA.fromBufferAttribute(pa, a); _mpB.fromBufferAttribute(pa, b); _mpC.fromBufferAttribute(pa, c);
       if (m) { _mpA.applyMatrix4(m); _mpB.applyMatrix4(m); _mpC.applyMatrix4(m); }
       _mpN.subVectors(_mpC, _mpB).cross(_mpU.subVectors(_mpA, _mpB)).normalize();
-      for (const v of [_mpA, _mpB, _mpC]) { const k = o * 3; P[k] = v.x; P[k + 1] = v.y; P[k + 2] = v.z; N[k] = _mpN.x; N[k + 1] = _mpN.y; N[k + 2] = _mpN.z; K[k] = _lc.r; K[k + 1] = _lc.g; K[k + 2] = _lc.b; o++; }
+      for (const [v, i] of [[_mpA, a], [_mpB, b], [_mpC, c]]) {
+        const k = o * 3; P[k] = v.x; P[k + 1] = v.y; P[k + 2] = v.z;
+        if (na) { _mpU.fromBufferAttribute(na, i); if (m) _mpU.applyMatrix3(_mpM).normalize(); } else _mpU.copy(_mpN);
+        N[k] = _mpU.x; N[k + 1] = _mpU.y; N[k + 2] = _mpU.z;
+        K[k] = va ? va.getX(i) : _lc.r; K[k + 1] = va ? va.getY(i) : _lc.g; K[k + 2] = va ? va.getZ(i) : _lc.b; o++;
+      }
     }
   }
   const out = new THREE.BufferGeometry();
@@ -8216,6 +8225,7 @@ function rollerGeo() {
   const out = mergeParts(P); for (const q of P) q.g.dispose(); return out;
 }
 function mowerGeo(kind) {
+  if (HX) return HX.mower(kind);   // (High's rounded machines and drivers, gfx/high.js)
   if (kind === 'green') return rollerGeo();
   const M = MOWERS[kind], dk = 0x222326, steel = 0x9a9da2, skin = 0xd9a178, P = [];
   const wheel = (x, z, r, wd) => P.push({ g: new THREE.CylinderGeometry(r, r, wd, 10), c: dk, m: new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(x, r, z) });
@@ -9208,6 +9218,7 @@ function santaOn(now = Date.now()) {
   return (m === 12 && d >= 25) || (m === 1 && d === 1);
 }
 function sleighGeo() {
+  if (HX) return HX.sleigh();   // (High's sleigh and Santa, gfx/high.js)
   const red = 0xb81f24, dark = 0x7d1418, gold = 0xd9ae3c, white = 0xf4f2ec, skin = 0xe8b591, black = 0x1d1b1c, sack = 0x7a5a34;
   const P = [
     lbx(1.5, .2, 2.5, 0, .1, -.2, dark), lbx(.14, .6, 2.5, -.72, .45, -.2, red), lbx(.14, .6, 2.5, .72, .45, -.2, red),

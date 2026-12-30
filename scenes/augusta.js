@@ -902,10 +902,11 @@ function dressPatrons(K, GAL) {
       grp.add(m);
       return m;
     };
-  const legs = mk(new THREE.BoxGeometry(.34, .82, .22).translate(0, .41, 0)),
-    body = mk(new THREE.BoxGeometry(.44, .62, .26).translate(0, 1.13, 0)),
-    head = mk(new THREE.SphereGeometry(.12, 7, 5).translate(0, 1.58, 0)),
-    cap = mk(new THREE.CylinderGeometry(.13, .13, .08, 8).translate(0, 1.7, .02));
+  const HP = HX && HX.patron(),   // (High's rounded figures, gfx/high.js)
+    legs = mk(HP ? HP.legs : new THREE.BoxGeometry(.34, .82, .22).translate(0, .41, 0)),
+    body = mk(HP ? HP.body : new THREE.BoxGeometry(.44, .62, .26).translate(0, 1.13, 0)),
+    head = mk(HP ? HP.head : new THREE.SphereGeometry(.12, 7, 5).translate(0, 1.58, 0)),
+    cap = mk(HP ? HP.cap : new THREE.CylinderGeometry(.13, .13, .08, 8).translate(0, 1.7, .02));
   const chairM = mk(new THREE.BoxGeometry(.5, .45, .48).translate(0, .22, 0)),
     M = new THREE.Matrix4(),
     Q = new THREE.Quaternion(),

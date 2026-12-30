@@ -179,6 +179,7 @@ Hitting things
     of paper fluttering down (silent until the file has loaded). Every time the confetti flies (but silent on the home screens: a Record beaten card there); none with the feathers. The gimme card has no confetti.
   - A ball that hits an animal, the plane or a cart: see each course (rustle for deer and birds, a yelp for a coyote, a moo for a cow, gobble for a turkey, squeak for a gopher, squirrel or the
   - With Graphics: High every animal (deer, elk, turkeys, squirrels, birds, coyotes, the bear, cows, prairie dogs, the gopher, reindeer) is drawn with smooth, shaded bodies; Standard keeps the blocky ones.
+  - With Graphics: High the golf carts are rounded (curved bodywork, fenders, lamps, spoked wheels, golf bags with clubs), the grounds crew's mowers and roller and Santa's sleigh are rounded and detailed too, and the people in carts, the crew's drivers, Santa and Augusta's patrons are jointed, rounded figures; Standard keeps the blocky ones.
     hot dog, thunk for the plane, the paraglider and a golf cart).
 Interface
   - A short 700 Hz blip on button presses in a round or practice (never on the home screens): Practice, opening a sheet, changing club or aim range, changing course, the Play Hole tap that ends
