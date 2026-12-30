@@ -11,7 +11,7 @@ unmarks a course. This is a note for whoever works on the courses; the game does
 | Woodbine Bend | `woodbine` | **FINAL** | 2026-12-26 | 2026-12-26 | |
 | Eagle Ridge South | `eagle_south` | **FINAL** | 2026-12-26 | 2026-12-26 | |
 | Eagle Ridge North | `eagle_north` | **FINAL** | 2026-12-26 | 2026-12-26 | |
-| Legends at Memphis National | `legends` | open | | 2026-12-04 | |
+| Legends at Memphis National | `legends` | **FINAL** | 2026-12-29 | 2026-12-29 | |
 | Maxwelton Braes | `maxwelton` | **FINAL** | 2026-12-26 | 2026-12-23 | |
 | Augusta National | `augusta` | **FINAL** | 2026-12-28 | 2026-12-28 | |
 | Stonehenge | `stonehenge` | open | | 2026-11-24 | |

@@ -727,8 +727,301 @@ function mkPine(seed, near) {
   g.userData.ghost = mkGhost(new THREE.SphereGeometry(1, 24, 16), 0.85, 0.85, 0.8);
   return g;
 }
+/* ===== ANIMALS ===== */
+// The High animals: smooth tapered bodies with shaded coats in place of the boxes and balls, on the same pivots as the Standard ones, so the
+// walking, grazing and hit boxes are untouched. A part is a tube through stations [x, y, z, half width, half depth, colour, belly colour, back colour].
+function mkHide(tubes, segs = 14) {
+  const P = [], N = [], K = [], X = new THREE.Vector3(1, 0, 0), t = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Color(),
+    d = new THREE.Color();
+  for (const st of tubes) {
+    const V = st.map(s => new THREE.Vector3(s[0], s[1], s[2]));
+    const rings = st.map((s, i) => {
+      t.subVectors(V[Math.min(i + 1, st.length - 1)], V[Math.max(i - 1, 0)]).normalize();
+      a.copy(X).addScaledVector(t, -t.x).normalize(); b.crossVectors(t, a).normalize();
+      if (b.y < -.01 || (Math.abs(b.y) <= .01 && b.z < 0)) b.negate();   // (b points up, or forward on an upright part)
+      return Array.from({ length: segs + 1 }, (_, k) => {
+        const th = k / segs * TAU, cs = Math.cos(th), sn = Math.sin(th);
+        const p = V[i].clone().addScaledVector(a, cs * s[3]).addScaledVector(b, sn * s[4]);
+        const n = a.clone().multiplyScalar(cs / Math.max(s[3], .004)).addScaledVector(b, sn / Math.max(s[4], .004)).normalize();
+        if (Array.isArray(s[5])) c.setRGB(...s[5]); else c.setHex(s[5]);   // (birds: plain numbers, tinted per bird)
+        if (s[6] != null) c.lerp(d.setHex(s[6]), smooth(.35, .85, -sn));
+        if (s[7] != null) c.lerp(d.setHex(s[7]), smooth(.55, 1, sn));   // a darker back
+        return { p, n, k: [c.r, c.g, c.b] };
+      });
+    });
+    const put = v => { P.push(v.p.x, v.p.y, v.p.z); N.push(v.n.x, v.n.y, v.n.z); K.push(...v.k); };
+    const tri = (u, v, w) => {   // wound to face out
+      const f = new THREE.Vector3().subVectors(v.p, u.p).cross(new THREE.Vector3().subVectors(w.p, u.p));
+      put(u); if (f.dot(u.n) + f.dot(v.n) + f.dot(w.n) < 0) { put(w); put(v); } else { put(v); put(w); }
+    };
+    for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < segs; k++) {
+      const u = rings[i][k], v = rings[i][k + 1], w = rings[i + 1][k], z = rings[i + 1][k + 1];
+      tri(u, v, w); tri(v, z, w);
+    }
+    for (const [i, sg] of [[0, -1], [rings.length - 1, 1]]) {   // the ends closed
+      const n = new THREE.Vector3().subVectors(V[i], V[i - sg]).normalize(), mid = { p: V[i], n, k: rings[i][0].k };
+      for (let k = 0; k < segs; k++) tri(mid, { ...rings[i][k], n }, { ...rings[i][k + 1], n });
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3));
+  return g;
+}
+// a rounded lump (an ellipsoid sx, sy, sz at x, y, z) and a limb through points [x, y, z, radius], as tubes
+const mkLump = (x, y, z, sx, sy, sz, c, belly, back) => [-1, -.87, -.55, 0, .55, .87, 1].map(u => { const k = Math.max(.06, Math.sqrt(1 - u * u)); return [x, y,
+  z + u * sz, sx * k, sy * k, c, belly, back]; });
+const mkLimb = (c, ...pts) => pts.map(p => [p[0], p[1], p[2], p[3], p[3], p[4] == null ? c : p[4]]);
+const mkEye = (x, y, z, r) => mkLump(x, y, z, r, r, r, 0x0b0908);
+function mkDeer(kind) {
+  const fawn = kind === 'fawn', buck = kind === 'buck';
+  const coat = fawn ? 0xa06c3e : buck ? 0x7a5638 : 0x8a6440, top = fawn ? 0x8a5a32 : 0x6b4a30, pale = 0xe9dfcc, dark = 0x4a3422, hoof = 0x1d1815, horn = 0xcab28a;
+  const girth = buck ? 1.07 : fawn ? .9 : 1;
+  const barrel = [   // rump to brisket
+    [0, 1.0, -.66, .05, .07, coat], [0, .99, -.6, .15, .17, coat, pale], [0, .98, -.46, .2, .235, coat, pale], [0, .95, -.26, .19, .225, coat, pale],
+      [0, .935, -.02, .18, .215, coat, pale],
+    [0, .945, .2, .195, .245, coat, pale], [0, .97, .38, .19, .265, coat, pale], [0, .99, .52, .14, .21, coat, coat], [0, 1.02, .61, .05, .08, coat]
+  ].map(s => [s[0], s[1], s[2], s[3] * girth, s[4], s[5], s[6], top]);
+  const tubes = [barrel];
+  if (fawn) for (let k = 0; k < 18; k++) {   // two broken rows of spots each side of the spine
+    const sd = k % 2 ? 1 : -1, z = -.46 + (k >> 1) * .1 + (k % 3) * .015, y = 1.13 - (k % 4) * .018;
+    tubes.push([[sd * (.11 + (k % 4) * .012), y - .012, z, .012, .012, pale], [sd * (.125 + (k % 4) * .012), y, z + .015, .024, .02, pale],
+      [sd * (.11 + (k % 4) * .012), y + .01, z + .03, .01, .01, pale]]);
+  }
+  const body = mkHide(tubes, 18);
+  // neck and head, from the pivot at the top of the chest
+  const hp = [
+    [[0, -.08, -.08, .12 * girth, .15, coat], [0, .08, .02, .095 * girth, .12, coat, pale], [0, .24, .09, .072 * girth, .085, coat, pale],
+      [0, .37, .15, .062 * girth, .072, coat, pale], [0, .44, .18, .065, .07, coat]],
+    // skull to muzzle
+    [[0, .46, .1, .04, .05, coat], [0, .47, .17, .082, .085, coat], [0, .455, .27, .078, .078, coat, pale], [0, .425, .35, .05, .055, coat, pale],
+      [0, .405, .43, .037, .04, coat, pale], [0, .4, .47, .034, .034, pale],
+      [0, .4, .5, .028, .028, hoof], [0, .398, .515, .008, .008, hoof]]
+  ];
+  for (const sd of [-1, 1]) {
+    hp.push([[sd * .066, .475, .27, .006, .006, hoof], [sd * .074, .475, .285, .017, .017, hoof], [sd * .066, .475, .3, .006, .006, hoof]]);   // eye
+    // the ear: a cupped leaf out and up, pale inside
+    hp.push([[sd * .055, .52, .16, .018, .018, coat], [sd * .11, .585, .15, .048, .016, coat, pale], [sd * .16, .64, .14, .042, .013, coat, pale],
+      [sd * .2, .69, .13, .006, .006, dark]]);
+    if (buck) {   // a beam out, up and forward, with three tines
+      hp.push([[sd * .045, .53, .2, .018, .018, dark], [sd * .12, .66, .17, .016, .016, horn], [sd * .2, .77, .2, .014, .014, horn],
+        [sd * .22, .83, .3, .012, .012, horn], [sd * .17, .86, .42, .004, .004, horn]]);
+      for (const [x, y, z, h] of [[.09, .61, .19, .12], [.18, .75, .19, .18], [.22, .83, .29, .13]])
+        hp.push([[sd * x, y, z, .011, .011, horn], [sd * (x + .005), y + h * .6, z + .01, .008, .008, horn], [sd * x, y + h, z + .03, .002, .002, horn]]);
+    }
+  }
+  const head = mkHide(hp);
+  // legs hang from their pivots, 0.8 m to the ground; the hind one has its hock
+  const foot = z => [[0, -.73, z, .024, .028, dark], [0, -.755, z + .012, .03, .036, hoof], [0, -.8, z + .022, .034, .044, hoof]];
+  const leg = mkHide([[[0, .1, 0, .04, .06, coat], [0, -.04, .005, .058, .085, coat], [0, -.2, .01, .036, .05, coat], [0, -.36, .012, .026, .032, coat],
+    [0, -.41, .022, .029, .036, coat], [0, -.47, .012, .019, .022, dark], ...foot(.005)]], 10);
+  const legB = mkHide([[[0, .14, .02, .05, .08, coat], [0, -.02, .03, .07, .13, coat], [0, -.18, .02, .046, .082, coat], [0, -.33, -.04, .028, .045, coat],
+    [0, -.42, -.065, .027, .04, coat], [0, -.53, -.045, .018, .024, dark], ...foot(-.012)]], 10);
+  const tail = mkHide([[[0, .02, .03, .045, .03, coat], [0, -.06, -.02, .065, .032, coat, pale], [0, -.16, -.035, .052, .026, coat, pale],
+    [0, -.23, -.04, .008, .008, pale]]], 10);
+  return { body, head, leg, legB, tail };
+}
+function mkElk(kind) {
+  const bull = kind === 'bull-elk', coat = 0xa07b52, dark = bull ? 0x3f2b1e : 0x4f372a, pale = 0xdcc9a4, hoof = 0x241d18, horn = 0xd9c8a2;
+  const body = mkHide([[
+    [0, 1.0, -.68, .06, .08, pale], [0, .99, -.6, .17, .19, pale], [0, .98, -.46, .21, .25, coat, 0xc4ab82], [0, .95, -.26, .2, .24, coat, 0xc4ab82],
+      [0, .935, -.02, .19, .23, coat, 0xc4ab82],
+    [0, .945, .2, .2, .26, coat, 0xc4ab82, 0x8a6844], [0, .975, .38, .2, .285, coat, dark, 0x8a6844], [0, 1.0, .53, .15, .23, dark], [0, 1.03, .63, .05, .08, dark]
+  ]], 18);
+  const hp = [
+    [[0, -.1, -.08, .13, .17, dark], [0, .08, .03, .11, .15, dark], [0, .25, .1, .085, .12, dark], [0, .39, .16, .072, .095, dark], [0, .46, .19, .07, .08, dark]],
+    [[0, .47, .1, .04, .05, dark], [0, .48, .18, .09, .095, dark], [0, .465, .29, .085, .085, 0x6a4c36, pale], [0, .435, .38, .058, .062, 0x6a4c36, pale],
+      [0, .415, .47, .045, .048, 0x6a4c36],
+      [0, .42, .53, .033, .033, hoof], [0, .42, .55, .008, .008, hoof]]
+  ];
+  for (const sd of [-1, 1]) {
+    hp.push(mkEye(sd * .08, .495, .3, .018), [[sd * .065, .54, .18, .02, .02, dark], [sd * .13, .57, .17, .052, .017, dark, pale],
+      [sd * .2, .6, .16, .04, .012, dark, pale], [sd * .25, .62, .15, .006, .006, dark]]);
+    if (bull) {   // the rack: a beam sweeping up and back with five tines
+      const beam = [[.05, .55, .2], [.11, .75, .17], [.17, .93, .11], [.22, 1.08, 0], [.25, 1.17, -.14]];
+      hp.push(beam.map((p, i) => [sd * p[0], p[1], p[2], .026 - i * .0045, .026 - i * .0045, horn]));
+      for (const [x, y, z, len] of [[.08, .66, .19, .26], [.11, .76, .17, .24], [.16, .9, .12, .26], [.21, 1.05, .03, .3], [.24, 1.13, -.09, .18]])
+        hp.push([[sd * x, y, z, .014, .014, horn], [sd * (x + .03), y + len * .45, z + len * .35, .01, .01, horn],
+          [sd * (x + .02), y + len * .9, z + len * .38, .002, .002, horn]]);
+    }
+  }
+  const foot = z => [[0, -.73, z, .028, .032, dark], [0, -.755, z + .012, .036, .042, hoof], [0, -.8, z + .024, .042, .05, hoof]];
+  const leg = mkHide([[[0, .1, 0, .048, .075, dark], [0, -.05, .005, .068, .1, dark], [0, -.22, .01, .042, .06, dark], [0, -.37, .012, .031, .038, dark],
+    [0, -.42, .022, .035, .043, dark], [0, -.49, .012, .023, .027, dark], ...foot(.005)]], 10);
+  const legB = mkHide([[[0, .14, .02, .06, .095, coat], [0, -.02, .03, .082, .15, coat], [0, -.18, .02, .055, .095, dark], [0, -.33, -.035, .034, .052, dark],
+    [0, -.42, -.06, .032, .046, dark], [0, -.53, -.04, .022, .029, dark], ...foot(-.012)]], 10);
+  return { body, head: mkHide(hp), leg, legB, tail: mkHide([[[0, .03, .02, .03, .02, coat], [0, -.05, -.01, .045, .025, pale], [0, -.12, -.02, .008, .008, pale]]], 8) };
+}
+function mkTurkey(tom) {
+  const dk = tom ? 0x3d2a1b : 0x5a4330, wing = tom ? 0x2c1e14 : 0x45331f, tip = tom ? 0xb98a52 : 0x8a6c47, skin = tom ? 0x7d9bc4 : 0x9fa7b0, legC = 0xb98f87,
+    front = tom ? 0x4a3322 : 0x6a523c;
+  const body = [[[0, .53, -.42, .04, .04, dk], [0, .52, -.3, .17, .15, dk], [0, .47, -.08, .255, .23, dk, front], [0, .46, .12, .25, .235, dk, front],
+    [0, .44, .3, .17, .18, front], [0, .43, .42, .04, .05, front]]];
+  for (const sd of [-1, 1]) body.push(   // a folded wing and its barred tips
+    [[sd * .2, .54, .2, .03, .05, wing], [sd * .25, .52, .02, .035, .12, wing], [sd * .23, .49, -.2, .03, .1, wing], [sd * .17, .47, -.36, .006, .02, wing]],
+    [[sd * .245, .45, .04, .008, .012, tip], [sd * .262, .445, -.1, .01, .032, tip], [sd * .22, .445, -.27, .008, .022, tip], [sd * .18, .45, -.35, .004, .004, wing]]);
+  const feather = (a, len, y0, z0, lean, c, end) => {   // one tail feather: a flat leaf out from the root at angle a from upright
+    const at = t => [Math.sin(a) * len * t, y0 + Math.cos(a) * len * t * Math.cos(lean), z0 - len * t * Math.sin(lean)];
+    return [[...at(0), .018, .006, c], [...at(.45), .052, .006, c], [...at(.82), .062, .005, c], [...at(.9), .055, .004, end], [...at(1), .02, .003, end]];
+  };
+  if (tom) {
+    for (let k = -6; k <= 6; k++) body.push(feather(k * .2, .62 - Math.abs(k) * .006, .5, -.36, .35 + (k % 2) * .03, k % 2 ? 0x6a4a2c : 0x4a3220, 0xd9c9a6));
+    body.push(mkLimb(0x1c1410, [0, .43, .37, .02], [0, .33, .42, .016], [0, .24, .43, .006]));   // the beard
+  } else for (let k = -2; k <= 2; k++) body.push([[k * .03, .52, -.34, .03, .012, dk], [k * .07, .5, -.52, .05, .01, k % 2 ? 0x6a5236 : 0x543f2b],
+    [k * .1, .46, -.7, .02, .004, tip]]);
+  const head = [mkLimb(skin, [0, -.02, -.01, .08, dk], [0, .08, .02, .045], [0, .2, .08, .035], [0, .28, .11, .042]), mkLump(0, .32, .14, .06, .06, .085, skin),
+    mkLimb(0xd8c9a0, [0, .315, .2, .028], [0, .3, .25, .012], [0, .29, .275, .003]), mkLimb(0xc8302a, [0, .29, .19, .014], [0, .23, .16, .022], [0, .18, .14, .007]),
+    mkEye(-.05, .34, .17, .012), mkEye(.05, .34, .17, .012)];
+  if (tom) head.push(mkLump(0, .39, .14, .028, .035, .03, 0xc8302a));
+  const toe = x => mkLimb(legC, [0, -.31, .0, .02], [x * .6, -.322, .06, .016], [x, -.328, .12, .005]);
+  const leg = [mkLimb(legC, [0, .06, -.01, .06, dk], [0, -.08, 0, .033, dk], [0, -.17, .01, .02], [0, -.31, 0, .019]), toe(0), toe(.075), toe(-.075)];
+  return { body: mkHide(body, 14), head: mkHide(head, 10), leg: mkHide(leg, 8) };
+}
+function mkCoyote() {
+  const gray = 0x9aa0a8, dark = 0x5a5f66, pale = 0xf2f2ee, tan = 0xa9a79f, black = 0x1f1c1a;
+  const body = [[[0, .57, -.45, .03, .04, gray], [0, .57, -.37, .1, .12, gray, pale, dark], [0, .555, -.2, .12, .14, gray, pale, dark],
+    [0, .55, 0, .115, .135, gray, pale, dark], [0, .555, .2, .135, .165, gray, pale, dark],
+    [0, .56, .36, .12, .15, gray, pale], [0, .55, .46, .05, .07, pale]]];
+  const head = [mkLimb(gray, [0, -.05, -.03, .09], [0, .08, .08, .065], [0, .19, .17, .058]), mkLump(0, .235, .2, .09, .082, .11, gray, pale),
+    [[0, .215, .25, .058, .05, tan, pale], [0, .185, .34, .036, .034, tan, pale], [0, .18, .43, .026, .025, tan, pale], [0, .185, .465, .019, .018, black],
+      [0, .185, .48, .005, .005, black]]];
+  for (const sd of [-1, 1]) head.push([[sd * .05, .29, .17, .034, .016, gray], [sd * .065, .36, .17, .03, .012, gray, pale], [sd * .082, .43, .165, .004, .004, dark]],
+    mkEye(sd * .058, .265, .285, .015));
+  const leg = [mkLimb(gray, [0, .06, 0, .045], [0, -.08, .004, .042], [0, -.24, 0, .025, tan], [0, -.29, .008, .025, tan], [0, -.49, .012, .018, tan],
+    [0, -.53, .028, .026, black], [0, -.55, .06, .016, black])];
+  const tail = [mkLimb(gray, [0, .02, .03, .035], [0, -.03, -.14, .06], [0, -.06, -.3, .078], [0, -.07, -.45, .065], [0, -.07, -.56, .045, black],
+    [0, -.07, -.63, .006, black])];
+  return { body: mkHide(body, 16), head: mkHide(head, 12), leg: mkHide(leg, 8), tail: mkHide(tail, 10) };
+}
+function mkBear() {
+  const c0 = 0x241d17, c1 = 0x1b1511, c2 = 0x2f261f, c3 = 0x120e0b, tan = 0x8f6e47, tanD = 0x6c5034, claw = 0xb9b09e, nose = 0x0a0908;
+  const body = [[[0, .62, -.8, .06, .07, c1], [0, .63, -.66, .25, .25, c1, c3], [0, .62, -.45, .33, .31, c1, c3, c0], [0, .59, -.18, .3, .29, c0, c3, c2],
+    [0, .61, .06, .29, .3, c0, c3, c2], [0, .69, .26, .29, .31, c2, c3],
+    [0, .63, .45, .24, .27, c0, c3], [0, .58, .58, .12, .15, c0], [0, .57, .63, .03, .04, c0]], mkLump(0, .68, -.79, .055, .06, .05, c1)];
+  const head = [[[0, .02, -.1, .14, .15, c0], [0, 0, .03, .2, .2, c0], [0, -.005, .15, .19, .185, c0], [0, -.005, .26, .14, .135, c1],
+    [0, -.04, .34, .086, .08, tan, tanD], [0, -.045, .43, .066, .058, tan, tanD],
+    [0, -.035, .49, .046, .038, nose], [0, -.035, .52, .012, .01, nose]]];
+  for (const sd of [-1, 1]) head.push(mkLump(sd * .13, .15, .16, .062, .068, .03, c2), mkLump(sd * .128, .148, .182, .034, .04, .016, tanD), mkEye(sd * .092, .045, .33,
+    .019));
+  const leg = hind => {
+    // a thick upper leg that swells into the shoulder or haunch and tapers to the paw: [y, z, half width, half depth, colour]
+    const w = hind ? 1.2 : 1, z0 = hind ? -.02 : 0, up = hind ? c2 : c0;
+    const run = hind
+      ? [[.14, -.04, .11, .15, up], [.02, -.04, .14, .2, up], [-.12, -.02, .125, .17, up], [-.26, .015, .095, .11, c1], [-.38, .01, .08, .088, c1], [-.46, .03, .083, .095, c3]]
+      : [[.2, -.02, .08, .11, up], [.08, -.01, .125, .165, up], [-.08, 0, .12, .15, up], [-.24, .005, .094, .11, c1], [-.38, .012, .076, .086, c1], [-.46, .03, .08, .092, c3]];
+    const parts = [run.map(q => [0, q[0], q[1] + z0 * .5, q[2], q[3], q[4]])];
+    parts.push([[0, -.455, -.03, .05 * w, .04, c3], [0, -.462, .08, .082 * w, .046, c3], [0, -.47, hind ? .2 : .17, .072 * w, .032, c3],
+      [0, -.475, hind ? .23 : .2, .03, .012, c3]]);
+    for (let k = 0; k < 4; k++) { const x = (k - 1.5) * .032, z = hind ? .2 : .17; parts.push(mkLimb(claw, [x, -.47, z, .009], [x, -.478, z + .055, .006],
+      [x, -.495, z + .08, .001])); }
+    return mkHide(parts, 12);
+  };
+  return { body: mkHide(body, 20), head: mkHide(head, 16), fleg: leg(false), hleg: leg(true) };
+}
+function mkSquirrel(fox) {
+  const fur = fox ? 0x9a6238 : 0x7f7c76, pale = fox ? 0xd9a06a : 0xe2ddd2, dark = 0x2a2420;
+  const body = [[[0, .095, -.14, .012, .014, fur], [0, .09, -.09, .058, .062, fur, pale], [0, .095, 0, .062, .066, fur, pale], [0, .12, .08, .048, .056, fur, pale],
+    [0, .15, .11, .034, .038, fur, pale]],
+    mkLump(0, .17, .135, .047, .047, .06, fur, pale), mkLimb(dark, [0, .162, .18, .016], [0, .16, .2, .004])];
+  for (const sd of [-1, 1]) body.push(mkLimb(fur, [sd * .028, .2, .115, .016], [sd * .034, .235, .11, .009],
+    [sd * .036, .255, .108, .001]), mkEye(sd * .036, .182, .165, .01),
+    mkLimb(fur, [sd * .035, .09, .06, .022], [sd * .042, .02, .085, .012],
+      [sd * .042, .008, .11, .008]), mkLump(sd * .05, .065, -.06, .032, .052, .062, fur), mkLimb(fur, [sd * .05, .03, -.06, .018], [sd * .05, .008, 0, .01]));
+  const tail = [[[0, .01, .02, .016, .016, fur], [0, .03, -.06, .045, .048, fur, pale], [0, .09, -.11, .062, .06, fur, pale], [0, .16, -.11, .068, .064, fur, pale],
+    [0, .22, -.075, .056, .052, fur, pale], [0, .245, -.02, .034, .032, pale], [0, .24, .015, .004, .004, pale]]];
+  return { body: mkHide(body, 10), tail: mkHide(tail, 12) };
+}
+function mkBirdParts() {
+  const bk = [.62, .62, .66], nk = [.55, .55, .6], under = [.9, .9, .92], tl = [.35, .35, .38], beak = [1, .71, .23];
+  const body = mkHide([[[0, .005, -.19, .02, .012, bk], [0, 0, -.11, .072, .062, bk, under], [0, 0, .02, .1, .09, bk, under], [0, .02, .12, .072, .07, bk, under],
+    [0, .055, .18, .05, .05, nk], [0, .062, .23, .057, .057, nk], [0, .056, .28, .026, .026, nk]],
+    [[0, .055, .275, .017, .014, beak], [0, .05, .33, .002, .002, beak]], [[0, .005, -.16, .03, .012, tl], [0, 0, -.27, .058, .008, tl], [0, 0, -.36, .07, .004, tl]],
+      mkLump(-.042, .08, .245, .009, .009, .009, [.02, .02, .02]), mkLump(.042, .08, .245, .009, .009, .009, [.02, .02, .02])], 8);
+  // the wing: a rounded leading edge and fingered flight feathers at the tip
+  const lead = [[0, .11], [.18, .13], [.36, .09], [.52, .03], [.62, -.05]], trail = [[0, -.13], [.18, -.14], [.3, -.11], [.34, -.15], [.42, -.09], [.47, -.13],
+    [.53, -.08], [.6, -.11]];
+  const out = [...lead, ...trail.slice().reverse()], P = [], K = [], shade = x => { const t = clamp(x / .62, 0, 1); return [.7 - .4 * t, .7 - .4 * t, .74 - .4 * t]; };
+  for (const f of THREE.ShapeUtils.triangulateShape(out.map(q => new THREE.Vector2(q[0],
+    q[1])), [])) for (const i of f) { const [x, z] = out[i]; P.push(x, .03 * Math.sin(Math.PI * clamp(x / .62, 0, 1)), z); K.push(...shade(x)); }
+  const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); wing.setAttribute('color',
+    new THREE.Float32BufferAttribute(K, 3)); wing.computeVertexNormals();
+  return { body, wing };
+}
+function mkCow(coat) {
+  const base = coat === 'brown' ? 0x6e4527 : coat === 'black' ? 0x211f1e : 0xf3f1ea, pale = 0xe9c9c0, dark = 0x1e1c1b, horn = 0xe8e0c8, holstein = coat === 'holstein';
+  const barrel = [[0, 1.14, -1.02, .06, .08, base], [0, 1.12, -.92, .3, .33, base], [0, 1.07, -.64, .41, .41, base], [0, 1.0, -.25, .42, .46, base],
+    [0, 1.0, .15, .41, .45, base], [0, 1.08, .55, .39, .42, base], [0, 1.12, .85, .28, .33, base], [0, 1.15, .98, .08, .1, base]];
+  if (coat === 'brown') barrel.forEach(s => (s[6] = 0x8c5c36));
+  const fine = barrel.flatMap((s, i) => (i + 1 < barrel.length ? [0, .25, .5, .75].map(t => s.map((v, k) => (k < 5 ? lerp(v, barrel[i + 1][k], t) : v))) : [s]));
+  const bp = [holstein ? fine : barrel, mkLump(0, .63, -.45, .17, .13, .19, pale)];
+  for (const sd of [-1, 1]) bp.push(mkLimb(pale, [sd * .07, .58, -.4, .03], [sd * .08, .5, -.38, .018]));
+  const body = mkHide(bp, holstein ? 48 : 24);
+  if (holstein) {   // the black patches, painted onto the hide
+    const p = body.attributes.position, k = body.attributes.color, spots = [[.4, 1.2, .15, .34], [-.38, 1.12, -.5, .34], [.34, .92, .55, .28], [-.42, 1.0, .12, .2],
+      [0, 1.45, -.1, .26], [-.3, 1.35, .7, .24], [.3, 1.3, -.75, .25]], c = new THREE.Color(dark);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), wob = .05 * Math.sin(x * 17 + z * 11) * Math.sin(y * 13 - z * 7);
+      if (y > .75 && spots.some(q => Math.hypot(x - q[0], y - q[1], z - q[2]) < q[3] + wob)) k.setXYZ(i, c.r, c.g, c.b);
+    }
+  }
+  const face = holstein ? dark : base;
+  const hp = [mkLimb(base, [0, -.1, -.08, .24], [0, .04, .18, .17], [0, .02, .42, .14]), [[0, 0, .34, .09, .09, face], [0, -.03, .45, .16, .16, face],
+    [0, -.12, .6, .13, .14, face], [0, -.19, .74, .11, .09, face], [0, -.2, .8, .115, .085, pale], [0, -.21, .875, .07, .05, pale]]];
+  for (const sd of [-1, 1]) hp.push([[sd * .11, .06, .44, .04, .03, base], [sd * .24, .1, .44, .085, .03, base, pale], [sd * .36, .08, .44, .012, .008, base]],
+    mkLimb(horn, [sd * .09, .12, .41, .032], [sd * .17, .19, .41, .022],
+      [sd * .19, .26, .45, .004]), mkEye(sd * .135, -.02, .58, .024), mkEye(sd * .06, -.2, .865, .014));
+  const sock = holstein ? 0xf3f1ea : base;
+  const leg = [mkLimb(base, [0, .12, 0, .1], [0, -.14, 0, .105], [0, -.42, .005, .066], [0, -.52, .015, .068, sock], [0, -.86, .005, .048, sock],
+    [0, -.95, .012, .062, sock], [0, -.96, .014, .07, dark], [0, -1.03, .025, .082, dark])];
+  const tail = [mkLimb(base, [0, .03, .04, .04], [0, -.35, -.02, .028], [0, -.66, -.02, .022]), mkLimb(coat === 'brown' ? 0x3a2412 : dark, [0, -.62, -.02, .03],
+    [0, -.76, -.02, .085], [0, -.95, -.02, .01])];
+  return { body, head: mkHide(hp, 14), leg: mkHide(leg, 10), tail: mkHide(tail, 8) };
+}
+function mkPdog() {
+  const fur = 0xb99a6b, belly = 0xe2d2ac, dark = 0x2a2118;
+  const body = [[[0, 0, 0, .05, .05, fur], [0, .05, 0, .072, .07, fur, belly], [0, .13, .005, .068, .062, fur, belly], [0, .2, .01, .052, .048, fur, belly],
+    [0, .26, .015, .035, .034, fur]]];
+  // (the tube runs upward, so its front is the belly side of the ellipse: the pale bib is a lump of its own)
+  body.push(mkLump(0, .12, .045, .045, .085, .03, belly));
+  for (const sd of [-1, 1]) body.push(mkLump(sd * .035, .015, .035, .03, .02, .05, fur), mkLimb(fur, [sd * .05, .19, .03, .02], [sd * .055, .15, .07, .012],
+    [sd * .035, .13, .09, .009]));
+  const head = [mkLump(0, 0, .01, .056, .052, .062, fur, belly), mkLump(0, -.015, .058, .032, .027, .038, belly), mkLump(0, -.003, .097, .012, .01, .01, dark)];
+  for (const sd of [-1, 1]) head.push(mkEye(sd * .037, .016, .05, .012), mkLump(sd * .043, .05, -.005, .015, .018, .009, fur));
+  return { body: mkHide(body, 10), head: mkHide(head, 10), tail: mkHide([mkLimb(fur, [0, 0, .01, .012], [0, 0, -.06, .018], [0, 0, -.1, .018, dark],
+    [0, 0, -.135, .003, dark])], 8) };
+}
+function mkGopher() {
+  const brown = 0x8a6238, cream = 0xc9a672, dark = 0x6e4c2b;
+  const mound = mkHide([mkLump(0, -.02, 0, .82, .15, .82, 0x7d5c3b), mkLump(0, .12, 0, .44, .05, .44, 0x1d140d)], 20);
+  const body = [mkLump(0, .3, 0, .2, .32, .18, brown), mkLump(0, .28, .09, .14, .22, .1, cream)];
+  for (const sd of [-1, 1]) body.push(mkLimb(dark, [sd * .17, .43, .04, .055], [sd * .2, .3, .13, .04],
+    [sd * .17, .21, .17, .035]), mkLump(sd * .17, .2, .18, .05, .035, .055, cream));
+  const head = [mkLump(0, 0, 0, .15, .14, .16, brown), mkLump(-.045, -.035, .12, .06, .055, .08, cream), mkLump(.045, -.035, .12, .06, .055, .08, cream), mkLump(0, .005,
+    .215, .03, .025, .024, 0x2a1a14)];
+  for (const sd of [-1, 1]) head.push([[sd * .019, -.07, .212, .016, .006, 0xfdfbf0], [sd * .019, -.13, .212, .015, .006, 0xfdfbf0]],
+    mkEye(sd * .07, .045, .14, .022), mkLump(sd * .115, .12, -.01, .042, .05, .022, dark));
+  return { mound, body: mkHide(body, 16), head: mkHide(head, 12) };
+}
+function mkReindeer(nose) {
+  const fur = 0x8a5a34, tan = 0xb98c5e, horn = 0xd8c39a, black = 0x1d1b1c, r = nose ? .11 : .05;
+  const P = [[[0, .02, -.76, .06, .08, tan], [0, .02, -.6, .24, .27, fur, tan], [0, 0, -.25, .29, .32, fur, tan], [0, 0, .2, .3, .34, fur, tan],
+    [0, .03, .55, .23, .28, fur, tan], [0, .06, .72, .08, .1, fur]],
+    mkLimb(fur, [0, .08, .45, .17], [0, .36, .63, .12], [0, .6, .78, .11]), [[0, .66, .7, .09, .09, fur], [0, .66, .86, .17, .18, fur],
+      [0, .62, 1.02, .12, .12, fur, tan], [0, .6, 1.16, .075, .075, tan], [0, .61, 1.22, .03, .03, tan]],
+    mkLump(0, .63, 1.22, r, r, r, nose ? 0xff2a1a : black), mkLimb(0xb81f24, [0, .24, .5, .17], [0, .3, .6, .17])];
+  for (const sd of [-1, 1]) P.push(mkLimb(horn, [sd * .08, .8, .8, .035], [sd * .16, 1.05, .74, .028], [sd * .24, 1.24, .76, .016], [sd * .27, 1.36, .72, .004]),
+    mkLimb(horn, [sd * .18, 1.08, .75, .022], [sd * .3, 1.16, .88, .004]), mkLimb(horn, [sd * .12, .95, .77, .022], [sd * .17, 1.05, .9, .004]),
+    [[sd * .1, .76, .76, .03, .02, fur], [sd * .2, .83, .74, .05, .018, fur, tan], [sd * .27, .87, .73, .006, .006, fur]], mkEye(sd * .125, .7, .99, .026));
+  const legs = [];
+  for (const sd of [-1, 1]) legs.push(mkLimb(fur, [sd * .17, .06, 0, .085], [sd * .17, -.22, .02, .055], [sd * .17, -.32, -.01, .042], [sd * .17, -.58, 0, .036],
+    [sd * .17, -.62, .02, .06, black], [sd * .17, -.69, .04, .07, black]));
+  return { body: mkHide(P, 14), legs: mkHide(legs, 8) };
+}
+const MK_ANIMALS = { deer: mkDeer, elk: mkElk, turkey: mkTurkey, coyote: mkCoyote, bear: mkBear, squirrel: mkSquirrel, bird: mkBirdParts, cow: mkCow, pdog: mkPdog,
+  gopher: mkGopher, reindeer: mkReindeer };
 /* ===== HOOKS ===== */
 HX = {
+  animal: (kind, arg) => MK_ANIMALS[kind](arg),
   init: mkInit,
   weather: mkWeather,
   post: mkPost,

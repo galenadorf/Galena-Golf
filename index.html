@@ -7671,6 +7671,7 @@ function threatened(L, x, z, rFly, rRest) {
 
 /* --- ground animals: wild turkeys cross the fairway and bolt from the ball --- */
 function turkeyParts(tom) {
+  if (HX) return HX.animal('turkey', tom);   // (High's smooth models, gfx/high.js)
   const body0 = tom ? 0x3d2a1b : 0x5a4330, wing = tom ? 0x2c1e14 : 0x45331f, tip = tom ? 0xb98a52 : 0x8a6c47, skin = tom ? 0x7d9bc4 : 0x9fa7b0, leg = 0xb98f87;
   // body (+z is forward, y up): breast, back, folded wings, the tail (a fan on the tom) and the beard
   const bp = [
@@ -7781,13 +7782,14 @@ function makeTurkey(L, tom) {
 }
 /* --- white-tailed deer: a few cross the hole, graze with their heads down and bound off, white tails up, when the ball comes near (scene.deer) --- */
 function deerParts(kind) {
+  if (HX) return HX.animal('deer', kind);   // (High's smooth models, gfx/high.js)
   const coat = kind === 'fawn' ? 0x9a6a40 : 0x86603e, dark = 0x5e4129, pale = 0xece3d2, hoof = 0x2a2420;
   // body (+z is forward, y up): barrel, chest, rump, the white belly; the fawn's spots
   const bp = [lsp(.2, .25, .6, 0, .95, 0, coat, 8), lsp(.2, .27, .26, 0, .97, .36, coat, 7), lsp(.2, .25, .25, 0, .98, -.42, coat, 7), lsp(.15, .1, .42, 0, .8, .02, pale, 7), lsp(.12, .14, .06, 0, .97, -.64, pale, 6)];
   if (kind === 'fawn') for (let k = 0; k < 10; k++) bp.push(lsp(.035, .03, .035, (k % 2 ? 1 : -1) * (.12 + (k % 3) * .03), 1.08 + (k % 3) * .04, -.4 + k * .08, pale, 4));
   const body = mergeParts(bp);
   // neck and head hang from a pivot at the top of the chest (the head group), so it can lower to graze and look round
-  const hp = [lbx(.15, .5, .19, 0, .2, .06, coat, -.42), lsp(.09, .1, .17, 0, .45, .26, coat, 7), lbx(.08, .08, .14, 0, .41, .42, dark), lbx(.06, .04, .04, 0, .44, .5, hoof), lbx(.11, .06, .08, 0, .14, .14, pale, -.42),
+  const hp = [lbx(.15, .5, .19, 0, .2, .06, coat, .42), lsp(.09, .1, .17, 0, .45, .26, coat, 7), lbx(.08, .08, .14, 0, .41, .42, dark), lbx(.06, .04, .04, 0, .44, .5, hoof), lbx(.11, .06, .08, 0, .14, .14, pale, .42),
     lbx(.16, .07, .03, -.12, .56, .18, coat, 0, .3, .5), lbx(.16, .07, .03, .12, .56, .18, coat, 0, -.3, -.5)];
   if (kind === 'buck') for (const sd of [-1, 1]) { // the antlers: a beam out, up and forward, with three tines
     hp.push(lbx(.035, .3, .035, sd * .1, .66, .2, 0xc9b48e, .3, 0, sd * -.55), lbx(.03, .28, .03, sd * .2, .8, .3, 0xc9b48e, 1.05, 0, sd * -.2));
@@ -7801,7 +7803,9 @@ function deerParts(kind) {
 function makeDeer(L, kind) {
   const elk = kind === 'bull-elk' || kind === 'cow-elk', P = elk ? elkParts(kind) : deerParts(kind), mat = LIFE_MAT(), g = new THREE.Group(), head = new THREE.Group(), tail = new THREE.Group();
   head.position.set(0, 1.08, .5); head.add(lmesh(P.head, mat)); tail.position.set(0, 1.12, -.64); tail.add(lmesh(P.tail, mat));
-  const legs = [[-.11, .4], [.11, .4], [-.11, -.42], [.11, -.42]].map(p => { const lg = new THREE.Group(); lg.position.set(p[0], .8, p[1]); lg.add(lmesh(P.leg, mat)); g.add(lg); return lg; });
+  const legs = [[-.11, .4], [.11, .4], [-.11, -.42], [.11, -.42]].map(p => {
+    const lg = new THREE.Group(); lg.position.set(p[0], .8, p[1]); lg.add(lmesh((p[1] < 0 && P.legB) || P.leg, mat)); g.add(lg); return lg;   // (High: its own hind leg)
+  });
   g.add(lmesh(P.body, mat)); g.add(head); g.add(tail); g.visible = false; L.grp.add(g);
   const e = {
     kind: elk ? 'elk' : 'deer',
@@ -7892,10 +7896,11 @@ function makeDeer(L, kind) {
    (a cow is about 1.4 m at the shoulder and 2.2 m long, a bull 1.5 m with a 1.2 m rack): tan body, dark brown neck and legs, a pale rump patch --- */
 function elkCross(L) { for (let k = 0; k < 40; k++) { const c = crossingPoints(L, k < 20 ? 10 : 5); if (c) return c; } return null; }   // (the open ground on some holes rarely gives a clear crossing: try hard, with a narrower margin later)
 function elkParts(kind) {
+  if (HX) return HX.animal('elk', kind);   // (High's smooth models, gfx/high.js)
   const bull = kind === 'bull-elk', coat = 0xa07b52, dark = bull ? 0x3f2b1e : 0x4f372a, pale = 0xdcc9a4, hoof = 0x241d18, ant = 0xd9c8a2;
   const body = mergeParts([lsp(.2, .25, .6, 0, .95, 0, coat, 8), lsp(.2, .27, .26, 0, .97, .36, coat, 7), lsp(.2, .26, .25, 0, .98, -.42, coat, 7), lsp(.15, .1, .42, 0, .8, .02, 0xc4ab82, 7), lsp(.17, .16, .13, 0, 1.0, -.62, pale, 7)]);
   const hp = [
-    lbx(.17, .56, .22, 0, .2, .06, dark, -.45),
+    lbx(.17, .56, .22, 0, .2, .06, dark, .45),
     lsp(.1, .11, .19, 0, .46, .27, dark, 7),
     lbx(.09, .09, .16, 0, .41, .43, 0x6a4c36),
     lbx(.065, .045, .045, 0, .43, .52, hoof),
@@ -7915,6 +7920,7 @@ function elkParts(kind) {
    bear's lateral-sequence walk and a low swinging head, stops once to stand and look at the golfer, and breaks into a lope if a ball comes near. Add ?bear to the page address to force it. --- */
 const BEAR_AHEAD = 75 * .9144, BEAR_K = 1.2;
 function bearParts() {
+  if (HX) return HX.animal('bear');   // (High's smooth models, gfx/high.js)
   const F = [0x241d17, 0x1b1511, 0x2f261f, 0x120e0b],
     tan = 0x8f6e47,
     tanD = 0x6c5034,
@@ -8534,6 +8540,7 @@ const cobFlying = () => { const L = W.life, c = L && L.cob; return !!c && (c.st 
 /* --- prairie dogs (Fossil Trace only, scene.prairieDogs.holes): a colony of 4-6 black-tailed prairie dogs beside the fairway, each at its own burrow mound. They stand up on their hind legs
    to watch the golfer (about 30 cm tall, life size), bob and flick their tails, drop to all fours and dash to another mound now and then, and dive down their hole when the ball or the golfer comes close --- */
 function pdogParts() {
+  if (HX) return HX.animal('pdog');   // (High's smooth models, gfx/high.js)
   const fur = 0xb99a6b, belly = 0xe2d2ac, dark = 0x2a2118;
   const body = mergeParts([lsp(.07, .12, .065, 0, .13, 0, fur, 7), lsp(.05, .09, .04, 0, .12, .045, belly, 6), lsp(.03, .02, .05, -.035, .015, .035, fur, 5), lsp(.03, .02, .05, .035, .015, .035, fur, 5),
     lbx(.026, .075, .026, -.055, .16, .05, fur, .7), lbx(.026, .075, .026, .055, .16, .05, fur, .7)]);
@@ -8616,6 +8623,7 @@ function makePrairieDog(L, mounds, i) {
 }
 /* --- coyotes (gray and white): one or two trot across the hole, stop to sniff and look at the golfer, and bolt, tail low, when the ball or the golfer comes near (scene.coyote) --- */
 function coyoteParts() {
+  if (HX) return HX.animal('coyote');   // (High's smooth models, gfx/high.js)
   const gray = 0x9aa0a8, dark = 0x5a5f66, pale = 0xf2f2ee, tan = 0xa9a79f, black = 0x1f1c1a;
   const body = mergeParts([lsp(.13, .15, .36, 0, .56, 0, gray, 8), lsp(.14, .17, .18, 0, .56, .26, gray, 7), lsp(.12, .14, .17, 0, .55, -.28, gray, 7), lsp(.1, .06, .32, 0, .68, -.02, dark, 7),
     lsp(.09, .07, .3, 0, .44, 0, pale, 7), lsp(.1, .12, .09, 0, .5, .38, pale, 6)]);
@@ -8676,6 +8684,7 @@ function makeCoyote(L) {
 const COW_K = 1.2;   // a Holstein modelled at 1.5 m at the withers, drawn 1.2x for the screen
 const COW_POOL = { n: ['cow1', 'cow2', 'cow3'], noRepeat: true }, COW_COATS = ['brown', 'black', 'holstein'];
 function cowParts(coat) {
+  if (HX) return HX.animal('cow', coat);   // (High's smooth models, gfx/high.js)
   const base = coat === 'brown' ? 0x6e4527 : coat === 'black' ? 0x211f1e : 0xf3f1ea, pale = 0xe9c9c0, dark = 0x1e1c1b, horn = 0xe8e0c8;
   const bp = [lsp(.42, .44, .85, 0, 1.05, 0, base, 9), lsp(.4, .42, .4, 0, 1.08, .6, base, 8), lsp(.4, .4, .38, 0, 1.06, -.62, base, 8), lsp(.16, .12, .18, 0, .62, -.45, pale, 6)];   // barrel, shoulders, hips, the udder
   if (coat === 'holstein')
@@ -8763,6 +8772,7 @@ function cowMooTick(L, dt) {   // one of the herd moos every 45-120 s (not while
 }
 /* --- squirrels: grey and fox squirrels dash from tree to tree near the line of play, stop to sit up and flick their tails, and run up a trunk when the ball comes near (scene.squirrels) --- */
 function squirrelParts(fox) {
+  if (HX) return HX.animal('squirrel', fox);   // (High's smooth models, gfx/high.js)
   const fur = fox ? 0x9a6238 : 0x7f7c76, pale = fox ? 0xd9a06a : 0xe2ddd2, dark = 0x2a2420;
   const body = mergeParts([lsp(.065, .07, .13, 0, .1, 0, fur, 7), lsp(.05, .045, .1, 0, .08, .02, pale, 6), lsp(.05, .05, .06, 0, .16, .12, fur, 7), lbx(.03, .03, .03, 0, .15, .18, dark),
     lbx(.025, .04, .015, -.03, .21, .11, fur), lbx(.025, .04, .015, .03, .21, .11, fur), lbx(.02, .02, .02, -.035, .17, .15, dark), lbx(.02, .02, .02, .035, .17, .15, dark),
@@ -8827,6 +8837,7 @@ function makeSquirrel(L) {
 const C_in = (L, x, z) => { const I = L.C.inner; return x > I.minX - 120 && x < I.maxX + 120 && z > I.minZ - 120 && z < I.maxZ + 120; };
 /* --- birds: all drawn as three instanced meshes (body + two wings). They perch in trees, walk about on the ground, take off in arcs to new spots and bolt when the ball comes close. Flocks cross the sky in a group. --- */
 function birdGeos() {
+  if (HX) return HX.animal('bird');   // (High's smooth models, gfx/high.js)
   const body = mergeParts([
     lsp(.1, .09, .21, 0, 0, 0, [.62, .62, .66]),
     lsp(.062, .062, .062, 0, .06, .2, [.55, .55, .6]),
@@ -9195,6 +9206,7 @@ function sleighGeo() {
 }
 // a reindeer (+z forward): body with head and antlers, and one pair of legs, hung from the hip, used front and hind
 function reindeerGeo(nose) {
+  if (HX) return HX.animal('reindeer', nose);
   const fur = 0x8a5a34, tan = 0xb98c5e, horn = 0xd8c39a, black = 0x1d1b1c;
   const P = [
     lsp(.3, .34, .72, 0, 0, 0, fur, 8), lsp(.2, .2, .18, 0, 0, -.62, tan, 6), lbx(.22, .62, .26, 0, .34, .6, fur, .6), lsp(.17, .19, .28, 0, .66, .84, fur, 7),
@@ -9457,23 +9469,30 @@ function makeGlider(L) {
 
 /* --- the whole show --- */
 /* --- a gopher (Caddyshack): pops out of a hole on the fairway, looks round at the golfer and ducks back down. As rare as the paraglider --- */
-function makeGopher(L) {
+function gopherParts() {
+  if (HX) return HX.animal('gopher');
   const brown = 0x8a6238, cream = 0xc9a672, dark = 0x6e4c2b;
-  const mat = LIFE_MAT(), g = new THREE.Group();
-  g.add(lmesh(mergeParts([lsp(.82, .15, .82, 0, -.02, 0, 0x7d5c3b, 8), lsp(.44, .05, .44, 0, .12, 0, 0x1d140d, 8)]), mat)); // the mound and the hole
-  const pop = new THREE.Group(); pop.scale.setScalar(1.25); g.add(pop);
-  pop.add(lmesh(mergeParts([
+  const mound = mergeParts([lsp(.82, .15, .82, 0, -.02, 0, 0x7d5c3b, 8), lsp(.44, .05, .44, 0, .12, 0, 0x1d140d, 8)]); // the mound and the hole
+  const body = mergeParts([
     lsp(.2, .32, .18, 0, .3, 0, brown, 8), lsp(.14, .22, .1, 0, .28, .09, cream, 8),
     lsp(.04, .1, .04, -.19, .3, .1, dark, 6), lsp(.04, .1, .04, .19, .3, .1, dark, 6), // the paws
     lsp(.05, .035, .05, -.17, .2, .17, cream, 6), lsp(.05, .035, .05, .17, .2, .17, cream, 6)
-  ]), mat));
-  const head = new THREE.Group(); head.position.set(0, .66, .02); pop.add(head);
-  head.add(lmesh(mergeParts([
+  ]);
+  const head = mergeParts([
     lsp(.15, .14, .16, 0, 0, 0, brown, 8), lsp(.085, .07, .1, 0, -.03, .14, cream, 8), lsp(.028, .024, .022, 0, 0, .235, 0x2a1a14, 5),
     lbx(.034, .055, .012, -.019, -.1, .215, 0xfdfbf0), lbx(.034, .055, .012, .019, -.1, .215, 0xfdfbf0), // the buck teeth
     lsp(.02, .02, .02, -.07, .045, .13, 0x111111, 5), lsp(.02, .02, .02, .07, .045, .13, 0x111111, 5),
     lsp(.042, .05, .022, -.115, .12, -.01, dark, 6), lsp(.042, .05, .022, .115, .12, -.01, dark, 6)
-  ]), mat));
+  ]);
+  return { mound, body, head };
+}
+function makeGopher(L) {
+  const P = gopherParts(), mat = LIFE_MAT(), g = new THREE.Group();
+  g.add(lmesh(P.mound, mat));
+  const pop = new THREE.Group(); pop.scale.setScalar(1.25); g.add(pop);
+  pop.add(lmesh(P.body, mat));
+  const head = new THREE.Group(); head.position.set(0, .66, .02); pop.add(head);
+  head.add(lmesh(P.head, mat));
   g.visible = false; L.grp.add(g);
   const e = { kind: 'gopher', mat, g, pop, head, st: 'wait', tmr: Math.random() < .2 ? 10 + Math.random() * 55 : 1e9, x: 0, y: 0, z: 0, yaw: 0, tl: 0, T: 10, dd: .5, up: 0, r: .38 };
   const gy = () => groundY(e.x, e.z);

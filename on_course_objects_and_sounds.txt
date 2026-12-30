@@ -178,6 +178,7 @@ Hitting things
   - Confetti (a birdie, a hole in one, a record card): a recording (sounds/confetti.mp3): a party popper's pop the moment the confetti flies, then about 3 s
     of paper fluttering down (silent until the file has loaded). Every time the confetti flies (but silent on the home screens: a Record beaten card there); none with the feathers. The gimme card has no confetti.
   - A ball that hits an animal, the plane or a cart: see each course (rustle for deer and birds, a yelp for a coyote, a moo for a cow, gobble for a turkey, squeak for a gopher, squirrel or the
+  - With Graphics: High every animal (deer, elk, turkeys, squirrels, birds, coyotes, the bear, cows, prairie dogs, the gopher, reindeer) is drawn with smooth, shaded bodies; Standard keeps the blocky ones.
     hot dog, thunk for the plane, the paraglider and a golf cart).
 Interface
   - A short 700 Hz blip on button presses in a round or practice (never on the home screens): Practice, opening a sheet, changing club or aim range, changing course, the Play Hole tap that ends
