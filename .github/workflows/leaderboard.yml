@@ -126,6 +126,11 @@ jobs:
               try { await handle(issue); } catch (e) { core.warning(`Issue #${issue.number}: ${e.message}`); await exec.exec('git', ['reset', '--hard', '-q', 'HEAD']); }   // (left open: the next run tries it again)
             }
             if (posted.length) {
+              // every player's handicap index again, from all filed rounds (handicap/handicaps.json); if it fails the rounds are still posted
+              try {
+                await exec.exec('python3', ['tools/players/handicap.py', 'calc']); await exec.exec('git', ['add', 'handicap/handicaps.json']);
+                if (await exec.exec('git', ['diff', '--cached', '--quiet'], { ignoreReturnCode: true })) await exec.exec('git', ['commit', '-m', 'Handicaps']);
+              } catch (e) { core.warning('Handicaps not updated: ' + e.message); await exec.exec('git', ['reset', '--hard', '-q', 'HEAD']); }
               let pushed = false;
               for (let k = 0; k < 4 && !pushed; k++) { try { await exec.exec('git', ['push', 'origin', 'HEAD:main']); pushed = true; } catch (e) { try { await exec.exec('git', ['pull', '--rebase', 'origin', 'main']); } catch (e2) { core.warning('pull failed: ' + e2.message); } } }
               if (!pushed) { core.setFailed('Could not push the leaderboard; the issues are left open for the next run.'); return; }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Handicap foundation (NOT live: nothing in the game reads these files yet).
+"""Handicap index of every player, shown on the title screen and the profile pages. The leaderboard workflow runs `calc` after every posted round.
 
   handicap.py ratings   writes handicap/ratings.json: per course the played tee's rating, slope and par, read from tools/course/courses/<key>/course.py
                         (the tee set in MARKERS slot 'w', the one the game plays)

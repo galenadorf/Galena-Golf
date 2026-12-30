@@ -15162,7 +15162,7 @@ async function postAuto(r) {
     const res = await ghIssue(`[score] ${r.name} ${fmtToPar(r.toPar)} (${r.strokes}) ${CO.short}`, 'Posted from Galena!!! Pocket Edition.', env);
     if (!res.ok) return false;
     markPosted();
-    setTimeout(() => { Board.ghAt[CO.key] = 0; loadWorld(true, CO.key); }, 40000); refreshBoards(); return true;
+    setTimeout(() => { Board.ghAt[CO.key] = 0; loadWorld(true, CO.key); HCP.at = 0; loadHcp(); }, 40000); refreshBoards(); return true;
   } catch (e) { return false; }
 }
 async function loadWorld(force, key) {
