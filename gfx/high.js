@@ -655,7 +655,7 @@ function mkGrass() {
       const sf = C.surf(x, z),
         dp = sf === S.DEEP && RDC.fescue,
         hay = dp && goldAt(C, x, z);
-      if ((sf !== S.ROUGH && !dp) || (hay && Math.hypot(x - c.x, z - c.z) < 1.5)) continue;
+      if ((sf !== S.ROUGH && !dp) || (hay && Math.hypot(x - c.x, z - c.z) < 1.5) || inBed(C, x, z)) continue;
       const hh = (hay ? 0.5 : dp ? 0.3 : 0.085) * (0.7 + 0.7 * hash2(a, b, 5)) * (1 - d * 0.5);
       q.setFromAxisAngle(up, hash2(a, b, 4) * TAU);
       M.compose(V.set(x, groundY(x, z) - 0.005, z), q, Sc.set(1, hh, 1));

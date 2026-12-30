@@ -60,9 +60,10 @@ KEY_W = 520      # px of the key column
 from paint_key import COLOR as PK, draw_key, painted_deep   # THE paint key: the same colours on every picture and course (paint_key.py)
 DEEP_C, CUT_C, CREEK_C, REED_C, ERASE_C, GOLD_C = PK['deep'], PK['cut'], PK['creek'], PK['reeds'], PK['remove'], PK['gold']
 PATH_C, IN_C, OUT_C, FAIR_C, GREEN_C, BUNK_C = PK['path'], PK['inside'], PK['outside'], PK['fair'], PK['green'], PK['bunker']
+ROCKS_C, FOUNT_C = PK['rocks'], PK['fountain']
 TEEB_C, POND_C, BLD_C, FENCE_C, CLUMP_C, DRAIN_C = PK['tee'], PK['pond'], PK['building'], PK['fence'], PK['clump'], PK['drain']
 LOT_C, WASH_C, POTTY_C, SHED_C, SIGN_C, HOLEOB_C = PK['lot'], PK['wash'], PK['potty'], PK['shed'], PK['sign'], PK['holeob']
-OBJ_C = (TEEB_C, POND_C, BLD_C, FENCE_C, CLUMP_C, DRAIN_C, LOT_C, WASH_C, POTTY_C, SHED_C, SIGN_C, HOLEOB_C)
+OBJ_C = (ROCKS_C, FOUNT_C, TEEB_C, POND_C, BLD_C, FENCE_C, CLUMP_C, DRAIN_C, LOT_C, WASH_C, POTTY_C, SHED_C, SIGN_C, HOLEOB_C)
 TREE_C = {0: PK['broad'], 2: PK['conifer'], 1: PK['shrub']}   # tree kind -> paint colour: broadleaf, conifer, shrub
 
 
@@ -211,6 +212,9 @@ def read(key, share, write, pic=None, stamped=None):
     cjp, djp, spp, fjp = (os.path.join(OUT, n) for n in ('clumps.json', 'drains_painted.json', 'site_props.json', 'fence_lines.json'))
     ld = lambda q: json.load(open(q)) if os.path.exists(q) else []
     old_cl, old_dr, old_sp, old_fe = ld(cjp), [shape(g) for g in ld(djp)], ld(spp), [shape(g) for g in ld(fjp)]
+    rkp, ftp = os.path.join(OUT, 'rocks_painted.json'), os.path.join(OUT, 'fountains.json')
+    old_rk, old_ft = [shape(g) for g in ld(rkp)], ld(ftp)
+    grk, gft = [], []
     gb, gw, gt, gbld, ground, idle, ga, gcl, gdr, gsp, gfe = [], [], [], [], [], [], [], [], [], [], []
     for blob in [p for p in erase if p.area > 0]:
         hb = [g for g in old_b if g.intersection(blob).area > 1]
@@ -224,10 +228,12 @@ def read(key, share, write, pic=None, stamped=None):
         gsp += [r for r in old_sp if blob.contains(Point(r[1], r[2])) and r[0] != 'car' and r not in gsp]
         gdr += [g for g in old_dr if g.intersection(blob).area > 1 and g not in gdr]
         gfe += [g for g in old_fe if g.intersects(blob) and g not in gfe]
+        grk += [g for g in old_rk if g.intersection(blob).area > 1 and g not in grk]
+        gft += [p for p in old_ft if blob.contains(Point(*p)) and p not in gft]
         gb += [g for g in hb if g not in gb]; gw += [g for g in hw if g not in gw]; gbld += hbl
         gt += [t for t in ht if t not in gt]
         if not (hb or hw or hbl or ht or ha or any(blob.contains(Point(c[0], c[1])) for c in old_cl) or any(blob.contains(Point(r[1], r[2])) for r in old_sp)
-                or any(g.intersects(blob) for g in old_dr + old_fe)):
+                or any(g.intersects(blob) for g in old_dr + old_fe + old_rk) or any(blob.contains(Point(*p)) for p in old_ft)):
             ground.append(blob)
     import hole_pairs as HP
     from build import smooth_poly
@@ -327,6 +333,17 @@ def read(key, share, write, pic=None, stamped=None):
         new_cl = all_read.clumps_from(is_c(CLUMP_C), grid, tra)
         notes.append(f'grass clumps painted: {len(new_cl)}')
     new_dr = HP.areas(ndi.binary_closing(is_c(DRAIN_C), iterations=2), tra, .5, 8)
+    new_rk = HP.areas(ndi.binary_closing(is_c(ROCKS_C), iterations=2), tra, .5, 8)
+    if new_rk:
+        notes.append(f'white rock beds painted: {len(new_rk)}')
+    new_ft = []
+    lab_f, nf = ndi.label(ndi.binary_closing(is_c(FOUNT_C), iterations=1))
+    for i in range(1, nf + 1):   # one fountain at the middle of each dot
+        ys, xs = np.nonzero(lab_f == i)
+        if len(ys) >= 9:
+            new_ft.append([round(float(fr['e0'] + (xs.mean() + .5) * fr['res']), 1), round(float(fr['n1'] - (ys.mean() + .5) * fr['res']), 1)])
+    if new_ft:
+        notes.append(f'fountains painted: {len(new_ft)}')
     fence_new = []
     if is_c(FENCE_C).any():
         import fence_read
@@ -415,6 +432,10 @@ def read(key, share, write, pic=None, stamped=None):
         json.dump([c for c in old_cl if c not in gcl] + new_cl, open(cjp, 'w'))
     if new_dr or gdr:
         json.dump([mapping(g) for g in [g for g in old_dr if g not in gdr] + new_dr], open(djp, 'w'))
+    if new_rk or grk:
+        json.dump([mapping(g) for g in [g for g in old_rk if g not in grk] + new_rk], open(rkp, 'w'))
+    if new_ft or gft:
+        json.dump([p for p in old_ft if p not in gft and not any(np.hypot(p[0] - q[0], p[1] - q[1]) < 3 for q in new_ft)] + new_ft, open(ftp, 'w'))
     if fence_new or gfe:
         json.dump([mapping(g) for g in [g for g in old_fe if g not in gfe] + fence_new], open(fjp, 'w'))
     if prop_rows or gsp:
@@ -451,7 +472,7 @@ def read(key, share, write, pic=None, stamped=None):
         print(f'trees added: {len(new_t) - dup} new, {dup} already on file (a tree within 1.5 m of one on file is not added twice); {len(keep)} added trees on file now')
         json.dump(keep, open(xap, 'w'))
     if gt:   # trees taken out (build.py: trees_x_removed.json)
-        json.dump(xold + [dict(e=t['e'], n=t['n']) for t in gt], open(txp, 'w'))
+        json.dump(xold + [dict(e=t['e'], n=t['n'], d=t['d']) for t in gt], open(txp, 'w'))
     if gbld:
         u2 = unary_union([shape(g) for g in rem.get('building', [])] + gbld)
         rem['building'] = [mapping(g) for g in getattr(u2, 'geoms', [u2])]

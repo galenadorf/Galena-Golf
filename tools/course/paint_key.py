@@ -26,6 +26,8 @@ SPEC = [
     ('clump', (255, 192, 0), 'grass clump', 'a dot is one clump; a bigger area is clumps 2 m apart'),
     ('drain', (255, 96, 96), 'drainage hazard', 'a filled area: rock-lined, deep rough under it'),
     ('lot', (128, 255, 0), 'parking lot', 'a filled area next to a building: stalls and 8 cars'),
+    ('rocks', (128, 0, 128), 'white rock bed', 'a filled area: a dry pond or overflow lined with large white rocks, deep rough under it'),
+    ('fountain', (190, 190, 190), 'fountain', 'a dot in a pond: a spray about 10 ft up'),
     ('wash', (255, 0, 128), 'washroom', 'a rectangle'),
     ('potty', (192, 128, 255), 'porta-potty', 'a dot about 1.5 m'),
     ('shed', (128, 64, 64), 'shed', 'a solid rectangle'),

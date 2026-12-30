@@ -1229,6 +1229,10 @@ def gather_trees(F, holes, pr, rr):
         near, on = prep(bu.buffer(1.5)), prep(bu.buffer(12))
         roof = [near.contains(Point(t['e'], t['n'])) or (on.contains(Point(t['e'], t['n'])) and
                 Point(t['e'], t['n']).buffer(t['d'] / 2).intersection(bu).area > .4 * math.pi * t['d'] ** 2 / 4) for t in trees]
+        tap = os.path.join(OUT, 'trees_x_added.json')   # a tree painted in by hand stays, roof or not
+        if os.path.exists(tap):
+            own = [(a['e'], a['n']) for a in json.load(open(tap))]
+            roof = [r and not any(math.hypot(t['e'] - e, t['n'] - n) < .5 for e, n in own) for t, r in zip(trees, roof)]
         print(sum(roof), 'trees and shrubs that were roofs taken out (course.TREES_OFF_BUILDINGS)')
         trees = [t for t, r in zip(trees, roof) if not r]
     for (e0, n0, e1, n1), de, dn in getattr(course, 'TREE_SHIFT', []):   # course.TREE_SHIFT = [((e0, n0, e1, n1), east m, north m)]: trees in the box moved
@@ -1281,7 +1285,8 @@ def boundary_and_fence(F, fair, holes, course_poly):
             + [Point(h['green']).buffer(8) for h in holes]
         ).buffer(3)
         a0 = bound.area
-        bound = fence_read.apply(bound, fl, houses, play)
+        if not getattr(course, 'FENCE_DRAW_ONLY', False):   # (else boundary.json already holds the line: the fences are only drawn)
+            bound = fence_read.apply(bound, fl, houses, play)
         for h in holes:
             for q in (Point(h['tee']), Point(h['green'])):
                 assert bound.contains(q), f'the fence lines cut a tee or green off at {q.coords[0]}'
@@ -1334,8 +1339,8 @@ def tree_spears(F, trees, bound, holes, fair, paths):
             kd = cKDTree([(t['e'], t['n']) for t in trees]); g = sp['gap']; add = []
             gone = json.load(open(xp)) if os.path.exists(xp) else []   # trees X'd out by hand: no spear is packed where one stood (its crown, plus half a gap)
             kg = cKDTree([(t['e'], t['n']) for t in gone]) if gone else None
-            gr_ = max([max(1.5, t['d'] / 2) for t in gone], default=0) + .5 * g
-            cleared = lambda e, n: kg is not None and any(math.hypot(e - gone[i]['e'], n - gone[i]['n']) < max(1.5, gone[i]['d'] / 2) + .5 * g for i in kg.query_ball_point((e, n), gr_))
+            gr_ = max([max(1.5, t.get('d', 3) / 2) for t in gone], default=0) + .5 * g
+            cleared = lambda e, n: kg is not None and any(math.hypot(e - gone[i]['e'], n - gone[i]['n']) < max(1.5, gone[i].get('d', 3) / 2) + .5 * g for i in kg.query_ball_point((e, n), gr_))
             x0, y0, x1, y1 = strip.bounds
             for x in np.arange(x0, x1, g):
                 for y in np.arange(y0, y1, g):
@@ -1502,6 +1507,9 @@ def deep_rough(F, fescue, fair, trees, bound, undergrowth, pr, course_poly, path
     if os.path.exists(djp):
         drains = [shape(g) for g in json.load(open(djp))]
         fescue = list(fescue) + drains
+    rkp = os.path.join(OUT, 'rocks_painted.json')   # painted white rock beds (course_paint.py): deep rough under them
+    if os.path.exists(rkp):
+        fescue = list(fescue) + [shape(g) for g in json.load(open(rkp))]
     pgp = os.path.join(OUT, 'phrag_painted.json')   # dense stands of tall reeds painted on the course picture (course_paint.py): deep rough under them
     if os.path.exists(pgp):
         fescue = list(fescue) + [shape(g).buffer(.3) for g in json.load(open(pgp))]
@@ -1804,6 +1812,11 @@ def main():
     pgp = os.path.join(OUT, 'phrag_painted.json')   # the tall reeds (Phragmites), drawn by buildPhrag
     if os.path.exists(pgp) and json.load(open(pgp)):
         rd['phrag'] = enc_polys([q for g in json.load(open(pgp)) for q in round_off(shape(g), 1.2)])
+    rkp, ftp = os.path.join(OUT, 'rocks_painted.json'), os.path.join(OUT, 'fountains.json')   # painted white rock beds and pond fountains
+    if os.path.exists(rkp) and json.load(open(rkp)):
+        rd['rockbeds'] = enc_polys([shape(g) for g in json.load(open(rkp))])
+    if os.path.exists(ftp) and json.load(open(ftp)):
+        rd['fountains'] = json.load(open(ftp))
     for k, v in (('straw', straw), ('flowers', flowers), ('bridges', sbridges)):   # only on a course that has them (pines.py)
         if v:
             rd[k] = v

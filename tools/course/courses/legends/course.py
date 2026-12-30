@@ -72,7 +72,7 @@ TRAFFIC = {'Frank Road': dict(cars=10, mph=40, colors=[0xf2f2f0, 0xb9bec4, 0x1b1
 FAIRWAY_OFF_WATER = True  # build.py: fairway polygons are cut back from the ponds
 FAIRWAY_END = {2: 25.0}   # build.py: hole 2's fairway ends on a straight line parallel to the creek, 25 m from its centre, corners rounded
 FAIRWAY_START = {3: 25.0}   # build.py: hole 3's fairway starts on a straight line parallel to the creek, 25 m from its centre (it ran to a point at the creek), corners rounded
-FAIRWAY_SETBACK = {3: 16.8}   # build.py: hole 3's fairway stays 10 yd (9.1 m) from the water the player sees (the game's water line lies about 5.5 m past the creek ribbon: dug banks) after the tee
+FAIRWAY_SETBACK = {3: 16.8, 10: 3.4}   # build.py: hole 3's fairway stays 10 yd (9.1 m) from the water the player sees (the game's water line lies about 5.5 m past the creek ribbon: dug banks) after the tee; hole 10: the 2.8 m first cut and 2 ft of rough before the pond
 # out of bounds at the property lines where houses line a hole: a lot reaches HOUSE_LOTS m past a house's walls (rows of lots are joined), the clubhouse area is exempt;
 # the stretches of boundary along lots are drawn as a 2-rail split-rail cedar fence
 HOUSE_LOTS = 12
@@ -83,6 +83,7 @@ TREES_FILL = [(-880, -548, 480, -478), (-470, 150, -140, 232)]
 ROAD_ROW_DEEP = 1.5   # build.py: deep rough under every row of trees lining a road, 5 ft beyond the crowns
 TREE_HEIGHT = [((-420, 108, -360, 130), 2, 2.0)]   # the four pines on the far shore of the lake from the 18th tee: twice as tall
 TREES_OFF_FAIRWAYS = True   # build.py: no tree stands in a fairway (its centre inside one)
+TREES_OFF_BUILDINGS = True   # the 2012 lidar took many roofs for tree crowns
 TREES_OFF_TEES_GREENS = True   # build.py: no tree stands in a tee box or on a green
 SMOOTH_MORE = True
 TEE_FACE = True   # build.py: every tee box faces down its hole (front and back edges square to the way the hole plays) and the tee markers stand along that front edge
@@ -106,8 +107,10 @@ TREE_EDIT = [dict(at=(-578.5, -311.4), d=6.0, h=12.7),
 TREE_DROP = [(-274.9, -403.9), (-266.8, -406.0),
              (-686.5, -188.5)]   # the big tree (14.6 m crown, 17.5 m) 20 m west-south-west of the hole 8 windmill
 
-# a 40 ft metal farm windmill on hole 8, 100 ft south-west of the restroom after hole 6 (its door is at (-643.8, -161.2)), 22 ft into the deep rough: 100 ft from the restroom at the bearing
-# (about 13 degrees west of south-west) where the deep rough is 22 ft deep; ['windmill', east, north, the way the wheel faces (degrees, east = 0, counter-clockwise), footing m, footing m, '']
-EXTRA_PROPS = [('windmill', -669.6, -177.4, 180, 3.1, 3.1, '')]
+# a 40 ft metal farm windmill on hole 8, where the user painted it (a black rectangle on the whole-course picture, 2026-12-29);
+# ['windmill', east, north, the way the wheel faces (degrees, east = 0, counter-clockwise), footing m, footing m, '']
+EXTRA_PROPS = [('windmill', -665.2, -205.8, 180, 3.1, 3.1, '')]
 # the washroom after hole 6 is a prop (site_props); OSM also maps it as a 37 m2 'shed', which the game drew as a red-roofed house round it
-BUILDINGS_DROP = [(-643.8, -161.7)]
+# the out-of-bounds line is out/boundary.json as it stands (fence cuts included, corrected by hand 2026-12-29): the fence lines are drawn, not cut from it
+FENCE_DRAW_ONLY = True
+BUILDINGS_DROP = [(-643.8, -161.7), (153.2, 360.8), (131.6, 264.0), (-252.1, 95.4)]

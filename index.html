@@ -2254,6 +2254,7 @@ function realPrep() {
   } // painted grass clumps [east, north, scale]
   GC.phrag = D.phrag ? decPolys(D.phrag) : []; // painted stands of tall reeds (rings, flat [e, n, ...])
   GC.drains = D.drains ? decPolys(D.drains).map(p => p[0]) : []; // painted rock-lined drainage hazards (outer rings, flat [e, n, ...])
+  GC.rockbeds = D.rockbeds ? decPolys(D.rockbeds).map(p => p[0]) : []; // painted beds of large white rocks, drawn like the drains
   if (D.flowers) {
     const fa = b64i16(D.flowers);
     for (let i = 0; i < fa.length; i += 4) GC.flowers.push({ e: fa[i] / 10, n: fa[i + 1] / 10, r: fa[i + 2] / 10, c: fa[i + 3] });
@@ -2547,6 +2548,7 @@ function rcFields(C, M, idx, H0, seed) {
   const RS = idx === RANGE ? rangeScene(H0) : null;   // the range's own painted features and boundary, drawn in its scene only
   const P = {}; for (const k of ['fair', 'green', 'tee', 'sand', 'water', 'path', 'range', 'creek', 'fescue', 'rough']) P[k] = pick((GC.feat[k] || []).concat(RS && RS.feat[k] || []));
   if (goldPatches()) P.golden = pick(GC.feat.golden);
+  M.beds = pick((GC.rockbeds || []).map(r => [r]));   // white rock beds: dug as pits (rcBunkers)
   const F = {}; for (const k in P) F[k] = sdfField(w, h, res, P[k].map(q => q.px), SD_R);
   // the white tee is where the tracker puts it; where the map has no tee box drawn there (or drew it like a bunker),
   // a plain 7 x 12 m box square to the hole, and no sand on it
@@ -2816,6 +2818,7 @@ function rcTerraces(M, idx) {
     }
   }
 }
+const ROCK_DEPTH = 1.7;
 function rcBunkers(M) {
   const { res, w, P, Hg, win, GM2 } = M;
   // bunkers (every course; engine.bunkerFix false opts out): the lidar relief above already holds each bunker's real hollow, so the old step (dig first, then add the relief) dug every bunker twice, the
@@ -2830,6 +2833,19 @@ function rcBunkers(M) {
     for (let j = 0; j < hh; j++) for (let i = 0; i < ww; i++) {
       const v = sd[j * ww + i]; if (v >= 2.5) continue; const k = (j + j0) * w + i + i0;
       if (v < 0) Hg[k] -= need * smooth(0, 2.2, -v); else Hg[k] += .16 * Math.sin(Math.PI * v / 2.5) * (1 - GM2[k]);
+    }
+  });
+  // a white rock bed is a pit: its floor is ROCK_DEPTH under the rim round it (the lidar's hollow at Legends 12), easing down over 3.5 m
+  if (M.beds.length) M.F.bed = sdfField(w, M.h, res, M.beds.map(q => q.px), SD_R);
+  M.beds.forEach(q => {
+    const W2 = win(q, 2.5); if (!W2) return; const { i0, j0, ww, hh, sd } = W2;
+    let rim = 0, nr = 0;
+    for (let j = 0; j < hh; j++) for (let i = 0; i < ww; i++) { const v = sd[j * ww + i]; if (v >= 0 && v < 1.5) { rim += Hg[(j + j0) * w + i + i0]; nr++; } }
+    if (!nr) return;
+    const floor = rim / nr - ROCK_DEPTH;
+    for (let j = 0; j < hh; j++) for (let i = 0; i < ww; i++) {
+      const v = sd[j * ww + i], k = (j + j0) * w + i + i0;
+      if (v < 0 && Hg[k] > floor) Hg[k] += (floor - Hg[k]) * smooth(0, 3.5, -v);
     }
   });
 }
@@ -3049,7 +3065,14 @@ function waterSnap(C, x, z, mx) {
 const CUP_PATCH = 5;
 function buildRealHole(C, grp) {
   const I = C.inner;
-  const gr = C.green, gf = gr.R + 9, xs = axisCoords(I.minX, I.maxX, 2.5, 1300, [gr.cx - gf, gr.cx + gf, 1.25]), zs = axisCoords(I.minZ, I.maxZ, 2.5, 1300, [gr.cz - gf, gr.cz + gf, 1.25]);
+  const gr = C.green, gf = gr.R + 9, bx = [], bz = [];
+  for (const flat of GC.rockbeds || []) {   // a finer mesh round a white rock pit, or its sides are cut by the 2.5 m facets
+    const R = []; for (let i = 0; i + 1 < flat.length; i += 2) R.push([flat[i], flat[i + 1]]);
+    const P = sceneRing(C, R), X = P.map(p => p[0]), Z = P.map(p => p[1]);
+    const x0 = Math.min(...X) - 2, x1 = Math.max(...X) + 2, z0 = Math.min(...Z) - 2, z1 = Math.max(...Z) + 2;
+    if (x1 > I.minX && x0 < I.maxX && z1 > I.minZ && z0 < I.maxZ) { bx.push([x0, x1, .6]); bz.push([z0, z1, .6]); }
+  }
+  const xs = axisCoords(I.minX, I.maxX, 2.5, 1300, [gr.cx - gf, gr.cx + gf, 1.25], bx), zs = axisCoords(I.minZ, I.maxZ, 2.5, 1300, [gr.cz - gf, gr.cz + gf, 1.25], bz);
   const nx = xs.length, nz = zs.length, snapW = !!RDC.creekSlope && C.F && C.F.water;
   const PX = new Float32Array(nx * nz), PZ = new Float32Array(nx * nz), PY = new Float32Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -3961,7 +3984,7 @@ function realBuildings(C) {
       }
       ce /= r.length / 2;
       cn /= r.length / 2;
-      if (!(HS.keep || []).some(k => Math.hypot(k[0] - ce, k[1] - cn) < 10)) o.house = houseSpec(o);
+      if (!(HS.keep || []).some(k => Math.hypot(k[0] - ce, k[1] - cn) < 10)) o.house = houseSpec(o, C);
     }
     out.push(o);
   });
@@ -3970,6 +3993,15 @@ function realBuildings(C) {
 function realBuildingColliders(C, colliders) {
   for (const b of realBuildings(C)) {
     const id = 100001 + b.i, a = b.rot * DEG;
+    C.colNames[id] = b.house ? 'Off the house!' : b.big ? 'Off the clubhouse!' : 'Off the building!';
+    if (b.house) {   // a house: a box for each of its blocks, so a ball passes through the notch of an L
+      const H = b.house, c = Math.cos(H.rot), s = Math.sin(H.rot);
+      for (const r of H.rects) {
+        const x = (r.x0 + r.x1) / 2, z = (r.z0 + r.z1) / 2, hw = (r.x1 - r.x0) / 2 + .2, hd = (r.z1 - r.z0) / 2 + .2;
+        colliders.push({ box: true, x: b.x + x * c + z * s, z: b.z - x * s + z * c, r: Math.hypot(hw, hd), c, s: -s, hw, hd, y1: b.hi + r.h + r.rise * .8, t: id });
+      }
+      continue;
+    }
     colliders.push({
       box: true,
       x: b.x,
@@ -3979,10 +4011,9 @@ function realBuildingColliders(C, colliders) {
       s: Math.sin(a),
       hw: b.w / 2 + .2,
       hd: b.d / 2 + .2,
-      y1: b.house ? b.hi + b.house.He + b.house.rise * .8 : b.hi + b.h + Math.min(b.w, b.d) * .3,
+      y1: b.hi + b.h + Math.min(b.w, b.d) * .3,
       t: id
     });
-    C.colNames[id] = b.house ? 'Off the house!' : b.big ? 'Off the clubhouse!' : 'Off the building!';
   }
 }
 // the split-rail cedar fence along the property lines where houses line a hole (course data `fence`, the stretches of the out-of-bounds line that run along lots): posts every 3 m, two rails
@@ -4457,7 +4488,7 @@ function decorGrounds(C, grp) {
           const x = FGr.x0 + (i + i0) * FGr.res + (r() - .5) * FGr.res,
             z = FGr.z0 + (j + j0) * FGr.res + (r() - .5) * FGr.res,
             su = C.surf(x, z);
-          if (su !== S.DEEP && su !== S.ROUGH && su !== S.FIRST && su !== S.STRAW) continue;
+          if ((su !== S.DEEP && su !== S.ROUGH && su !== S.FIRST && su !== S.STRAW) || inBed(C, x, z)) continue;
           const hs = (1.5 + r() * 1.3) * REED_H,
             ws = (1.2 + r() * .9) * REED_W;
           Mr.makeRotationY(r() * TAU);
@@ -4620,30 +4651,38 @@ function buildClumps(C, grp) {
 }
 // rock-lined drainage hazards (painted `drain` areas; course data `drains`): a stony bed, a border of large rocks round the edge and loose stones over it. The ground is deep rough.
 function buildDrains(C, grp) {
-  if (!GC.drains || !GC.drains.length) return;
+  const beds = [...(GC.drains || []).map(f => [f, false]), ...(GC.rockbeds || []).map(f => [f, true])];
+  if (!beds.length) return;
   const I = C.inner, r = mulberry32(C.def.seed + 977), rocks = [];
-  for (const flat of GC.drains) {
+  for (const [flat, white] of beds) {   // (stone sizes are half widths, m)
     const R = []; for (let i = 0; i + 1 < flat.length; i += 2) R.push([flat[i], flat[i + 1]]);
     const P = sceneRing(C, R); let cx = 0, cz = 0; for (const q of P) { cx += q[0]; cz += q[1]; } cx /= P.length; cz /= P.length;
     if (cx < I.minX - 80 || cx > I.maxX + 80 || cz < I.minZ - 80 || cz > I.maxZ + 80) continue;
     grp.add(
       drapeMesh(C, P, (g, tp, k, cv) => {
         ringPath(g, tp, P);
-        g.fillStyle = '#7e7b73';
+        g.fillStyle = white ? '#98a0b2' : '#7e7b73';   // (white beds: a cool grey, so no gap reads as soil)
         g.fill();
         g.save();
         g.clip();
         speckle(g, cv, 14000, .05);
         g.restore();
         g.lineWidth = .5 * k;
-        g.strokeStyle = '#4d4b46';
+        g.strokeStyle = white ? '#8f8c82' : '#4d4b46';
         ringPath(g, tp, P);
         g.stroke();
-      })
+      }, white ? .5 : 2)
     );
     const inside = (x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of P) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
-    for (let x = x0; x <= x1; x += .55) for (let z = z0; z <= z1; z += .55) { const px = x + (r() - .5) * .5, pz = z + (r() - .5) * .5; if (inside(px, pz)) rocks.push([px, pz, .1 + .22 * r() * r(), 0]); }
+    // the white pits are filled solid with stones about 3 ft across, packed so no ground shows; a drain has a looser scatter
+    const gap = white ? .4 : .55;
+    for (let x = x0; x <= x1; x += gap)
+      for (let z = z0; z <= z1; z += gap) {
+        const px = x + (r() - .5) * gap * .7, pz = z + (r() - .5) * gap * .7;
+        if (inside(px, pz)) rocks.push([px, pz, white ? .32 + .12 * r() : .1 + .22 * r() * r(), 0, white]);
+        if (white && inside(px + gap / 2, pz + gap / 2)) rocks.push([px + gap / 2, pz + gap / 2, .32 + .1 * r(), 0, white, true]);   // a sunk layer in the gaps
+      }
     for (let i = 0; i < P.length; i++) {
       const a = P[i],
         b = P[(i + 1) % P.length],
@@ -4652,19 +4691,22 @@ function buildDrains(C, grp) {
         const u = s / L,
           bx = a[0] + (b[0] - a[0]) * u + (r() - .5) * .3,
           bz = a[1] + (b[1] - a[1]) * u + (r() - .5) * .3;
-        rocks.push([bx, bz, .22 + .22 * r(), 1]);
+        rocks.push([bx, bz, white ? .3 + .1 * r() : .22 + .22 * r(), 1, white]);
       }
     }
   }
   if (!rocks.length) return;
   const im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), lambert(0xffffff), rocks.length); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(rocks.length * 3), 3);
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), col = new THREE.Color(), grey = [0x8d8a83, 0x77746e, 0xa19d94, 0x6b6963, 0x9a968c];
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), col = new THREE.Color(), grey = [0x8d8a83, 0x77746e, 0xa19d94, 0x6b6963, 0x9a968c],
+    pale = [0xf2f0e8, 0xe6e3d8, 0xfaf8f2, 0xbcbab3, 0xa6a49e];   // white and greyish
   rocks.forEach((k, i) => {
     const s = k[2];
     Q.setFromEuler(E.set(r() * 3, r() * 6, r() * 3));
-    M.compose(V.set(k[0], C.h(k[0], k[1]) + s * .35, k[1]), Q, Sc.set(s * (1 + .4 * r()), s * .65, s * (1 + .4 * r())));
+    M.compose(V.set(k[0], C.h(k[0], k[1]) + s * (k[5] ? .02 : .35), k[1]), Q, Sc.set(s * (1 + .4 * r()), s * .65, s * (1 + .4 * r())));
     im.setMatrixAt(i, M);
-    col.setHex(grey[(r() * 5) | 0]);
+    col.setHex((k[4] ? pale : grey)[(r() * 5) | 0]);
+    if (k[4]) col.multiplyScalar(1.35); // white rock stays white in the low, warm sun
+    if (k[4] && !HX) { col.r *= .88; col.b *= 1.35; } // (the Standard look's sun is yellower: cooled back to white and grey)
     im.setColorAt(i, col);
   });
   im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.userData.keep = true; grp.add(im);
@@ -4992,14 +5034,14 @@ function labelTexture(text, bg) {
 // ---- the parking lot (tools/course/site_paint.py): asphalt with painted stalls draped on the ground, and the parked cars ----
 const LOT_LIFT = .1, CAR_GEOS = {};
 // a canvas draped on the ground over an outline P (scene [x, z]...): paint(g, tp, k, cv) draws on it (tp: scene x, z to canvas pixels; k pixels a metre)
-function drapeMesh(C, P, paint) {
+function drapeMesh(C, P, paint, cell = 2) {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of P) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
   x0 -= 1; z0 -= 1; x1 += 1; z1 += 1;
   const w = x1 - x0, d = z1 - z0, k = Math.min(10, 2048 / Math.max(w, d)), cv = document.createElement('canvas'); cv.width = Math.ceil(w * k); cv.height = Math.ceil(d * k);
   const g = cv.getContext('2d'), tp = (X, Z) => [(X - x0) * k, (Z - z0) * k];
   paint(g, tp, k, cv);
   const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
-  const nx = Math.max(1, Math.ceil(w / 2)), nz = Math.max(1, Math.ceil(d / 2)), pos = new Float32Array((nx + 1) * (nz + 1) * 3), uv = new Float32Array((nx + 1) * (nz + 1) * 2), idx = [];
+  const nx = Math.max(1, Math.ceil(w / cell)), nz = Math.max(1, Math.ceil(d / cell)), pos = new Float32Array((nx + 1) * (nz + 1) * 3), uv = new Float32Array((nx + 1) * (nz + 1) * 2), idx = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const X = x0 + w * i / nx, Z = z0 + d * j / nz, o = j * (nx + 1) + i; pos[o * 3] = X; pos[o * 3 + 1] = C.h(X, Z) + LOT_LIFT; pos[o * 3 + 2] = Z; uv[o * 2] = i / nx; uv[o * 2 + 1] = 1 - j / nz;
     if (i < nx && j < nz) idx.push(o, o + nx + 1, o + 1, o + 1, o + nx + 1, o + nx + 2);
@@ -5183,7 +5225,9 @@ function propPads(C) {
     return { r: R.flat(), x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
   }));
 }
-const onPad = (C, x, z) => propPads(C).some(p => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1 && inRings([p.r], x, z));
+// a white rock pit holds only stones: no grass of any kind inside it
+const inBed = (C, x, z) => !!(C.F && C.F.bed) && C.fieldAt(C.F.bed, x, z) < .6;
+const onPad = (C, x, z) => inBed(C, x, z) || propPads(C).some(p => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1 && inRings([p.r], x, z));
 // the play decks and the slide tower are solid; the rest (fence, canopies, swings) lets a disc through
 function parkColliders(C, b, colliders) {
   const id = 200001 + b.i, add = (x, z, yaw, w, d, y1) => colliders.push({ box: true, x, z, r: Math.hypot(w, d) / 2, c: Math.cos(yaw), s: -Math.sin(yaw), hw: w / 2 + .1, hd: d / 2 + .1, y1, t: id });
@@ -5754,15 +5798,118 @@ const HOUSE_SIDING = [0xe9e2cf, 0xd8cdb5, 0xc9c4b2, 0xb9c2b0, 0xa9b6b9, 0xe6dcc0
 const HOUSE_ROOF = [0x3b3a38, 0x46413b, 0x2f3033, 0x4a4540, 0x3f3b36, 0x353536];
 const HOUSE_BRICK = [0x8e4a3a, 0x9a5641, 0x7f4536, 0xa0634c, 0x8a5a48, 0x95604f];
 const HOUSE_DOOR = [0x2f3a2c, 0x4a2a20, 0x1f2a36, 0x5a3a26, 0x23262a, 0x6b2a24];
-function houseSpec(b) {
-  if (RDC.scene.houses.style === 'prairie') return prairieSpec(b);
-  const R = mulberry32(b.i * 7919 + 131), swap = b.w < b.d, W = swap ? b.d : b.w, D = swap ? b.w : b.d;
+// A house is built from its own footprint: cut into overlapping rectangles (the main block, then its wings), square to the outline's walls, so
+// each gets its own roof and the roofs meet in valleys. Returns { rot, rects } in the house's frame (+x along the main ridge, +z the front).
+const HOUSE_CELL = .4;
+function footprintRects(pts) {   // pts: [[x, z]] already square to the axes; the biggest rectangle inside, then those adding most of what is left
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of pts) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+  const c = HOUSE_CELL, w = Math.max(1, Math.round((x1 - x0) / c)), h = Math.max(1, Math.round((z1 - z0) / c)), cx = (x1 - x0) / w, cz = (z1 - z0) / h;
+  const inside = (x, z) => { let o = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) o = !o; } return o; };
+  const fill = new Uint8Array(w * h), done = new Uint8Array(w * h), rects = [];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) fill[j * w + i] = inside(x0 + (i + .5) * cx, z0 + (j + .5) * cz) ? 1 : 0;
+  const min = Math.ceil(3.2 / c);
+  while (rects.length < 4) {
+    const sum = new Int32Array((w + 1) * (h + 1));   // cells still to cover, summed
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) sum[(j + 1) * (w + 1) + i + 1] = sum[j * (w + 1) + i + 1] + sum[(j + 1) * (w + 1) + i] - sum[j * (w + 1) + i] + (fill[j * w + i] && !done[j * w + i] ? 1 : 0);
+    const left = (i0, i1, j0, j1) => sum[j1 * (w + 1) + i1] - sum[j0 * (w + 1) + i1] - sum[j1 * (w + 1) + i0] + sum[j0 * (w + 1) + i0];
+    let best = null;
+    const up = new Int32Array(w + 1);
+    for (let j = 0; j < h; j++) {   // every largest rectangle ending on this row (the histogram walk)
+      for (let i = 0; i < w; i++) up[i] = fill[j * w + i] ? up[i] + 1 : 0;
+      const st = [];
+      for (let i = 0; i <= w; i++) {
+        let from = i;
+        while (st.length && st[st.length - 1][1] >= up[i]) {
+          const [a, hh] = st.pop(); from = a;
+          if (hh >= min && i - a >= min) { const n = left(a, i, j + 1 - hh, j + 1), area = (i - a) * hh; if (!best || n > best.n || (n === best.n && area > best.area)) best = { n, area, i0: a, i1: i, j0: j + 1 - hh, j1: j + 1 }; }
+        }
+        st.push([from, up[i]]);
+      }
+    }
+    if (!best || (rects.length && best.n * cx * cz < 11)) break;
+    for (let j = best.j0; j < best.j1; j++) done.fill(1, j * w + best.i0, j * w + best.i1);
+    rects.push({ x0: x0 + best.i0 * cx, x1: x0 + best.i1 * cx, z0: z0 + best.j0 * cz, z1: z0 + best.j1 * cz });
+  }
+  return rects.length ? rects : [{ x0, x1, z0, z1 }];
+}
+function houseLayout(C, b) {
+  // the walls' own direction: the edges' angles, weighted by length, folded into a quarter turn
+  let sx = 0, sy = 0;
+  for (let i = 0; i < b.pts.length; i++) {
+    const p = b.pts[i], q = b.pts[(i + 1) % b.pts.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), a = 4 * Math.atan2(q[1] - p[1], q[0] - p[0]);
+    sx += L * Math.cos(a); sy += L * Math.sin(a);
+  }
+  let rot = -Math.atan2(sy, sx) / 4;
+  const local = r => b.pts.map(p => { const dx = p[0] - b.x, dz = p[1] - b.z, c = Math.cos(r), s = Math.sin(r); return [dx * c - dz * s, dx * s + dz * c]; });
+  let rects = footprintRects(local(rot));
+  const turn = () => { rects = rects.map(r => ({ x0: r.z0, x1: r.z1, z0: -r.x1, z1: -r.x0 })); rot += Math.PI / 2; };
+  if (rects[0].z1 - rects[0].z0 > rects[0].x1 - rects[0].x0) turn();
+  // the front faces away from the hole
+  const m = rects[0], mx = (m.x0 + m.x1) / 2, mz = (m.z0 + m.z1) / 2, D = m.z1 - m.z0;
+  const side = sg => { const z = mz + sg * (D / 2 + 6), c = Math.cos(rot), s = Math.sin(rot); return polyQ(C.center, b.x + mx * c + z * s, b.z - mx * s + z * c, 600).d; };
+  if (side(1) < side(-1)) { turn(); turn(); }
+  return { rot, rects };
+}
+// the wings' ridges run the way they stick out from the main block, and a wing as tall as the main block stops at its ridge (its inner gable stays hidden)
+function houseWings(rects) {
+  const m = rects[0], mx = (m.x0 + m.x1) / 2, mz = (m.z0 + m.z1) / 2;
+  m.ax = 'x';
+  for (const r of rects.slice(1)) {
+    const l = Math.max(0, m.x0 - r.x0), rr = Math.max(0, r.x1 - m.x1), bk = Math.max(0, m.z0 - r.z0), fr = Math.max(0, r.z1 - m.z1);
+    r.ax = Math.max(bk, fr) >= Math.max(l, rr) ? 'z' : 'x';
+    r.out = r.ax === 'z' ? (fr >= bk ? 'f' : 'b') : rr >= l ? 'r' : 'l';
+    if (r.ax === 'z' && l + rr < .5) { if (!bk && r.z0 < mz) r.z0 = mz; if (!fr && r.z1 > mz) r.z1 = mz; }
+    if (r.ax === 'x' && bk + fr < .5) { if (!l && r.x0 < mx) r.x0 = mx; if (!rr && r.x1 > mx) r.x1 = mx; }
+  }
+  return rects;
+}
+// is this spot (just outside a wall) free of every other block of the house?
+const houseOpen = (rects, me, x, z) => !rects.some(r => r !== me && x > r.x0 - .1 && x < r.x1 + .1 && z > r.z0 - .1 && z < r.z1 + .1);
+// the four walls of a block: its length, and the spot u along it (from its middle), out from it by d
+function houseFaces(r) {
+  const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, W = r.x1 - r.x0, D = r.z1 - r.z0;
+  return [
+    { k: 'f', L: W, at: (u, d) => [cx + u, r.z1 + d], sx: 1 }, { k: 'b', L: W, at: (u, d) => [cx + u, r.z0 - d], sx: 1 },
+    { k: 'r', L: D, at: (u, d) => [r.x1 + d, cz + u], sx: 0 }, { k: 'l', L: D, at: (u, d) => [r.x0 - d, cz + u], sx: 0 }
+  ];
+}
+// a box lying on a wall: w along the wall, h high, t through it
+function onWall(box, f, u, y, d, w, h, t, c) { const p = f.at(u, d); box(f.sx ? w : t, h, f.sx ? t : w, p[0], y, p[1], c); }
+// the middle and length of the longest open stretch of a wall (where a door can go)
+function houseRun(rects, r, f) {
+  let best = { L: 0, u: 0 }, from = null;
+  for (let u = -f.L / 2; u <= f.L / 2 + .3; u += .25) {
+    const p = f.at(u, .3), open = u <= f.L / 2 && houseOpen(rects, r, p[0], p[1]);
+    if (open && from == null) from = u;
+    if (!open && from != null) { const L = u - .25 - from; if (L > best.L) best = { L, u: from + L / 2 }; from = null; }
+  }
+  return best;
+}
+function houseSpec(b, C) {
+  if (RDC.scene.houses.style === 'prairie') return prairieSpec(b, C);
+  const R = mulberry32(b.i * 7919 + 131), { rot, rects } = houseLayout(C, b);
   const two = b.area > 200 && R() < .62, He = two ? 5.7 : 3.1, hip = R() < .68, pitch = .62 + R() * .22;
-  const garage = W > 15 && D > 7 ? (R() < .72 ? 'side' : 'front') : null, gl = garage ? Math.min(7.6, W * .34) : 0, gEnd = R() < .5 ? -1 : 1;
-  const mW = W - gl, rise = Math.min(6.2, D / 2 * pitch);
-  return { swap, W, D, He, hip, pitch, garage, gl, gEnd, mW, rise, two, brickFront: R() < .38,
+  const m = rects[0], W = m.x1 - m.x0, D = m.z1 - m.z0;
+  let garage = null;
+  if (rects.length === 1 && W > 15 && D > 7) {   // a plain rectangle: its own garage wing, one storey, at one end, set back a little
+    garage = R() < .72 ? 'side' : 'front';
+    const gl = Math.min(7.6, W * .34), gEnd = R() < .5 ? -1 : 1, g = { x0: gEnd > 0 ? m.x1 - gl : m.x0, x1: gEnd > 0 ? m.x1 : m.x0 + gl, z0: m.z0, z1: m.z1 - 1, ax: 'x', g: true, out: gEnd > 0 ? 'r' : 'l' };
+    if (gEnd > 0) m.x1 -= gl; else m.x0 += gl;
+    m.ax = 'x'; rects.push(g);
+  } else {
+    houseWings(rects);
+    const small = rects.slice(1).filter(r => (r.x1 - r.x0) * (r.z1 - r.z0) < 90).pop();   // the smallest wing is the garage
+    if (small) { small.g = true; garage = 'side'; }
+  }
+  const rise = Math.min(6.2, Math.min(m.x1 - m.x0, D) / 2 * pitch);
+  for (const r of rects) {
+    r.h = r === m ? He : r.g ? Math.min(He, 3.0) : He;
+    const across = r.ax === 'x' ? r.z1 - r.z0 : r.x1 - r.x0;
+    r.rise = r === m ? rise : Math.min(rise * (r.h < He ? .8 : .96), across / 2 * pitch);
+  }
+  return { rot, rects, He, hip, pitch, garage, rise, two, brickFront: R() < .38,
     siding: HOUSE_SIDING[(R() * HOUSE_SIDING.length) | 0], roof: HOUSE_ROOF[(R() * HOUSE_ROOF.length) | 0], brick: HOUSE_BRICK[(R() * HOUSE_BRICK.length) | 0], door: HOUSE_DOOR[(R() * HOUSE_DOOR.length) | 0],
-    gable: R() < .85, gableOff: (R() - .5) * .3, chim: R() < .7 };
+    gable: R() < .85, chim: R() < .7 };
 }
 // a hipped roof over a w x d rectangle (ridge along x), eaves `over` past the walls, rise h; the four faces wound to face out
 function hipRoofGeo(w, d, h, over) {
@@ -5775,62 +5922,69 @@ function hipRoofGeo(w, d, h, over) {
 }
 // a house's local frame for its parts: local +z is the front (the street side), the back the long side nearer the hole's centre line
 function houseFrame(C, b, out) {
-  const H = b.house, a = -b.rot * DEG + (H.swap ? Math.PI / 2 : 0), ca = Math.cos(a), sa = Math.sin(a);
-  const side = sg => polyQ(C.center, b.x + sa * sg * (H.D / 2 + 6), b.z + ca * sg * (H.D / 2 + 6), 600).d;
-  const rot = a + (side(1) < side(-1) ? Math.PI : 0);
-  const T = new THREE.Matrix4().makeRotationY(rot).setPosition(b.x, 0, b.z);
+  const T = new THREE.Matrix4().makeRotationY(b.house.rot).setPosition(b.x, 0, b.z);
   const add = p => { p.m = T.clone().multiply(p.m || new THREE.Matrix4()); out.push(p); };
   return { add, box: (w, h, d, x, y, z, c) => add(lbx(w, h, d, x, y, z, c)) };
 }
 function houseParts(C, b, out) {
-  const H = b.house, { W, D, He, gl, gEnd, mW, rise } = H, base = b.lo - .8, y0 = b.hi + .05, trim = 0xf4f2ec, glass = 0x3a4650;
+  const H = b.house, { rects, He } = H, m = rects[0], base = b.lo - .8, y0 = b.hi + .05, trim = 0xf4f2ec, glass = 0x3a4650;
   const { add, box } = houseFrame(C, b, out);
-  const mx = gl ? -gEnd * gl / 2 : 0, gx = gEnd * (W / 2 - gl / 2);   // the main block's and the garage wing's centres along x
-  // main block: brick skirt, siding above, a brick front on some
-  box(mW, y0 + .7 - base, D, mx, (base + y0 + .7) / 2, 0, H.brick);
-  box(mW - .02, He - .7, D - .02, mx, y0 + .7 + (He - .7) / 2, 0, H.siding);
-  if (H.brickFront) box(mW, He - .7, .06, mx, y0 + .7 + (He - .7) / 2, D / 2 + .01, H.brick);
-  const roofG = H.hip ? hipRoofGeo(mW, D, rise, .45) : gableRoof(mW, D, rise, .45);
-  add({ g: roofG, c: H.roof, m: new THREE.Matrix4().makeTranslation(mx, y0 + He, 0) });
-  if (!H.hip) for (const sg of [-1, 1]) {   // gable ends: siding triangles under the roof
-    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute([sg * mW / 2, 0, D / 2, sg * mW / 2, 0, -D / 2, sg * mW / 2, rise, 0], 3));
-    add({ g: tg, c: H.siding, m: new THREE.Matrix4().makeTranslation(mx, y0 + He, 0) });
+  const tri = (v, c, at) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); add({ g, c, m: new THREE.Matrix4().makeTranslation(...at) }); };
+  rects.forEach((r, n) => {
+    const e = n * .012, w = r.x1 - r.x0 - e, d = r.z1 - r.z0 - e, x = (r.x0 + r.x1) / 2, z = (r.z0 + r.z1) / 2, h = r.h - e;
+    // brick skirt, siding above (a brick front on some), and the block's own roof: the main one hipped or gabled, the wings gabled
+    box(w, y0 + .7 - base, d, x, (base + y0 + .7) / 2, z, H.brick);
+    box(w - .02, h - .7, d - .02, x, y0 + .7 + (h - .7) / 2, z, H.siding);
+    if (H.brickFront && !n) box(w, h - .7, .06, x, y0 + .7 + (h - .7) / 2, r.z1 + .01, H.brick);
+    const alongX = r.ax === 'x';
+    if (H.hip && !n) add({ g: hipRoofGeo(w, d, r.rise, .45), c: H.roof, m: new THREE.Matrix4().makeTranslation(x, y0 + h, z) });
+    else {
+      const rm = new THREE.Matrix4(); if (!alongX) rm.makeRotationY(Math.PI / 2);
+      add({ g: gableRoof(alongX ? w : d, alongX ? d : w, r.rise, .45), c: H.roof, m: rm.setPosition(x, y0 + h, z) });
+      for (const sg of [-1, 1])   // the gable ends: siding triangles under the roof
+        tri(alongX ? [sg * w / 2, 0, d / 2, sg * w / 2, 0, -d / 2, sg * w / 2, r.rise, 0] : [w / 2, 0, sg * d / 2, -w / 2, 0, sg * d / 2, 0, r.rise, sg * d / 2], H.siding, [x, y0 + h, z]);
+    }
+  });
+  const faces = houseFaces(m), front = faces[0], back = faces[1];
+  const door = houseRun(rects, m, front), patio = houseRun(rects, m, back);
+  // the front door, under its own cross gable where the wall is wide enough
+  const porch = H.gable && door.L > 7.5, fd = porch ? 1.2 : 0, fw = Math.min(5.6, door.L * .5), fx = front.at(door.u, 0)[0];
+  if (porch) {
+    const fr = Math.min(H.rise * .92, fw / 2 * (H.pitch + .25));
+    box(fw, He - .02, fd, fx, y0 + He / 2, m.z1 + fd / 2 - .02, H.brickFront ? H.brick : H.siding);
+    box(fw + .02, y0 + .7 - base, fd, fx, (base + y0 + .7) / 2, m.z1 + fd / 2 - .02, H.brick);
+    add({ g: gableRoof(fd + 2.2, fw, fr, .35), c: H.roof, m: new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(fx, y0 + He, m.z1 + fd / 2 - 1.1) });
+    tri([-fw / 2, 0, 0, fw / 2, 0, 0, 0, fr, 0], trim, [fx, y0 + He, m.z1 + fd + .01]);
   }
-  // garage wing: one storey, its own hipped roof; doors on its end (side-load) or front
-  if (gl) {
-    const gh = 3.0, gr = Math.min(rise * .8, (D - 1) / 2 * H.pitch);
-    box(gl, y0 + .5 - base, D - 1, gx, (base + y0 + .5) / 2, -.5, H.brick);
-    box(gl - .02, gh - .5, D - 1.02, gx, y0 + .5 + (gh - .5) / 2, -.5, H.siding);
-    add({ g: hipRoofGeo(gl, D - 1, gr, .4), c: H.roof, m: new THREE.Matrix4().makeTranslation(gx, y0 + gh, -.5) });
-    if (H.garage === 'side') { const ex = gx + gEnd * (gl / 2 + .03); for (const k of [-1, 1]) { box(.06, 2.3, 2.7, ex, y0 + 1.15, -.5 + k * 1.6, trim); box(.07, 2.1, 2.5, ex, y0 + 1.07, -.5 + k * 1.6, 0xe9e7e0); } }
-    else for (const k of [-1, 1]) { box(2.7, 2.3, .06, gx + k * gl * .24, y0 + 1.15, D / 2 - .5 + .03, trim); box(2.5, 2.1, .07, gx + k * gl * .24, y0 + 1.07, D / 2 - .5 + .04, 0xe9e7e0); }
+  if (door.L > 1.6) { const fz = m.z1 + fd + .02; box(1.5, 2.6, .05, fx, y0 + 1.3, fz, trim); box(1.0, 2.2, .07, fx, y0 + 1.12, fz + .01, H.door); }
+  if (patio.L > 3) { onWall(box, back, patio.u, y0 + 1.1, .03, 2.4, 2.2, .05, trim); onWall(box, back, patio.u, y0 + 1.05, .05, 2.2, 2.0, .07, glass); }
+  // garage doors on the garage's outer end (a plain house's may face the street instead)
+  let gWall = null, gRect = rects.find(r => r.g);
+  if (gRect) {
+    gWall = houseFaces(gRect).find(f => f.k === (H.garage === 'front' ? 'f' : gRect.out));
+    const nd = gWall.L >= 6 ? 2 : 1, dw = Math.min(2.6, gWall.L / nd - .5);
+    for (let k = 0; k < nd; k++) { const u = (k - (nd - 1) / 2) * gWall.L / nd; onWall(box, gWall, u, y0 + 1.15, .03, dw + .2, 2.3, .06, trim); onWall(box, gWall, u, y0 + 1.07, .05, dw, 2.1, .07, 0xe9e7e0); }
   }
-  // front cross gable over the entry, with the door under it
-  const fx = mx + H.gableOff * mW, fw = Math.min(5.6, mW * .4);
-  if (H.gable && mW > 9) {
-    const fr = Math.min(rise * .92, fw / 2 * (H.pitch + .25)), fd = 1.2;
-    box(fw, He - .02, fd, fx, y0 + He / 2, D / 2 + fd / 2 - .02, H.brickFront ? H.brick : H.siding);
-    box(fw + .02, y0 + .7 - base, fd, fx, (base + y0 + .7) / 2, D / 2 + fd / 2 - .02, H.brick);
-    add({ g: gableRoof(fd + 2.2, fw, fr, .35), c: H.roof, m: new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(fx, y0 + He, D / 2 + fd / 2 - 1.1) });
-    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute([-fw / 2, 0, 0, fw / 2, 0, 0, 0, fr, 0], 3));
-    add({ g: tg, c: trim, m: new THREE.Matrix4().makeTranslation(fx, y0 + He, D / 2 + fd + .01) });
-  }
-  const fz = D / 2 + (H.gable && mW > 9 ? 1.2 : 0) + .02;
-  box(1.5, 2.6, .05, fx, y0 + 1.3, fz, trim); box(1.0, 2.2, .07, fx, y0 + 1.12, fz + .01, H.door);
-  // windows: white trim and dark glass, in rows; the back gets a wide patio door
-  const win = (x, y, z, w, h) => { box(w + .24, h + .24, .05, x, y, z, trim); box(w, h, .07, x, y, z + (z > 0 ? .01 : -.01), glass); };
-  const rows = H.two ? [y0 + 1.6, y0 + 4.4] : [y0 + 1.6], nW = Math.max(2, Math.floor(mW / 3.3));
-  for (let k = 0; k < nW; k++) {
-    const x = mx - mW / 2 + (k + .5) * mW / nW;
-    for (const y of rows) {
-      if (!(Math.abs(x - fx) < fw / 2 + .6 && H.gable && mW > 9 && y < y0 + 3)) win(x, y, D / 2 + .04, 1.0, 1.5);   // (not behind the front gable's door)
-      if (!(k === (nW >> 1) && y === rows[0])) win(x, y, -D / 2 - .04, 1.0, 1.5);
+  // windows: white trim and dark glass in rows, on every wall that is not against another block
+  for (const r of rects) {
+    const rows = r.h > 4 ? [y0 + 1.6, y0 + 4.4] : [y0 + 1.6];
+    for (const f of houseFaces(r)) {
+      const n = f.L < 2.4 ? 0 : Math.max(1, Math.floor(f.L / 3.3));
+      for (let k = 0; k < n; k++) {
+        const u = -f.L / 2 + (k + .5) * f.L / n;
+        if ([u - .6, u + .6].some(v => { const p = f.at(v, .3); return !houseOpen(rects, r, p[0], p[1]); })) continue;
+        for (const y of rows) {
+          const low = y === rows[0];
+          if (r === gRect && gWall && f.k === gWall.k && low) continue;
+          if (r === m && low && ((f.k === 'f' && Math.abs(u - door.u) < (porch ? fw / 2 + .6 : 1.4)) || (f.k === 'b' && patio.L > 3 && Math.abs(u - patio.u) < 1.9))) continue;
+          onWall(box, f, u, y, .03, 1.24, 1.74, .05, trim); onWall(box, f, u, y, .05, 1.0, 1.5, .07, glass);
+        }
+      }
     }
   }
-  const px = mx - mW / 2 + ((nW >> 1) + .5) * mW / nW;
-  box(2.4, 2.2, .05, px, y0 + 1.1, -D / 2 - .03, trim); box(2.2, 2.0, .07, px, y0 + 1.05, -D / 2 - .05, glass);
-  // brick chimney on the end away from the garage, through the eave, above the ridge
-  if (H.chim) { const cx = mx - gEnd * (mW / 2 + .35), top = y0 + He + rise + .9; box(1.6, top - base, 1.0, cx, (top + base) / 2, -D * .1, H.brick); box(1.8, .2, 1.2, cx, top, -D * .1, 0x6a5a50); }
+  // a brick chimney on an open end of the main block, through the eave, above the ridge
+  const end = faces.slice(2).find(f => [-1, 0, 1].every(v => { const p = f.at(v, .8); return houseOpen(rects, m, p[0], p[1]); }));
+  if (H.chim && end) { const p = end.at(-(m.z1 - m.z0) * .1, .35), top = y0 + He + H.rise + .9; box(1.6, top - base, 1.0, p[0], (top + base) / 2, p[1], H.brick); box(1.8, .2, 1.2, p[0], top, p[1], 0x6a5a50); }
 }
 // ---- Prairie houses (scene.houses.style 'prairie': Chalet Hills). Northern Illinois Prairie School homes: long and low, a low-pitched hipped
 // roof with deep eaves and a light fascia, a roman-brick lower storey on a limestone sill band, stucco above it between dark wood bands,
@@ -5840,17 +5994,32 @@ const PRAIRIE_STUCCO = [0xe6dbbd, 0xd9c99f, 0xcbbb92, 0xbdb48e, 0xd8cfb4, 0xc4a8
 const PRAIRIE_BRICK = [0xa8784f, 0x8e5a3c, 0xb88a5a, 0x7a4a34, 0x9c6a48, 0xc09868];
 const PRAIRIE_ROOF = [0x4a4a44, 0x3e3a33, 0x55604f, 0x5a4535, 0x44494a, 0x6a4a3a];
 const PRAIRIE_TRIM = [0x3e2f22, 0x4a3a28, 0x5a4632, 0x34382c];
-function prairieSpec(b) {
-  const R = mulberry32(b.i * 7919 + 977), swap = b.w < b.d, W = swap ? b.d : b.w, D = swap ? b.w : b.d;
+function prairieSpec(b, C) {
+  const R = mulberry32(b.i * 7919 + 977), { rot, rects } = houseLayout(C, b), m = rects[0], W = m.x1 - m.x0, D = m.z1 - m.z0;
   const two = b.area > 170 && R() < .72, He = two ? 5.9 : 3.3;
-  const gl = W > 14 && D > 7 ? Math.min(7.4, W * .33) : 0, gEnd = R() < .5 ? -1 : 1, mW = W - gl;
-  const pick = a => a[(R() * a.length) | 0];
-  return { prairie: true, swap, W, D, He, two, gl, gEnd, mW, rise: Math.min(2.3, (D / 2 + 1.1) * .3), over: 1.05 + R() * .3, sideLoad: R() < .6,
-    stucco: pick(PRAIRIE_STUCCO), brick: pick(PRAIRIE_BRICK), roof: pick(PRAIRIE_ROOF), trim: pick(PRAIRIE_TRIM), door: pick(HOUSE_DOOR),
-    porchOff: (R() - .5) * .3, chim: R() < .8, allBrick: R() < .25 };
+  const pitch = .26 + R() * .12, over = .9 + R() * .45;
+  let sideLoad = false;
+  if (rects.length === 1 && W > 13 && D > 6.5) {   // a plain rectangle: the garage wing at one end, set back a little
+    const gl = Math.min(7.8, W * .36), gEnd = R() < .5 ? -1 : 1, g = { x0: gEnd > 0 ? m.x1 - gl : m.x0, x1: gEnd > 0 ? m.x1 : m.x0 + gl, z0: m.z0, z1: m.z1 - 1.2, g: true, out: gEnd > 0 ? 'r' : 'l' };
+    if (gEnd > 0) m.x1 -= gl; else m.x0 += gl;
+    m.ax = 'x'; rects.push(g); sideLoad = R() < .55;
+  } else {
+    houseWings(rects);
+    const small = rects.slice(1).filter(r => (r.x1 - r.x0) * (r.z1 - r.z0) < 90).pop();
+    if (small) { small.g = true; sideLoad = true; }
+  }
+  const rise = Math.max(.9, Math.min(3, Math.min(m.x1 - m.x0, D) / 2 * pitch));
+  for (const r of rects) {
+    r.h = r.g ? Math.min(He, 3.1) : He;
+    r.rise = r === m ? rise : Math.min(rise * (r.h < He ? .8 : .96), Math.min(r.x1 - r.x0, r.z1 - r.z0) / 2 * pitch + .2);
+  }
+  return { rot, rects, He, pitch, over, rise, two, prairie: true, sideLoad,
+    stucco: PRAIRIE_STUCCO[(R() * PRAIRIE_STUCCO.length) | 0], brick: PRAIRIE_BRICK[(R() * PRAIRIE_BRICK.length) | 0], roof: PRAIRIE_ROOF[(R() * PRAIRIE_ROOF.length) | 0],
+    trim: PRAIRIE_TRIM[(R() * PRAIRIE_TRIM.length) | 0], door: HOUSE_DOOR[(R() * HOUSE_DOOR.length) | 0],
+    chim: R() < .8, allBrick: R() < .25 };
 }
 function prairieParts(C, b, out) {
-  const H = b.house, { W, D, He, gl, gEnd, mW, rise, over } = H, base = b.lo - .8, y0 = b.hi + .05, sill = 0xd9d0b8, fascia = 0xece5d3, glass = 0x34424a;
+  const H = b.house, { rects, He, rise, over } = H, m = rects[0], base = b.lo - .8, y0 = b.hi + .05, sill = 0xd9d0b8, fascia = 0xece5d3, glass = 0x34424a;
   const { add, box } = houseFrame(C, b, out);
   // a low hip with deep eaves, the eave edge picked out by a light fascia all round
   const hip = (w, d, x, y, z, r, o) => {
@@ -5867,33 +6036,43 @@ function prairieParts(C, b, out) {
     if (h > 4) box(w + .1, .22, d + .1, x, y0 + 2.9, z, H.trim);
     box(w + .08, .32, d + .08, x, y0 + h - .17, z, H.trim);
   };
-  const mx = gl ? -gEnd * gl / 2 : 0, gx = gEnd * (W / 2 - gl / 2);
-  block(mW, D, mx, 0, He); hip(mW, D, mx, y0 + He, 0, rise, over);
-  // the wing: one storey, set back a little, its own low hip; the garage doors on its end or front, stained wood
-  if (gl) {
-    block(gl, D - 1.2, gx, -.6, 3.1); hip(gl, D - 1.2, gx, y0 + 3.1, -.6, Math.min(rise * .8, 1.6), over * .85);
-    if (H.sideLoad) { const ex = gx + gEnd * (gl / 2 + .03); for (const k of [-1, 1]) box(.07, 2.2, 2.6, ex, y0 + 1.1, -.6 + k * 1.55, 0x7a5a3a); }
-    else for (const k of [-1, 1]) box(2.6, 2.2, .07, gx + k * gl * .24, y0 + 1.1, D / 2 - 1.2 + .04, 0x7a5a3a);
+  rects.forEach((r, n) => {   // each block and its own low hip
+    const e = n * .012, w = r.x1 - r.x0 - e, d = r.z1 - r.z0 - e, x = (r.x0 + r.x1) / 2, z = (r.z0 + r.z1) / 2;
+    block(w, d, x, z, r.h - e); hip(w, d, x, y0 + r.h - e, z, r.rise, n ? over * .85 : over);
+  });
+  const faces = houseFaces(m), front = faces[0], back = faces[1], door = houseRun(rects, m, front), patio = houseRun(rects, m, back);
+  const px = front.at(door.u, 0)[0], porch = door.L > 6, gRect = rects.find(r => r.g), gWall = gRect && houseFaces(gRect).find(f => f.k === (H.sideLoad ? gRect.out : 'f'));
+  if (gWall) {   // garage doors, stained wood
+    const nd = gWall.L >= 6 ? 2 : 1, dw = Math.min(2.6, gWall.L / nd - .5);
+    for (let k = 0; k < nd; k++) onWall(box, gWall, (k - (nd - 1) / 2) * gWall.L / nd, y0 + 1.1, .04, dw, 2.2, .07, 0x7a5a3a);
   }
-  // ribbon windows: a band of casements under the eaves (a dark mullion every 0.9 m), and grouped ones below
-  const ribbon = (x, y, z, w, h, sz) => {
-    box(w + .2, h + .2, .05, x, y, z, H.trim); box(w, h, .07, x, y, z + sz * .01, glass);
-    for (let k = 1, n = Math.max(2, Math.round(w / .9)); k < n; k++) box(.08, h, .1, x - w / 2 + k * w / n, y, z + sz * .02, H.trim);
-    box(w + .5, .12, .3, x, y - h / 2 - .14, z + sz * .1, sill);
+  // ribbon windows: a band of casements (a dark mullion every 0.9 m), on every wall that is not against another block
+  const ribbon = (f, u, y, w, h) => {
+    onWall(box, f, u, y, .03, w + .2, h + .2, .05, H.trim); onWall(box, f, u, y, .04, w, h, .07, glass);
+    for (let k = 1, n = Math.max(2, Math.round(w / .9)); k < n; k++) onWall(box, f, u - w / 2 + k * w / n, y, .05, .08, h, .1, H.trim);
+    onWall(box, f, u, y - h / 2 - .14, .13, w + .5, .12, .3, sill);
   };
-  const fz = D / 2 + .03, bz = -D / 2 - .03, top = y0 + He - .95, px = mx + H.porchOff * mW;
-  if (H.two) { ribbon(mx, top, fz, mW * .66, 1.2, 1); ribbon(mx, top, bz, mW * .72, 1.2, -1); }
-  else { ribbon(mx, y0 + 1.9, bz, mW * .6, 1.4, -1); }
-  for (const sx of [-1, 1]) { const x = px + sx * (mW * .22 + 1.2); if (Math.abs(x - mx) < mW / 2 - 1.6) ribbon(x, y0 + 1.75, fz, Math.min(3.6, mW * .2), 1.4, 1); }
-  if (H.two) ribbon(mx - mW * .2, y0 + 1.75, bz, mW * .3, 1.4, -1);
-  box(3.0, 2.2, .07, mx + mW * .18, y0 + 1.1, bz - .01, glass); box(3.2, 2.35, .05, mx + mW * .18, y0 + 1.15, bz, H.trim);   // the patio doors
+  for (const r of rects) {
+    for (const f of houseFaces(r)) {
+      if (r === gRect && gWall && f.k === gWall.k) continue;
+      const run = houseRun(rects, r, f); if (run.L < 2.6) continue;
+      const w = Math.min(run.L - 1, r === m && (f.k === 'f' || f.k === 'b') ? run.L * .7 : 3.6);
+      if (r.h > 4) ribbon(f, run.u, y0 + r.h - .95, w, 1.2);
+      if (r === m && f.k === 'f') { for (const sx of [-1, 1]) { const u = door.u + sx * (run.L * .22 + 1.2); if (porch && Math.abs(u - run.u) < run.L / 2 - 1.4) ribbon(f, u, y0 + 1.75, Math.min(3.2, run.L * .2), 1.4); } }
+      else if (r === m && f.k === 'b') { if (run.L > 9) ribbon(f, run.u - run.L * .25, y0 + 1.75, run.L * .3, 1.4); }
+      else ribbon(f, run.u, y0 + 1.75, w, 1.4);
+    }
+  }
+  if (patio.L > 4) { const u = patio.u + Math.min(patio.L * .18, patio.L / 2 - 1.8); onWall(box, back, u, y0 + 1.15, .03, 3.2, 2.35, .05, H.trim); onWall(box, back, u, y0 + 1.1, .05, 3.0, 2.2, .07, glass); }
   // the entry porch: a slab, two square brick piers with limestone caps, a low hipped roof; the door behind
-  box(4.8, .2, 2.6, px, y0 + .05, D / 2 + 1.3, sill);
-  for (const sx of [-1, 1]) { box(.75, 2.5, .75, px + sx * 2.0, y0 + 1.25, D / 2 + 2.1, H.brick); box(.95, .2, .95, px + sx * 2.0, y0 + 2.6, D / 2 + 2.1, sill); }
-  hip(4.8, 2.6, px, y0 + 2.75, D / 2 + 1.3, .55, .55);
-  box(1.4, 2.5, .05, px, y0 + 1.25, fz, H.trim); box(1.0, 2.2, .07, px, y0 + 1.12, fz + .01, H.door);
+  if (porch) {
+    box(4.8, .2, 2.6, px, y0 + .05, m.z1 + 1.3, sill);
+    for (const sx of [-1, 1]) { box(.75, 2.5, .75, px + sx * 2.0, y0 + 1.25, m.z1 + 2.1, H.brick); box(.95, .2, .95, px + sx * 2.0, y0 + 2.6, m.z1 + 2.1, sill); }
+    hip(4.8, 2.6, px, y0 + 2.75, m.z1 + 1.3, .55, .55);
+  }
+  if (door.L > 1.6) { box(1.4, 2.5, .05, px, y0 + 1.25, m.z1 + .03, H.trim); box(1.0, 2.2, .07, px, y0 + 1.12, m.z1 + .04, H.door); }
   // a broad, low chimney through the ridge with a stone cap
-  if (H.chim) { const cx = mx - gEnd * mW * .18, ct = y0 + He + rise + .7; box(2.4, ct - base, 1.1, cx, (ct + base) / 2, -D * .05, H.brick); box(2.8, .22, 1.5, cx, ct, -D * .05, sill); }
+  if (H.chim) { const cx = (m.x0 + m.x1) / 2 - (m.x1 - m.x0) * .18, cz = (m.z0 + m.z1) / 2 - (m.z1 - m.z0) * .05, ct = y0 + He + rise + .7; box(2.4, ct - base, 1.1, cx, (ct + base) / 2, cz, H.brick); box(2.8, .22, 1.5, cx, ct, cz, sill); }
 }
 // the Vosges, the Black Forest and the Jura on the horizon, as the club describes the views from the Geissberg
 function realRanges(C, grp) {
@@ -6651,9 +6830,10 @@ function updateParticles(dt) {
 }
 
 /* ---------- terrain & hole build ---------- */
-function axisCoords(min, max, step, ext, fine) {
-  // fine = [lo, hi, step]: a finer mesh across that stretch (round the green, so its slopes are drawn)
-  const a = []; for (let v = min; v <= max + 1e-6;) { a.push(v); v += fine && v >= fine[0] && v < fine[1] ? fine[2] : step; }
+function axisCoords(min, max, step, ext, fine, more = []) {
+  // fine = [lo, hi, step]: a finer mesh across that stretch (round the green, so its slopes are drawn); more: more such stretches
+  const spans = fine ? [fine, ...more] : more;
+  const a = []; for (let v = min; v <= max + 1e-6;) { a.push(v); v += Math.min(step, ...spans.filter(f => v >= f[0] - 1e-6 && v < f[1]).map(f => f[2])); }
   let s = step, v = min; while (v > min - ext) { s *= 1.3; v -= s; a.unshift(v); }
   s = step; v = a[a.length - 1]; while (v < max + ext) { s *= 1.3; v += s; a.push(v); }
   return a;
@@ -9659,10 +9839,11 @@ function makeVehicle(L, kind, geo, first, wait, busy) {
   return e;
 }
 const PARAGLIDER_ON = false; // switched off but kept: set true to bring the paraglider back
-/* --- a small fountain in the hole-1 pond (right of the tee box): a spray of drops about 10 ft up, from the middle of the water --- */
+/* --- pond fountains: a spray of drops about 10 ft up. scene.fountainHole puts one in the middle of the pond to the right of that hole's tee; a course's
+   data `fountains` ([e, n], painted `fountain` dots) puts one at each spot within reach of the hole being played. --- */
 const FOUNTAIN_UP = 10 * .3048;
-function makeFountain(L) {
-  const C = L.C, tee = C.def.tee, wet = (x, z) => C.surf(x, z) === S.WATER; let best = null;
+function pondFountain(C) {
+  const tee = C.def.tee, wet = (x, z) => C.surf(x, z) === S.WATER; let best = null;
   for (const p of C.ponds) {   // the pond to the right of the tee: the middle of its water
     if (p.creek) continue; const r = p.q.enu[0], n = r.length >> 1; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (let i = 0; i < n; i++) { const q = C.loc(r[2 * i], r[2 * i + 1]), z = -q[1]; x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
@@ -9671,7 +9852,19 @@ function makeFountain(L) {
     if (k < 20) continue; const cx = sx / k, cz = sz / k; if (!wet(cx, cz)) continue;
     const d = Math.hypot(cx - tee.x, cz + tee.f); if (!best || d < best.d) best = { x: cx, z: cz, lv: p.lv, d };
   }
-  if (!best) return null;
+  return best;
+}
+function paintedFountains(C) {
+  const I = C.inner, out = [];
+  for (const [e, n] of RDC.data.fountains || []) {
+    const q = C.loc(e, n), x = q[0], z = -q[1];
+    if (x < I.minX - 80 || x > I.maxX + 80 || z < I.minZ - 80 || z > I.maxZ + 80) continue;
+    const lv = C.wl(x, z);
+    if (lv > -1e8) out.push({ x, z, lv });
+  }
+  return out;
+}
+function makeFountain(L, best) {
   const N = 110, g0 = 9.81, v0 = Math.sqrt(2 * g0 * FOUNTAIN_UP), T = 2 * v0 / g0, pos = new Float32Array(N * 3), drops = [];
   for (let i = 0; i < N; i++) drops.push({ ph: i / N, a: Math.random() * TAU, h: Math.random() * 1.3, v: v0 * (.93 + Math.random() * .07) });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -10003,9 +10196,9 @@ function buildLife(C, grp) {
         L.ents.push(L.cartRide);
       }
     }
-    if (G.hole + 1 === RDC.scene.fountainHole) {
-      const f = makeFountain(L);
-      if (f) L.ents.push(f);
+    {
+      const at = G.hole + 1 === RDC.scene.fountainHole ? pondFountain(C) : null;
+      for (const spot of [...(at ? [at] : []), ...(G.pg ? [] : paintedFountains(C))]) L.ents.push(makeFountain(L, spot));
     }
     const roadCars = Math.max(0, ...(RDC.data.roadBusy || []).map(b => (b ? b[0] : 0)));
     if (GC.hw) {
