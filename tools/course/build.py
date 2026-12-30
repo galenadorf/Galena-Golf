@@ -1382,15 +1382,17 @@ def tree_edits(F, trees, fair):
                 t.update(kind=k1, h=tree_height(k1, t['d'])); nk += 1
         print(nk, f'trees of kind {k0} made kind {k1} (course.TREES_KIND)')
     # course.PINES_ALONG = [dict(hole, reach m, creek m)]: every tree (not a shrub, bush or road spear) within `reach` of that hole's line, and more than `creek` m from
-    # the creek, is a southern (loblolly) pine, kind 4, its height and crown in a pine's range
+    # the creek, is a common pine (kind 29: branches low down), its height and crown in a pine's range
     for pa in getattr(course, 'PINES_ALONG', []):
         hl = [h for h in F['hole'] if str(h['ref']) == str(pa['hole'])][0]['line']
         cr, nk = unary_union(creek_pieces() or [Point(0, 0).buffer(0)]), 0
         for t in trees:
             p = Point(t['e'], t['n'])
             if t['kind'] in (0, 2, 8) and hl.distance(p) < pa['reach'] and cr.distance(p) > pa.get('creek', 14):
-                t.update(kind=4, d=round(min(9.0, max(5.0, t['d'])), 1), h=round(min(27.0, max(18.0, t['h'] * 1.3)), 1)); nk += 1
-        print(nk, f"trees along hole {pa['hole']} made southern pines (course.PINES_ALONG)")
+                t.update(kind=29, d=round(min(9.0, max(5.0, t['d'])), 1), h=round(min(27.0, max(18.0, t['h'] * 1.3)), 1)); nk += 1
+                if pa.get('wide') and wide_side(hl, cr, p):
+                    t['d'] = round(t['d'] * pa['wide'], 1)
+        print(nk, f"trees along hole {pa['hole']} made common pines (course.PINES_ALONG)")
     if getattr(course, 'PINES_NEAR_GREENS', None):   # course.PINES_NEAR_GREENS = m (Augusta 60): every lidar broadleaf whose trunk is within that many metres of a green is a pine
         # (the lidar's broadleaf / conifer split is wrong round Augusta's greens: the photographs show tall pines there). The crown is narrowed to a pine's (at
         # most 11 m) and the height kept at the lidar's, but at least 18 m. Trees painted in by hand (trees_x_added.json) stay as painted
@@ -1413,7 +1415,7 @@ def tree_edits(F, trees, fair):
 def drop_doubles(trees):
     """A broadleaf on a conifer's own trunk (within 1 m) is the same tree found twice (on the map and in the aerial): it goes, the conifer stays.
     Its round crown showed through the spruce's open boughs in the High graphics. With TREE_DROP_KEEP_ORDER the last tree takes its place."""
-    con = [t for t in trees if t['kind'] in (2, 4)]
+    con = [t for t in trees if t['kind'] in (2, 4, 29)]
     if not con:
         return trees
     from scipy.spatial import cKDTree
@@ -1497,6 +1499,16 @@ def creek_trees(F, trees, water, creek, fair, paths, bound):
     if th:
         undergrowth += creek_thicket(th, F, trees, water, creek, fair, paths)
     return trees, undergrowth
+
+
+def wide_side(hl, cr, p):
+    """PINES_ALONG wide: a tree right of the hole line (facing from the tee), or left of it before the line reaches the creek."""
+    s = hl.project(p)
+    a, b = hl.interpolate(max(0, s - 4)), hl.interpolate(min(hl.length, s + 4))
+    if (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) < 0:
+        return True
+    x = hl.intersection(cr)
+    return x.is_empty or s < min(hl.project(Point(c)) for g in getattr(x, 'geoms', [x]) for c in g.coords)
 
 
 def creek_thicket(th, F, trees, water, creek, fair, paths):
@@ -1772,6 +1784,12 @@ def main():
         trees = trees_off_paths(trees, paths, course.TREES_OFF_PATHS)
     trees, undergrowth = creek_trees(F, trees, water, creek, fair, paths, bound)
     trees = drop_doubles(trees)
+    if getattr(course, 'CONIFERS_COMMON', False):   # course.CONIFERS_COMMON: every spruce and pine (kinds 2, 4) is a common pine (kind 29), its size kept
+        n29 = sum(t['kind'] in (2, 4) for t in trees)
+        for t in trees:
+            if t['kind'] in (2, 4):
+                t['kind'] = 29
+        print(n29, 'conifers made common pines (course.CONIFERS_COMMON)')
     json.dump(trees, open(os.path.join(OUT, 'trees_final.json'), 'w'))   # every tree the game gets (to look one up by position)
     tq = tree_quads(trees)
     fescue, clumps, drains = deep_rough(F, fescue, fair, trees, bound, undergrowth, pr, course_poly, paths)

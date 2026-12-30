@@ -95,7 +95,8 @@ SMOOTH_PAINTED = True   # build.py: the painted bunkers and tee boxes are low-pa
 CREEK_CUT = [(-310, -530, -240, -454.5)]   # build.py: no creek branch across hole 4's fairway: it stops just north of the cart path (the water 2.7 m off its edge, the dug bank reaching it) (the path's north edge is at n -460.4 there)
 # very thick forest on both banks of the creek north of hole 2 and up its northward bend
 CREEK_THICKET = dict(width=10.0, bush_gap=3.8, tree_gap=7.1, path=[(-135, -383), (-60, -381), (60, -379), (110, -355), (200, -300), (243, -282), (243, -180), (250, -60), (262, 30), (272, 75)])
-PINES_ALONG = [dict(hole=1, reach=65.0, creek=14.0)]   # hole 1 is lined with southern pines (the creek's own trees stay as they are)
+PINES_ALONG = [dict(hole=1, reach=65.0, creek=14.0, wide=2.0)]   # hole 1 is lined with common pines (the creek's trees stay); crowns 2x on the right, and on the left up to the creek
+CONIFERS_COMMON = True   # every conifer on the course is the common pine, not a spruce
 CREEK_DEEP = 1.524   # build.py: deep rough on both banks of the creek, 5 ft past the top of the dug bank
 # kind 7: the crown starts 5 ft up, about 10 ft across # build.py: along the stretch of Frank Road beside the course, every tree on the course (north) side
 # within 12 m of the road becomes a spear, and the strip from the shoulder to 15 ft (4.57 m) further north is packed with them 3 m apart; trees south of the

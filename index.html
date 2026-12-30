@@ -3622,7 +3622,10 @@ function buildRealTrees(C, grp) {
   const trN = mk(trunkG, nN, true), trF = mk(trunkF, nF, false), blN = mk(blobN, nN * 4, true), blF = mk(blobF, nF * 2, false), coN = mk(coneG, nN * 3, true), coF = mk(coneF, nF * 2, false);
   // pines: one instance of a whole crown (vertex-coloured; the instance colour only tints it)
   const pv = (t, i) => (hash2(i, 13, 7) * (t.near ? 4 : 2)) | 0, pc = { near: [0, 0, 0, 0], far: [0, 0] };
-  all.forEach((t, i) => { if (t.kind === 4 || t.sp === 'pine') pc[t.near ? 'near' : 'far'][pv(t, i)]++; });
+  all.forEach((t, i) => {
+    if (t.kind === 4 || t.sp === 'pine') pc[t.near ? 'near' : 'far'][pv(t, i)]++;
+    if (t.kind === 29) for (let j = 0; j < 3; j++) pc[t.near ? 'near' : 'far'][pv(t, i + j)]++;   // three tiers of branches
+  });
   const PG = pc.near.some(n => n) || pc.far.some(n => n) ? pineGeos() : null;
   const mkP = (geo, cnt, shadow) => {
     const c2 = Math.max(1, cnt),
@@ -3662,6 +3665,22 @@ function buildRealTrees(C, grp) {
       can(t.X, y + th + .22 * Ht, t.Z, .82 * R, 1.6, i); can(t.X, y + th + .5 * Ht, t.Z, .55 * R, 1.6, i); trunk(t.X, t.Z, y + th + .1 * Ht, i, .16);
       plan.push({ x: t.X, z: t.Z, r: R, col: col.getHex(), far: !t.near });
       if (refs) occ.push({ x: t.X, z: t.Z, y0: y, y1: y + th + .85 * Ht, r: R * .9, refs, hid: false });
+      return;
+    }
+    if (t.kind === 29) {
+      // a common pine: the same needle tufts in three tiers, branches from a fifth of the way up, narrowing to the top (not a spruce's cone)
+      if (C.fieldAt(C.F.tee, t.X, t.Z) < -.3 || C.fieldAt(C.F.green, t.X, t.Z) < .5) return;
+      const Ht = clamp(t.H > 0 ? t.H : 22, 4, 32), Rw = clamp(t.d / 2, 2, 10.4);
+      col.setHSL(.3 + hv * .04, .12 + hv * .1, .78 + hv * .14);
+      put(tr, t.X, y - .2, t.Z, 1.05 + .05 * Rw, .8 * Ht, 1.05 + .05 * Rw, pcol, ry);
+      [[.2, .36, 1], [.42, .34, .84], [.66, .34, .62]].forEach(([at, span, wk], j) => {
+        const w = Rw * wk, y0 = y + at * Ht, hh = span * Ht / 2;
+        put((t.near ? piN : piF)[pv(t, i + j)], t.X, y0, t.Z, w, span * Ht / 1.65, w, col, ry + j * 2.1);
+        can(t.X, y0 + .9 * hh, t.Z, .85 * w, (.85 * w / hh) ** 2, i);
+      });
+      trunk(t.X, t.Z, y + .75 * Ht, i, .09);
+      plan.push({ x: t.X, z: t.Z, r: Rw, col: col.getHex(), far: !t.near });
+      if (refs) occ.push({ x: t.X, z: t.Z, y0: y, y1: y + .95 * Ht, r: Rw, refs, hid: false });
       return;
     }
     if (t.kind === 4 || t.sp === 'pine') {
