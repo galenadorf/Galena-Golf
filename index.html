@@ -376,9 +376,12 @@ body.pg.swing #pgBar,body.pg.flight #pgBar{opacity:0;pointer-events:none}
 #recCard.on{opacity:1;transform:translate(-50%,-50%) rotate(-2deg);animation:recPop 3.6s cubic-bezier(.2,.9,.25,1.15) forwards}
 #recCard:before{
   content:"";position:absolute;left:50%;top:50%;width:900px;height:900px;margin:-450px 0 0 -450px;
-  background:repeating-conic-gradient(rgba(255,255,255,.34) 0 7deg,transparent 7deg 20deg);animation:recSpin 6s linear infinite;z-index:0
+  background:repeating-conic-gradient(rgba(255,255,255,.34) 0 7deg,transparent 7deg 20deg);z-index:0
 }
-#recCard:after{content:"";position:absolute;top:0;bottom:0;width:60px;left:-80px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-20deg);animation:recShine 1.4s .5s ease-out 2;z-index:2}
+/* (only while the card is up: a hidden animation still keeps the phone's screen refreshing) */
+#recCard.on:before{animation:recSpin 6s linear infinite}
+#recCard:after{content:"";position:absolute;top:0;bottom:0;width:60px;left:-80px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-20deg);z-index:2}
+#recCard.on:after{animation:recShine 1.4s .5s ease-out 2}
 #recCard>*{position:relative;z-index:1}
 .rc-k{display:inline-block;font:700 14px/1 var(--cond);letter-spacing:.34em;text-transform:uppercase;padding:6px 12px 5px;border-radius:999px;background:var(--ink,#2b1200);color:var(--c1,#ffe85a);animation:recBlink .5s steps(2) 5}
 .rc-t{margin-top:10px;font:700 30px/1.02 var(--cond);text-transform:uppercase;font-style:italic;transform:skewX(-6deg);letter-spacing:.01em;text-shadow:0 2px 0 rgba(255,255,255,.5)}
@@ -484,7 +487,7 @@ body.spec #tempo,body.spec #strike{opacity:.55!important}body.spec #tempo *,body
 #mpPanel .mptog{pointer-events:auto;display:block;width:100%;background:none;border:0;padding:0;margin:0 0 2px;font:inherit;color:inherit;text-shadow:inherit;text-align:left;cursor:pointer;white-space:nowrap}
 #mpPanel .mph{font-size:10px;letter-spacing:.12em;text-transform:uppercase;opacity:.8;margin-bottom:2px}
 #mpPanel .mpo{display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;line-height:1.3}
-#mpPanel .mpo i{width:6px;height:6px;border-radius:50%;background:#ff3b30;box-shadow:0 0 5px rgba(255,59,48,.9);animation:mpPulse 1.4s ease-in-out infinite}
+#mpPanel .mpo i{width:6px;height:6px;border-radius:50%;background:#ff3b30;box-shadow:0 0 5px rgba(255,59,48,.9);animation:mpPulse 1.4s ease-in-out 4}
 @keyframes mpPulse{0%,100%{opacity:1}50%{opacity:.25}}
 #mpPanel .mpr{display:flex;align-items:center;gap:6px;white-space:nowrap;line-height:1.5}
 #mpPanel .mpr i{width:8px;height:8px;border-radius:50%;flex:none}
@@ -6415,7 +6418,7 @@ function setCourse(key) {
   refreshResume();
   if (MP.inited && mpIsLobby(MP.room) && MP.room !== mpLobby()) {
     if (MP.spec) mpResume(true);
-    if (MP.client) mpJoin(mpLobby());
+    if (MP.client || MP.pend) mpJoin(mpLobby());
     else MP.room = mpLobby();
   } // each course has its own lobby (joined now only if the server is connected: mpPower)
 }
@@ -6959,7 +6962,7 @@ function burst(x, y, z, dirx, dirz, col, n, spd, up) {
   }
 }
 function updateParticles(dt) {
-  const P = W.parts, L = P.list, m = P.mesh; let k = 0;
+  const P = W.parts, L = P.list, m = P.mesh; let k = 0; if (!L.length && !m.count) return;   // (nothing flying: nothing to send to the GPU)
   for (let i = L.length - 1; i >= 0; i--) { const p = L[i]; p.t += dt; if (p.t > p.life) { L.splice(i, 1); continue; } }
   for (const p of L) {
     p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
@@ -7778,7 +7781,7 @@ function* groundJob(L, fx, fz) {
   // swap in
   L.gMesh.instanceMatrix.array.set(ST.gM.subarray(0, ng * 16)); L.gMesh.instanceColor.array.set(ST.gC.subarray(0, ng * 3)); L.gMesh.count = ng;
   L.gMesh.instanceMatrix.needsUpdate = true; L.gMesh.instanceColor.needsUpdate = true;
-  L.gx = fx; L.gz = fz; L.gBall = [bx0, bz0];
+  L.gx = fx; L.gz = fz; L.gBall = [bx0, bz0]; L.gDone = true;   // (built, even if no long grass grows here)
 }
 
 /* --- shared helpers --- */
@@ -9237,9 +9240,10 @@ function updateFlocks(L, dt) {
   }
 }
 function drawBirds(L, dt) {
-  const B = L.B; let i = 0;
+  const B = L.B; let i = 0, shown = false;
   for (const b of B.list) {
     const hid = b.vis <= 0 && b.st === 'gone'; b.sh = clamp((b.sh == null ? 0 : b.sh) + (hid ? -dt : dt) / .8, 0, 1);
+    if (b.sh >= .01) shown = true; else if (B.clear) { i++; continue; }
     if (b.sh < .01) { _ld.scale.setScalar(0); _ld.position.set(0, -500, 0); _ld.updateMatrix(); B.body.setMatrixAt(i, _ld.matrix); B.wl.setMatrixAt(i, _ld.matrix); B.wr.setMatrixAt(i, _ld.matrix); i++; continue; }
     const s = b.kind.s; _ld.position.set(b.x, b.y + (b.folded ? .1 * s : 0), b.z); _ld.rotation.set(b.pitch, b.yaw, b.roll, 'YXZ'); _ld.scale.setScalar(s * smooth(0, 1, b.sh)); _ld.updateMatrix();
     B.body.setMatrixAt(i, _ld.matrix);
@@ -9259,7 +9263,10 @@ function drawBirds(L, dt) {
     B.wr.instanceColor.array[i * 3 + 2] = _lc.b;
     i++;
   }
-  for (const m of [B.body, B.wl, B.wr]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+  // (no bird about, and the last frame drew none either: nothing is drawn or sent to the GPU)
+  if (!shown && B.clear) return;
+  B.clear = !shown;
+  for (const m of [B.body, B.wl, B.wr]) { m.visible = shown; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
 }
 
 /* --- a small plane doing a low flyby, towing a banner --- */
@@ -10422,7 +10429,7 @@ function updateLife(dt, now) {
   if (L.job) { try { const r = L.job.next(); if (r.done) { L.job = null; L.gT = L.t; } } catch (e) { L.job = null; L.gT = L.t; } }
   else {
     const busy = G.state === 'flight' || G.state === 'intro', moved = Math.hypot(fx - L.gx, fz - L.gz) > (busy ? 14 : 10), ballMoved = !busy && Math.hypot(G.ball.x - L.gBall[0], G.ball.z - L.gBall[1]) > .5;
-    if ((moved || ballMoved || L.gMesh.count === 0) && L.t - L.gT > .3) L.job = groundJob(L, fx, fz);
+    if ((moved || ballMoved || !L.gDone) && L.t - L.gT > .3) L.job = groundJob(L, fx, fz);
   }
   crewTick(L, dt);
   for (const e of L.ents) { if (e.update) e.update(dt); if (e.mat) lifeFade(e, dt); }
@@ -10742,19 +10749,26 @@ function songLevelApply() {
     g.linearRampToValueAtTime((d ? d.vol : 1) * SONG_LEVELS[songLevel()], t + .3);
   }
 }
-const SONG = { hole: -1, url: '', buf: null, fetching: false, ctx: null, gain: null, src: null, t0: 0, pos: 0, armed: false, armAt: 0, on: false, chk: 0, tok: 0, probed: false };
+const SONG = { hole: -1, url: '', buf: null, fetching: false, ctx: null, gain: null, src: null, t0: 0, pos: 0, armed: false, armAt: 0, on: false, chk: 0, tok: 0, probed: false, retry: 0 };
 function songHole(i) { // a hole is starting
   songStop(false); SONG.hole = -1;
   const d = holeSong(i); if (!d) { SONG.buf = null; SONG.probed = false; return; }
-  SONG.hole = i; SONG.pos = 0;
+  SONG.hole = i; SONG.pos = 0; SONG.retry = 0;
   if (SONG.url !== d.src) { SONG.buf = null; SONG.url = d.src; }   // (a different hole's song, e.g. Woodbine 7 then Augusta 1: drop the old one)
-  if (!SONG.buf && SONG.fetching !== d.src && settings.sound) {
-    const url = d.src, done = () => { if (SONG.fetching === url) SONG.fetching = false; }; SONG.fetching = url;   // (the file being fetched: a fetch of the last song's does not hold this one up)
-    fetch(url).then(r => r.ok ? r.arrayBuffer() : null).then(ab => {
-      const a = audio(); if (!ab || !a) { done(); return; }
-      a.decodeAudioData(ab, b => { done(); if (SONG.hole === i && SONG.url === url) SONG.buf = b; }, done);
-    }).catch(done);
-  }
+  songLoad();
+}
+// the song's file, fetched and decoded only while it can be heard (Sound on, Song volume not Off): asked again from songTick when it is turned up later
+function songLoad() {
+  const i = SONG.hole, d = holeSong(i), now = performance.now();
+  if (!d || SONG.buf || SONG.fetching === d.src || !settings.sound || !songLevel() || now < SONG.retry) return;
+  const url = d.src, done = () => { if (SONG.fetching === url) SONG.fetching = false; };
+  const fail = () => { done(); SONG.retry = performance.now() + 30000; };
+  SONG.fetching = url;   // (the file being fetched: a fetch of the last song's does not hold this one up)
+  fetch(url).then(r => r.ok ? r.arrayBuffer() : null).then(ab => {
+    if (!ab) { fail(); return; }
+    const a = audio(); if (!a) { done(); return; }
+    a.decodeAudioData(ab, b => { done(); if (SONG.hole === i && SONG.url === url) SONG.buf = b; }, fail);
+  }).catch(fail);
 }
 function songArm() { // the fly-over is over (called from the tap on Play Hole)
   const d = holeSong(G.hole); if (!d || SONG.hole !== G.hole || !settings.sound) return;
@@ -10792,22 +10806,25 @@ function songTick(now, force) {
   if (!SONG.armed && !SONG.on) return; if (!force && now - SONG.chk < 250) return; SONG.chk = now;
   const d = holeSong(SONG.hole);
   if (!d || G.state === 'title' || G.hole !== SONG.hole) { songStop(true); return; }
-  const want = SONG.armed && settings.sound && !MP.spec && !document.hidden;
-  if (want && !SONG.on && now >= SONG.armAt && SONG.buf) songPlay(d); else if (!want && SONG.on) songPause(false);
+  const want = SONG.armed && settings.sound && songLevel() > 0 && !MP.spec && !document.hidden;   // (at Song volume Off it stops, so the audio can sleep)
+  if (want && !SONG.buf) songLoad();
+  if (want && !SONG.on && now >= SONG.armAt && SONG.buf) songPlay(d); else if (!want && SONG.on) songPause(songLevel() === 0);
 }
 // ---- the radio on the moving golf cart: sounds/cartmusic.mp3 (Around the World, mono) plays FROM the cart ----
 // It starts when the cart sets off (cartRideGo) and keeps playing while it is parked, looping, until the next hole or the title screen. The level follows the
 // distance from the camera to the cart (full within 20 m, then 20/d like a real source, fading to nothing by 280 m), the sound dulls with distance (low-pass), and
 // it is panned to the side of the screen the cart is on. The Song volume setting scales it. The decoded song (about 40 MB) is fetched only on a hole that has the
 // cart and dropped when the cart is gone. Checked every frame from the loop (cartMusicTick), a few Web Audio parameters only.
-const CARTM = { e: null, buf: null, fetching: false, ctx: null, src: null, lp: null, gain: null, pan: null, t0: 0, pos: 0, on: false };
+const CARTM = { e: null, buf: null, fetching: false, ctx: null, src: null, lp: null, gain: null, pan: null, t0: 0, pos: 0, on: false, retry: 0 };
+const CARTM_FAR = 285;   // m: past this the radio (silent from 280 m) is stopped, not only turned down, so the audio can sleep; it plays on from the same place within 275 m
 function cartMusicLoad() {
-  if (CARTM.buf || CARTM.fetching || !settings.sound) return; const a = audio(); if (!a) return;
+  if (CARTM.buf || CARTM.fetching || !settings.sound || performance.now() < CARTM.retry) return; const a = audio(); if (!a) return;
+  const fail = () => { CARTM.fetching = false; CARTM.retry = performance.now() + 30000; };   // (offline without it cached: tried again later, not every frame)
   CARTM.fetching = true;
   fetch('sounds/cartmusic.mp3').then(r => r.ok ? r.arrayBuffer() : null).then(ab => {
-    if (!ab) { CARTM.fetching = false; return; }
-    a.decodeAudioData(ab, b => { CARTM.fetching = false; CARTM.buf = b; }, () => { CARTM.fetching = false; });
-  }).catch(() => { CARTM.fetching = false; });
+    if (!ab) { fail(); return; }
+    a.decodeAudioData(ab, b => { CARTM.fetching = false; CARTM.buf = b; }, fail);
+  }).catch(fail);
 }
 function cartMusicStop() {
   if (CARTM.src) { try { CARTM.pos = (CARTM.pos + (CARTM.ctx.currentTime - CARTM.t0)) % CARTM.buf.duration; } catch (e) { } try { CARTM.src.stop(); } catch (e) { } try { CARTM.src.disconnect(); } catch (e) { } }
@@ -10820,6 +10837,8 @@ function cartMusicTick() {
   const want = e.st !== 'wait' && G.state !== 'title' && settings.sound && !MP.spec && !document.hidden && songLevel() > 0;
   if (!want) { if (CARTM.on) cartMusicStop(); return; }
   if (!CARTM.buf) { cartMusicLoad(); return; }
+  const cam = W.cam.position, dx = e.x - cam.x, dy = e.y + 1 - cam.y, dz = e.z - cam.z, d = Math.hypot(dx, dy, dz), me = W.cam.matrixWorld.elements;
+  if (d > (CARTM.on ? CARTM_FAR : CARTM_FAR - 10)) { if (CARTM.on) cartMusicStop(); return; }
   acWake(); const a = AC; if (!a || a.state !== 'running') { if (CARTM.on) cartMusicStop(); return; }
   if (!CARTM.on || CARTM.ctx !== a) {
     cartMusicStop();
@@ -10832,7 +10851,6 @@ function cartMusicTick() {
     const s = a.createBufferSource(); s.buffer = CARTM.buf; s.loop = true; s.connect(CARTM.lp); s.start(0, CARTM.pos % CARTM.buf.duration);
     CARTM.src = s; CARTM.t0 = a.currentTime; CARTM.on = true;
   }
-  const cam = W.cam.position, dx = e.x - cam.x, dy = e.y + 1 - cam.y, dz = e.z - cam.z, d = Math.hypot(dx, dy, dz), me = W.cam.matrixWorld.elements;
   const k = Math.min(1, 20 / Math.max(d, 1)) * (1 - smooth(140, 280, d)), t = a.currentTime;
   CARTM.gain.gain.setTargetAtTime(1.1 * SONG_LEVELS[songLevel()] * k, t, .12);
   CARTM.lp.frequency.setTargetAtTime(500 + 15500 * Math.min(1, 12 / Math.max(d, 12)) ** 1.5, t, .12);
@@ -10953,7 +10971,7 @@ const MP_BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8
 // everyone not in a private room plays in their course's public lobby (e.g. LWOODBINE)
 const mpLobby = key => mpClean('L' + (key || COURSE.key)), mpIsLobby = r => !r || Object.keys(COURSES).some(k => mpLobby(k) === r);
 const MP_COLS = ['#ff6b6b', '#4dabf7', '#ffd43b', '#b197fc', '#63e6be', '#ffa94d', '#f783ac', '#a9e34b'];
-const MP = { client: null, room: '', id: Math.random().toString(36).slice(2, 10), peers: new Map(), objs: new Map(), bi: 0, fails: 0, st: 'off', beat: 0, panelT: 0, lib: null };
+const MP = { client: null, room: '', id: Math.random().toString(36).slice(2, 10), peers: new Map(), objs: new Map(), bi: 0, fails: 0, st: 'off', beat: 0, panelT: 0, lib: null, tok: 0, pend: false, tries: 0 };
 const mpT = s => `galena/v1/${MP.room}/${s}`;
 const mpClean = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 const mpCol = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return MP_COLS[h % MP_COLS.length]; };
@@ -10973,11 +10991,28 @@ function mpLib() {
 }
 function mpJoin(code) {
   code = mpClean(code); if (code.length < 3) return false;
-  if (MP.client && MP.room === code) return true;
+  if ((MP.client || MP.pend) && MP.room === code) return true;
   mpLeave(true); MP.room = code; settings.room = mpIsLobby(code) ? '' : code; saveSettings(); MP.st = 'connecting'; mpSync();
-  mpLib().then(lib => mpConnect(lib)).catch(() => { MP.st = 'error'; mpSync(); });
+  mpOpen();
   return true;
 }
+// one connection at a time: MP.pend is set while the library loads or a retry waits (mpPower and mpJoin then leave it alone), and MP.tok changes
+// whenever the room is left, so a load or a retry from before that never connects
+function mpOpen() {
+  const tok = MP.tok; MP.pend = true;
+  mpLib().then(lib => { if (tok !== MP.tok) return; MP.pend = false; mpConnect(lib); })
+    .catch(() => { if (tok !== MP.tok) return; MP.st = 'error'; mpSync(); mpRetry(); });
+}
+// battery: every failed try waits longer than the last (0.5, 2, 8, 32, then 60 s); a connection, the network coming back or the app coming back starts over
+function mpRetry() {
+  const tok = MP.tok; MP.pend = true;
+  setTimeout(() => { if (tok !== MP.tok) return; MP.pend = false; if (mpWanted()) mpOpen(); }, Math.min(60000, 500 * 4 ** MP.tries++));
+}
+function mpFresh() {   // try again now, from the start of the waits
+  MP.tries = 0; if (MP.client) return;
+  MP.tok++; MP.pend = false; mpPower(performance.now(), true);
+}
+window.addEventListener('online', mpFresh);
 function mpConnect(lib) {
   if (!MP.room) return;
   const q = new URLSearchParams(location.search).get('mqtt'),
@@ -10992,7 +11027,8 @@ function mpConnect(lib) {
   });
   MP.client = c;
   c.on('connect', () => {
-    MP.fails = 0;
+    if (MP.client !== c) { c.end(true); return; }
+    MP.fails = MP.tries = 0;
     MP.st = 'on';
     c.subscribe(
       [mpT('+/+')].concat(
@@ -11004,7 +11040,7 @@ function mpConnect(lib) {
     mpState(true);
     mpSync();
   }); // my room, and every course's public lobby (who is playing where)
-  c.on('message', (topic, buf) => mpMsg(topic, buf));
+  c.on('message', (topic, buf) => { if (MP.client === c) mpMsg(topic, buf); });
   const fail = () => {
     if (MP.client !== c) return;
     MP.st = 'connecting';
@@ -11016,14 +11052,14 @@ function mpConnect(lib) {
         c.end(true);
       } catch (e) {}
       MP.client = null;
-      setTimeout(() => MP.room && mpConnect(lib), 500);
+      mpRetry();
     }
   };
   c.on('error', fail);
   c.on('offline', fail);
 }
 function mpLeave(keep) {
-  const c = MP.client; MP.client = null;
+  const c = MP.client; MP.client = null; MP.tok++; MP.pend = false; MP.fails = 0;
   if (c) { try { c.publish(mpT('s/' + MP.id), '', { retain: true }, () => c.end(false)); setTimeout(() => { try { c.end(true); } catch (e) { } }, 3000); } catch (e) { } } // cleared from the room first, then gone
   for (const o of MP.objs.values()) mpDrop(o); MP.objs.clear(); MP.peers.clear();
   if (!keep) { MP.room = ''; settings.room = ''; saveSettings(); }
@@ -11053,7 +11089,8 @@ function mpMsg(topic, buf) {
 // my state: kept on the broker (retained) so a newcomer sees everyone at once
 function mpState(force) {
   const c = MP.client; if (!c || MP.st !== 'on' || !G.C || G.pg || G.state === 'title' || (MP.spec && MP.spec.title)) return;
-  const now = Date.now(); if (!force && now - MP.beat < 10000) return; // a heartbeat every 10 s; changes go out at once MP.beat = now;
+  const now = Date.now(); if (!force && now - MP.beat < 10000) return; // a heartbeat every 10 s; changes go out at once
+  MP.beat = now;
   const tp = totalToPar(), en = (MP.spec ? MP.spec.C : G.C).enu(G.ball.x, G.ball.z); // (while following someone, my ball is still on my own hole)
   const sp = MP.spec,
     d = {
@@ -11337,12 +11374,12 @@ const MP_PARK = 45000;
 function mpWanted() { return !document.hidden && !!MP.room && (G.state !== 'title' || sheetOpen() || !mpIsLobby(MP.room)); }
 function mpPower(now, force) {
   if (!MP.inited || (!force && now - (MP.powT || 0) < 1000)) return; MP.powT = now;
-  if (mpWanted()) { MP.idleT = 0; if (!MP.client) mpJoin(MP.room); return; }
+  if (mpWanted()) { MP.idleT = 0; if (!MP.client && !MP.pend) mpJoin(MP.room); return; }
   if (!MP.client) return;
   if (document.hidden) { mpLeave(true); return; }
   if (!MP.idleT) MP.idleT = now; else if (now - MP.idleT > MP_PARK) { MP.idleT = 0; mpLeave(true); }
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && MP.client) mpLeave(true); else if (!document.hidden) mpPower(performance.now(), true); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) mpFresh(); else if (MP.client || MP.pend) mpLeave(true); });
 
 /* ---------- background music (courses with music: true in COURSES) ---------- */
 // An original, calm piece in the spirit of a spring afternoon in Georgia (not the Masters theme, which is copyrighted): fingerpicked
@@ -12971,6 +13008,9 @@ function camStep(posT, lookT, wf, dt) { // the two filters in series; wf = 1 in 
 // a hole with a sign opens with a fly-over of it instead: in from the side, a slow push-in until the board fills the screen, a few seconds
 // to read it, then a rise and pull-back to the address view on the tee. Returns false when the hole has no sign.
 const SIGN_T = [4.5, 4, 2, 4.5]; // seconds: fly in, push in, hold to read, pull back to the tee
+const FLYOVER_T = 11; // seconds of the ordinary fly-over, which plays twice (1.5 s over the green after each)
+// the fly-over is over and the camera at rest (3 s for its filters), waiting for the tap on Play Hole
+const introDone = () => G.introT > 3 + (G.C && G.C._sign ? SIGN_T.reduce((a, b) => a + b) : 2 * (FLYOVER_T + 1.5));
 function signIntroCam(C, outP, outL) {
   if (C._sign === undefined) C._sign = realProps(C).find(b => b.k === 'sign' && b.text && b.hole === G.hole + 1) || null;
   const b = C._sign; if (!b) return false;
@@ -13001,7 +13041,8 @@ function updateCamera(dt) {
     camStep(camTmp, lookTmp, 0, dt); return;
   }
   if (G.state === 'intro') {
-    const T = 11, t = (G.introT % (T + 1.5)) / T, e = easeInOut(clamp(t, 0, 1)), L = C.center.L;
+    const T = FLYOVER_T, t = (Math.min(G.introT, 2 * (T + 1.5) - .001) % (T + 1.5)) / T,   // (flown twice, then it stays over the green)
+      e = easeInOut(clamp(t, 0, 1)), L = C.center.L;
     const s = lerp(-30, L - 25, e), p = polyAt(C.center, Math.max(0, s)), q = polyAt(C.center, Math.min(L, s + 80));
     const d0 = polyAt(C.center, 20); const ddx = d0[0] - C.startPos.x, ddz = d0[1] - C.startPos.z, dl = Math.hypot(ddx, ddz) || 1, back = s < 0 ? -s : 0;
     camTmp.set(p[0] - ddx / dl * back, C.h(p[0], p[1]) + 42 - 12 * e, p[1] - ddz / dl * back);
@@ -16914,12 +16955,21 @@ function frameGap(now) {
   const g = frameGap0(now); if (g === 1000 / ACTIVE_FPS) UI.liveT = now;   // (the idle count starts again after anything at full speed)
   return g;
 }
+// watching another player: their ball in the air, their swing under way, or the camera on the move (otherwise the scene is at rest, as over my own ball)
+function specBusy(now) {
+  const pr = MP.peers.get(MP.follow), f = pr && pr.fly, q = MP.rin, R = G.rig;
+  if (now - UI.touchT < 700 || (f && (now - f.t0) / 1000 < f.dur + 2)) return true;
+  if (q && now - q.at < 5000 && (q.ph === 'back' || q.ph === 'down')) return true;
+  return !!R && (R.pv.length() > .03 || R.lv.length() > .03);
+}
 function frameGap0(now) {
   const quiet = now - Math.max(UI.touchT, UI.liveT), active = 1000 / ACTIVE_FPS, crew = W.life && W.life.crew && W.life.crew.on;   // (no idle rates while the mowers are out)
   const rest = 1000 / (crew ? REST_FPS : quiet > DEEP_AFTER ? DEEP_FPS : quiet > IDLE_AFTER ? IDLE_FPS : REST_FPS);
   if (sceneStill()) return rest;   // (a touch on the sheet does not bring back 60 fps either)
   if (G.state === 'title') return rest;
   if (G.state === 'holed') return G.holedT > 3 && now - UI.touchT >= 700 ? rest : active;
+  if (G.state === 'intro') return introDone() && now - UI.touchT >= 700 ? rest : active;
+  if (G.state === 'spec') return specBusy(now) ? active : rest;
   if (G.state !== 'address' || cobFlying()) return active;
   if (SW.phase !== 'idle' || SW.id != null || SW.sid != null || SW.thumb || SW.mouseR || now - UI.touchT < 700) return active;
   const R = G.rig; if (R && (R.pv.length() > .03 || R.lv.length() > .03)) return active;
@@ -16941,8 +16991,12 @@ function stillWake() { if (stillWait) { clearTimeout(stillWait); stillWait = nul
 function frame(now) {
   tlogFrame(now);
   if (W.stillDrawn && sceneStill() && !document.hidden) { audioUpkeep(now); stillWait = setTimeout(() => { stillWait = null; requestAnimationFrame(frame); }, 125); lastT = now; return; }
-  requestAnimationFrame(frame);
   const gap = frameGap(now);
+  if (dueT - now > gap) dueT = now;   // (a touch at the idle rates is drawn at once, not when the slow frame was due)
+  // at the idle rates the loop sleeps on a timer until just before the next frame is due, instead of waking with every refresh of the screen; a touch or
+  // a key brings it straight back (stillWake)
+  const nap = gap > 1000 / REST_FPS + 1 ? (now < dueT - 4 ? dueT - now : gap) - 12 : 0;
+  if (nap > 8) stillWait = setTimeout(() => { stillWait = null; requestAnimationFrame(frame); }, nap); else requestAnimationFrame(frame);
   if (now < dueT - 4) return;
   // (the step is capped, so a stall never throws the ball or the animals far; at the idle frame rates it may be as long as the frame, so the
   // flag, the clouds and the animals keep real time instead of slowing down)

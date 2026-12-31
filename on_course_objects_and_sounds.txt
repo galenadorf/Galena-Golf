@@ -151,7 +151,8 @@ Putting
 
 C. SOUNDS ON EVERY COURSE
 -------------------------
-All of them are silenced by the Sound switch (Settings). Hole songs and the golf cart radio are also scaled by Song volume (Off / Low .125 / Med .35 / High 1).
+All of them are silenced by the Sound switch (Settings). Hole songs and the golf cart radio are also scaled by Song volume (Off / Low .125 / Med .35 / High 1);
+at Off they do not play at all, and the radio pauses while the cart is over 285 m away.
 Nothing at all plays on the home screens (the title, the play screen and every page opened from them: no blips, music, crowd or anything else);
 the audio is let go when the title screen opens, and sound starts again with the first round or practice.
 
@@ -405,7 +406,7 @@ SCENERY AND DATA
 ----------------
   - Water: OSM ponds and lakes (about 20 hazards beside most holes) and OSM streams.
   - Fairways: OSM maps 13 stripes; every par 4 and 5 is filled from the aerial.
-  - Trees: about 11,000 from the 2012 Shelby County lidar (USGS), checked against the October 2023 aerial (about 1,400 felled since, about 3,100 added), and about 240 pines found on the aerial along the Frank Road border and south of the 18th tee box (`TREES_FILL`, `trees_fill.py`). About 127 marked by hand were taken out (shadows the aerial step took for pines, and trees along the holes), 8 broadleaf trees were painted in, and no tree stands in a fairway (`TREES_OFF_FAIRWAYS`); the Frank Road spears are never packed into a spot where a tree was taken out. Along Frank Road, on the course (north) side only, from the 5th tee to the 3rd green: every tree within 12 m of the road is a 'spear' (a tall, skinny deciduous tree 54-66 ft high, its leaves from 5 ft off the ground to the top in a narrow column about 10 ft across), and the strip from the road's shoulder to 15 ft further onto the course is packed with them about 3 m apart (about 460 in all, `TREE_SPEARS`); a ball hits the trunk below 5 ft and the leaves above. Trees south of the road are as the lidar has them.
+  - Trees: about 11,000 from the 2012 Shelby County lidar (USGS), checked against the October 2023 aerial (about 1,400 felled since, about 3,100 added), and about 240 pines found on the aerial along the Frank Road border and south of the 18th tee box (`TREES_FILL`, `trees_fill.py`). About 127 marked by hand were taken out (shadows the aerial step took for pines, and trees along the holes), 8 broadleaf trees were painted in, and no tree stands in a fairway (`TREES_OFF_FAIRWAYS`). Along Frank Road's north side (since 2026-12-31, `ROAD_WOODS`): a belt of about 530 mixed deciduous trees 20-40 ft (6-12 m) tall, packed so their crowns overlap, from the road's shoulder to about 13 m from its centre line, broken by the creek and by two openings painted out east of the 4th tee, with ten larger hand-painted broadleaves (50-90 ft) in and beside it, three of them in those openings; under them about 300 tall dark green bushes (tree kind 27, 8-14 ft tall, half as dense as the creek thicket's), on deep rough. Trees and bushes stop a ball like any other. Trees south of the road are as the lidar has them.
   - Buildings: OSM's, plus Overture footprints and aerial-found roofs for the houses along the holes; drawn as Memphis-suburb houses (see OBJECTS), the cart barns and small buildings plain (box and gable roof).
 
 

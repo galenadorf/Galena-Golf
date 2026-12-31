@@ -1443,6 +1443,90 @@ def final_tree_edits(trees):
         print('TREE_FINAL: tree at', ed['at'], 'kind, crown, height', was, '->', (t['kind'], t['d'], t['h']))
 
 
+def road_woods(F, trees, creek, fair, paths):
+    """course.ROAD_WOODS = dict(road, e=(from, to), clear, into, h=(low, high), pack, bush_gap): the trees lining the north side of a road (every one
+    whose trunk is within `clear` m of its centre line, but painted ones, which stay as painted) are replaced by a mixed belt of deciduous trees `h` m tall, from the shoulder to
+    `into` m from the centre line, each trunk at least `pack` x the two crown radii from the next (under 1: the crowns overlap), with tall bushes (kind 27,
+    the creek thicket's sizes) `bush_gap` m apart under them. Kind 0, whose height the game takes from its crown (d * 1.05 + 3.2 m). Run after every other
+    tree rule; the new trees take the old ones' places in the list, so every other tree keeps its number and so its look."""
+    rw = getattr(course, 'ROAD_WOODS', None)
+    if not rw:
+        return
+    from scipy.spatial import cKDTree
+    road = unary_union([r['line'] for r in F['road'] if r['tags'].get('name') == rw['road']]).intersection(box(rw['e'][0], -1e5, rw['e'][1], 1e5))
+
+    def off_road(e, n):   # metres north of the road's centre line (negative: south); a big number past its ends
+        q = nearest_points(road, Point(e, n))[0]
+        return (1 if n > q.y else -1) * q.distance(Point(e, n)) if rw['e'][0] <= e <= rw['e'][1] else 1e6
+    inside = [i for i, t in enumerate(trees) if 0 < off_road(t['e'], t['n']) <= rw['clear']]
+    old = [i for i in inside if 'p' not in trees[i]]
+    mine = [(trees[i]['e'], trees[i]['n']) for i in inside if 'p' in trees[i]]
+    gone = set(inside)   # (the painted ones too: they must not change where the belt's trees fall)
+    rest = [t for i, t in enumerate(trees) if i not in gone]
+    kd, far = cKDTree([(t['e'], t['n']) for t in rest]), 1.5
+    flat = [t['poly'] for t in F['tee'] + F['green'] + F['bunker']] + list(fair)
+    off = prep(unary_union([g.buffer(1.2) for g in flat] + [p.buffer(1.5) for p in paths] + [b['poly'].buffer(3.0) for b in F['building']]
+                           + [w['poly'].buffer(1.0) for w in F['water']] + [c.buffer(2.2) for c in creek]))
+    rnd, sh = random.Random(41), rw.get('shoulder', 5.8)
+    x0, y0, x1, y1 = road.bounds
+    spot = lambda: (rnd.uniform(*rw['e']), rnd.uniform(y0, y1 + rw['into']))
+    ok = lambda e, n: sh <= off_road(e, n) <= rw['into'] and not off.contains(Point(e, n))
+    # darts thrown at the belt, a tree kept where it is no nearer than `pack` allows to those standing: more of the tall ones first, more small ones
+    # later, in the gaps, so all heights are met everywhere
+    lo, hi = rw['h']
+    new, cell = [], {}
+    tries = int(rw.get('tries', 20) * (rw['e'][1] - rw['e'][0]))
+    for k in range(tries):
+        e, n = spot()
+        if not ok(e, n) or kd.query((e, n))[0] < far:
+            continue
+        h = lo + (hi - lo) * rnd.random() ** (.45 + .75 * k / tries)
+        d = (h - 3.2) / 1.05
+        cx, cy = int(e // 5), int(n // 5)
+        near = [t for i in range(cx - 2, cx + 3) for j in range(cy - 2, cy + 3) for t in cell.get((i, j), ())]
+        if any(math.hypot(e - t['e'], n - t['n']) < rw['pack'] * (d + t['d']) / 2 for t in near):
+            continue
+        t = dict(e=round(e, 2), n=round(n, 2), d=round(d, 1), h=round(h, 1), kind=0)
+        new.append(t); cell.setdefault((cx, cy), []).append(t)
+    g, bushes = rw['bush_gap'], []
+    for y in np.arange(y0, y1 + rw['into'] + g, g):
+        for x in np.arange(rw['e'][0], rw['e'][1], g):
+            e, n = x + (rnd.random() - .5) * g * .8, y + (rnd.random() - .5) * g * .8
+            if ok(e, n):
+                bushes.append(dict(e=round(e, 2), n=round(n, 2), d=round(2.8 + 1.6 * rnd.random(), 1), h=round(2.4 + 2.0 * rnd.random(), 1), kind=27))
+    alone = 0
+    for t in new:   # a tree left clear of its neighbours grows (to `h`'s top at most) until its crown reaches 30 % into the nearest one's
+        gap, u = min(((math.hypot(t['e'] - u['e'], t['n'] - u['n']) - .7 * u['d'] / 2, u['d']) for u in new if u is not t), key=lambda q: q[0])
+        if t['d'] / 2 < gap:
+            t['d'] = round(min((hi - 3.2) / 1.05, 2 * gap), 1); t['h'] = round(t['d'] * 1.05 + 3.2, 1)
+            alone += t['d'] / 2 + .3 * u / 2 < gap
+    put = [t for t in new + bushes if not any(math.hypot(t['e'] - e, t['n'] - n) < 1.2 for e, n in mine)]   # none on a painted tree's own trunk
+    for i, t in zip(old, put):
+        trees[i] = t
+    trees += put[len(old):]
+    for i in reversed(old[len(put):]):
+        del trees[i]
+    print(f"{rw['road']}: {len(old)} trees on the north side taken out ({len(mine)} painted ones stay), {len(new)} deciduous trees {min(t['h'] for t in new)}-"
+          f"{max(t['h'] for t in new)} m tall planted ({alone} touching no other crown), {len(bushes)} tall bushes under them (course.ROAD_WOODS)")
+
+
+def trees_gone(trees):
+    """out/trees_gone.json ([{e, n, d, kind}], course_paint.py's REMOVE): trees taken out after every rule that plants or moves one, each found by its place
+    in the finished list; the last tree takes its place there, so the others keep their numbers and so their look."""
+    p = os.path.join(OUT, 'trees_gone.json')
+    if not os.path.exists(p):
+        return
+    want = json.load(open(p))
+    at = {(round(t['e'], 2), round(t['n'], 2)) for t in want}
+    hit = [i for i, t in enumerate(trees) if (round(t['e'], 2), round(t['n'], 2)) in at]
+    miss = at - {(round(trees[i]['e'], 2), round(trees[i]['n'], 2)) for i in hit}
+    for i in reversed(hit):
+        last = trees.pop()
+        if i < len(trees):
+            trees[i] = last
+    print(f'{len(hit)} trees taken out by trees_gone.json' + (f'; no tree stands at {sorted(miss)} any more' if miss else ''))
+
+
 def drop_doubles(trees):
     """A broadleaf on a conifer's own trunk (within 1 m) is the same tree found twice (on the map and in the aerial): it goes, the conifer stays.
     Its round crown showed through the spruce's open boughs in the High graphics. With TREE_DROP_KEEP_ORDER the last tree takes its place."""
@@ -1822,6 +1906,8 @@ def main():
                 t['kind'] = 29
         print(n29, 'conifers made common pines (course.CONIFERS_COMMON)')
     final_tree_edits(trees)
+    road_woods(F, trees, creek, fair, paths)
+    trees_gone(trees)
     fescue, clumps, drains = deep_rough(F, fescue, fair, trees, bound, undergrowth, pr, course_poly, paths)
     painted_widths(trees)   # (after the deep rough under rows of trees, so a wider crown moves no ground)
     json.dump(trees, open(os.path.join(OUT, 'trees_final.json'), 'w'))   # every tree the game gets (to look one up by position)

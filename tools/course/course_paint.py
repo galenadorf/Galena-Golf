@@ -31,9 +31,11 @@ at its end; made by tools/test/caddy_lines.js, run by draw) and the paint key on
         #00FFFF  filled areas = THE boundary: the painted ground replaces the old boundary (paint the whole course; out/boundary.json)
         #800000  a filled area = outside the boundary: out of bounds
         #008000  a filled circle = one broadleaf tree as wide as the circle; #008080 a conifer; #000080 a shrub (touching circles are one tree
-                 each; a big blob of paint = a grove). Added to out/trees_x_added.json, which build.py reads. REMOVE over an added tree takes it out
+                 each; a big blob of paint = a grove). Added to out/trees_x_added.json, which build.py reads. REMOVE over an added tree takes it out; any other tree
+                 (mapped, or planted by build.py) goes to out/trees_gone.json, which build.py applies last
         #FF0000  REMOVE, whole objects only (a brush is never precise where things overlap): every bunker, pond and building the paint touches goes
-                 whole, and every tree whose middle is under the paint or whose crown is under it by 30 % or more. Also whole: a deep-rough
+                 whole, and every tree whose middle is under the paint or whose crown is under it by 30 % or more
+                 (but a big tree clipped by paint that covers smaller trees under it stays). Also whole: a deep-rough
                  patch or a stand of tall reeds the paint touches, when it touches no bunker, pond, building or tree. Where a blob touches one
                  of those objects it removes only those (a bunker in a fairway or in deep rough leaves the ground alone). Creek and cart paths
                  are cut where painted, only by a blob that touches no object. Fairways, greens and tee boxes are never removed. A blob that
@@ -204,7 +206,9 @@ def read(key, share, write, pic=None, stamped=None):
     old_w = [shape(g) for g in json.load(open(wp))] if os.path.exists(wp) else dec('water')
     bld = [HI.poly_geom(p) for p in HI.dec_polys(rd.get('buildings', ''))]
     tp, txp = os.path.join(OUT, 'trees_all.json'), os.path.join(OUT, 'trees_x_removed.json')
-    trees = json.load(open(tp)) if os.path.exists(tp) else []
+    # the trees the picture shows: the game's final list, planted ones (thicket, road woods) included; out/trees_gone.json, applied last by build.py, takes them out
+    tfp, tgp = os.path.join(OUT, 'trees_final.json'), os.path.join(OUT, 'trees_gone.json')
+    trees = json.load(open(tfp if os.path.exists(tfp) else tp)) if os.path.exists(tfp) or os.path.exists(tp) else []
     xold = json.load(open(txp)) if os.path.exists(txp) else []
     seen = {(round(t['e'], 2), round(t['n'], 2)) for t in xold}
     xap = os.path.join(OUT, 'trees_x_added.json')
@@ -223,6 +227,13 @@ def read(key, share, write, pic=None, stamped=None):
         ht = [t for t in trees if (round(t['e'], 2), round(t['n'], 2)) not in seen and (blob.contains(Point(t['e'], t['n']))
               or Point(t['e'], t['n']).buffer(max(t['d'], .5) / 2).intersection(blob).area >= .3 * np.pi * (max(t['d'], .5) / 2) ** 2)]
         ha = [t for t in xadd if blob.contains(Point(t['e'], t['n'])) or Point(t['e'], t['n']).buffer(max(t['d'], .5) / 2).intersection(blob).area >= .3 * np.pi * (max(t['d'], .5) / 2) ** 2]
+        # paint over small trees that only clips the trunk of a big one standing over them means the small ones: a tree with under 30 % of its crown painted
+        # stays when the same piece covers over half of another tree inside its crown
+        share = lambda t: Point(t['e'], t['n']).buffer(max(t['d'], .5) / 2).intersection(blob).area / (np.pi * (max(t['d'], .5) / 2) ** 2)
+        sp = [t for t in ht + ha if share(t) < .3 and any(u['d'] < .5 * t['d'] and share(u) > .5 and np.hypot(u['e'] - t['e'], u['n'] - t['n']) < t['d'] / 2 for u in ht + ha)]
+        for t in {(t['e'], t['n']): t for t in sp}.values():
+            print(f"  REMOVE: the {t['d']} m tree at E{t['e']:.0f} N{t['n']:.0f} stays ({share(t):.0%} of its crown painted; the paint is on smaller trees under it)")
+        ht, ha = [t for t in ht if t not in sp], [t for t in ha if t not in sp]
         ga += [t for t in ha if t not in ga]
         gcl += [c for c in old_cl if blob.contains(Point(c[0], c[1])) and c not in gcl]
         gsp += [r for r in old_sp if blob.contains(Point(r[1], r[2])) and r[0] != 'car' and r not in gsp]
@@ -471,8 +482,12 @@ def read(key, share, write, pic=None, stamped=None):
                 dup += 1
         print(f'trees added: {len(new_t) - dup} new, {dup} already on file (a tree within 1.5 m of one on file is not added twice); {len(keep)} added trees on file now')
         json.dump(keep, open(xap, 'w'))
-    if gt:   # trees taken out (build.py: trees_x_removed.json)
-        json.dump(xold + [dict(e=t['e'], n=t['n'], d=t['d']) for t in gt], open(txp, 'w'))
+    if gt:   # trees taken out: a painted one from the list it came from (and X'd), every other one at the end of the build (build.py trees_gone)
+        added = {(round(t['e'], 2), round(t['n'], 2)) for t in ga}
+        mine = [t for t in gt if (round(t['e'], 2), round(t['n'], 2)) in added]
+        if mine:
+            json.dump(xold + [dict(e=t['e'], n=t['n'], d=t['d']) for t in mine], open(txp, 'w'))
+        json.dump(ld(tgp) + [dict(e=t['e'], n=t['n'], d=t['d'], kind=t['kind']) for t in gt if t not in mine], open(tgp, 'w'))
     if gbld:
         u2 = unary_union([shape(g) for g in rem.get('building', [])] + gbld)
         rem['building'] = [mapping(g) for g in getattr(u2, 'geoms', [u2])]

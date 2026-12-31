@@ -13,6 +13,9 @@ async function open(page = 'index.html', o = {}) {
   p.on('pageerror', e => errors.push('pageerror: ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' ')));
   p.on('console', m => { if (m.type() === 'error' && !ignorable(m.text())) errors.push('console: ' + m.text().slice(0, 300)); });
   await p.route('**/*', r => (/^http:\/\/localhost:8765\//.test(r.request().url()) ? r.continue() : r.abort()));
+  // p.route does not cover WebSockets: without this a test joined the real public lobbies. Every socket goes to a dead local port instead
+  // (not p.routeWebSocket: a socket opened as the browser closes then throws where no test can catch it)
+  await p.addInitScript(() => { const W = window.WebSocket; window.WebSocket = class extends W { constructor(u, q) { super('ws://localhost:1/', q); } }; });
   await p.goto(BASE + page);
   await p.waitForTimeout(o.wait || 3000);
   if (o.play !== false) {

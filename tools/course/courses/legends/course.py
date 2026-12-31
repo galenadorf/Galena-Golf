@@ -102,6 +102,11 @@ CREEK_DEEP = 1.524   # build.py: deep rough on both banks of the creek, 5 ft pas
 # within 12 m of the road becomes a spear, and the strip from the shoulder to 15 ft (4.57 m) further north is packed with them 3 m apart; trees south of the
 # road stay as they are
 TREE_SPEARS = dict(road='Frank Road', reach=60.0, convert=12.0, into=4.57, gap=3.0, h=(16.5, 20.0), d=(2.7, 3.3), kind=7)
+# Frank Road (2026-12-31, the user's): every tree lining its north side, the spears above and the 15 painted till then
+# (out/trees_x_added_frank_road_2026-12-31.bak.json), is replaced by a belt of mixed deciduous trees
+# 20-40 ft tall, crowns overlapping, with tall undergrowth half as dense as the creek thicket's (a bush every 5.4 m against 3.8 m). TREE_SPEARS stays on
+# only so the belt takes the spears' places in the tree list and no other tree on the course changes its look
+ROAD_WOODS = dict(road='Frank Road', e=(-795.0, 480.0), clear=18.0, into=13.0, h=(6.1, 12.2), pack=.6, bush_gap=5.37)
 TREE_SHIFT = [((-10, -535, 90, -518), 0, -6.1)]
 TREE_EDIT = [# hole 1, before the creek where the fairway doglegs: the tree 10 m wide and 23 m tall made half as big again
              dict(at=(-244.0, -435.1), d=15.3, h=34.8)]
