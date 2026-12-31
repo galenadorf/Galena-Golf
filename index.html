@@ -415,7 +415,7 @@ body.pg.swing #pgBar,body.pg.flight #pgBar{opacity:0;pointer-events:none}
 .pfBall:active,.blOpt:active{transform:scale(.97)}
 .pfBall .cl{display:flex;gap:4px;flex:none}.pfBall+.pfBall{margin-top:8px}#clubBody .blBig{width:210px;height:180px}
 .blBig{display:block;width:132px;height:132px;margin:4px auto 6px}.blName{text-align:center;font:600 17px var(--body);color:var(--ink);margin-bottom:6px}
-.blGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:4px 0 10px}.blGrid.des{grid-template-columns:repeat(3,1fr)}#avBody .blGrid.des{grid-template-columns:repeat(4,1fr)}
+.blGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:4px 0 10px}.blGrid.des{grid-template-columns:repeat(3,1fr)}.blGrid.four{grid-template-columns:repeat(4,1fr)}.blGrid.four .blOpt{justify-content:flex-start;min-height:84px}#avBody .blGrid.des{grid-template-columns:repeat(4,1fr)}
 .blOpt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:64px;padding:6px 2px;border:1px solid var(--hair);border-radius:12px;background:none;color:var(--ink);font:600 12px var(--body)}
 .blOpt i{width:32px;height:32px;border-radius:50%;border:1px solid rgba(0,0,0,.25)}.blOpt canvas{width:44px;height:44px}
 .blOpt.sel{box-shadow:inset 0 0 0 3px var(--g1)}.blOpt:disabled{opacity:.3}
@@ -14766,15 +14766,29 @@ function playerTap(el, pid, name) {
 // ---- what a player chooses: the ball ----
 // PROF is this player's own choices, kept on the device (localStorage ssg-prof: {pid, at, ball, av, bag (the clubs' colours), set (the clubs carried), sent, tries}) and, for a registered player, filed in the
 // repo as profiles/<id>.json by a signed [profile] issue (profile.yml), so they follow the player ID to every device. The newest change (at) wins. How
-// the ball looks never touches how it plays. A ball is {c: colour, d: design, i: the design's colour}, keys of BALL_COLS and BALL_DESIGNS; one this
-// version does not know is drawn as the standard white ball
+// the ball looks never touches how it plays. A ball is {c: colour, d: design, i: the design's colour}, keys of BALL_PAINT and BALL_DESIGNS; one this
+// version does not know is drawn as the standard white ball. BALL_COLS is the palette of the avatars' backgrounds and clothes
 const BALL_COLS = {
   white: ['White', 0xffffff], yellow: ['Yellow', 0xffe14a], orange: ['Orange', 0xff8a2a], red: ['Red', 0xe23a34], pink: ['Pink', 0xff7fb6],
   purple: ['Purple', 0x8a55d0], blue: ['Blue', 0x2f74e0], sky: ['Sky', 0x7fd0f5], green: ['Green', 0x3fae4a], black: ['Black', 0x26282c]
 };
+// the balls to choose from: a solid colour takes any design; one with a second colour (two halves) or a pattern (ballPattern) is a design of its own
+const BALL_PAINT = {
+  white: { n: 'White', c: 0xffffff }, red: { n: 'Red', c: 0xe0302a }, lime: { n: 'Lime green', c: 0x9be32b }, yellow: { n: 'Yellow', c: 0xffe52e },
+  orange: { n: 'Orange', c: 0xff7f1f }, pink: { n: 'Pink', c: 0xff6fb0 }, blue: { n: 'Blue', c: 0x2f74e0 }, purple: { n: 'Purple', c: 0x8449d0 },
+  matteblack: { n: 'Matte black', c: 0x2a2b2e, matte: true }, galaxy: { n: 'Galaxy', c: 0x140d34, pat: 'galaxy' },
+  splatgreen: { n: 'Green splatter', c: 0xffffff, two: 0x4cc72c, pat: 'splat' }, splatred: { n: 'Red splatter', c: 0xffffff, two: 0xe0261f, pat: 'splat' },
+  yelloworange: { n: 'Yellow / orange', c: 0xffe52e, two: 0xff7f1f }, yellowred: { n: 'Yellow / red', c: 0xffe52e, two: 0xe0302a },
+  yellowblue: { n: 'Yellow / blue', c: 0xffe52e, two: 0x2f74e0 }, yellowpink: { n: 'Yellow / pink', c: 0xffe52e, two: 0xff6fb0 }
+};
+const BALL_SOLID = Object.fromEntries(Object.entries(BALL_PAINT).filter(q => !q[1].two && !q[1].pat).map(([k, q]) => [k, [q.n, q.c]])), BALL_WAS = { green: 'lime', sky: 'blue', black: 'matteblack' };
 const BALL_DESIGNS = { plain: 'Plain', stripe: 'Stripe', twin: 'Two lines', split: 'Split', quarters: 'Quarters', dots: 'Dots', swirl: 'Swirl', stars: 'Stars', bangs: '!!!' };
 const BALL_STD = { c: 'white', d: 'plain', i: 'red' }, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-const ballOf = b => (b && own(BALL_COLS, b.c) && own(BALL_DESIGNS, b.d) && own(BALL_COLS, b.i) ? { c: b.c, d: b.d, i: b.i } : Object.assign({}, BALL_STD));
+function ballOf(b) {
+  const now = k => (own(BALL_WAS, k) ? BALL_WAS[k] : k), c = b && now(b.c), i = b && now(b.i);   // (BALL_WAS: colours of the first version)
+  if (!b || !own(BALL_PAINT, c) || !own(BALL_DESIGNS, b.d) || !own(BALL_SOLID, i)) return Object.assign({}, BALL_STD);
+  return { c, d: own(BALL_SOLID, c) ? b.d : 'plain', i };
+}
 // ---- what a player chooses: the avatar ----
 // A ready-made picture (AV_PICS) with options: every one its background colour, the golfers also skin, hair and clothes. An avatar is {p: picture, b: background,
 // s: skin, h: hair, c: clothes}, keys of these lists, filed with the ball (PROF). Each picture is drawn as SVG on a 100 x 100 square and shown in a circle;
@@ -14837,7 +14851,7 @@ const PROF = { ball: null, av: null, bag: null, set: null, at: 0, pid: null, sen
 const profKeep = () => lsSet('ssg-prof', { pid: PROF.pid, at: PROF.at, ball: PROF.ball, av: PROF.av, bag: PROF.bag, set: PROF.set, sent: PROF.sent, tries: PROF.tries });
 // a choice changed: kept here, filed when the page is left
 const profSet = o => { Object.assign(PROF, o, { at: Date.now(), sent: 0, tries: 0, pid: isReg() ? PID.reg.pid : null }); profKeep(); };
-const ballText = b => BALL_COLS[b.c][0] + (b.d === 'plain' ? '' : ' \u00b7 ' + BALL_DESIGNS[b.d]);
+const ballText = b => BALL_PAINT[b.c].n + (b.d === 'plain' ? '' : ' \u00b7 ' + BALL_DESIGNS[b.d]);
 // how much of the design's colour (0-1) covers the ball in direction (x, y, z), a unit vector, y up: one rule for the ball in play and its pictures
 const ICO12 = (() => { const t = (1 + Math.sqrt(5)) / 2, l = Math.hypot(1, t), a = 1 / l, b = t / l, o = []; for (const s of [1, -1]) for (const q of [1, -1]) o.push([0, s * a, q * b], [s * a, q * b, 0], [q * b, 0, s * a]); return o; })();
 function ballInk(d, x, y, z) {
@@ -14859,32 +14873,87 @@ function ballInk(d, x, y, z) {
   let k = -1; for (const o of [-.3, 0, .3]) k = Math.max(k, Math.min(.085 - Math.abs(u - o), v + .12, .52 - v), .1 - Math.hypot(u - o, v + .36));
   return s(k);
 }
-const rgbOf = c => { const h = BALL_COLS[c][1]; return [h >> 16, (h >> 8) & 255, h & 255]; };
+const rgbOf = h => [h >> 16, (h >> 8) & 255, h & 255];
+// paint splatter: [x, y, z, radius, wobble, black?], always the same: splats spread evenly over the ball, colour and black in turn, each with thrown drops
+// in streaks round it, and a fine mist of specks everywhere
+const SPLATS = (() => {
+  let q = 77; const r = () => (q = (q * 16807) % 2147483647) / 2147483647, o = [];
+  const at = (c, a, d) => {   // the point at distance d from c in direction a
+    const l = Math.hypot(c[0], c[2]) || 1, e = [c[2] / l, 0, -c[0] / l], f = [c[1] * e[2], c[2] * e[0] - c[0] * e[2], -c[1] * e[0]];
+    const p = [0, 1, 2].map(i => c[i] + d * (Math.cos(a) * e[i] + Math.sin(a) * f[i])), m = Math.hypot(...p); return p.map(v => v / m);
+  };
+  const on = i => { const y = 1 - 2 * (i + .5) / 40, a = i * 2.39996, s = Math.sqrt(1 - y * y); return [Math.cos(a) * s, y, Math.sin(a) * s]; };
+  for (let i = 0; i < 40; i++) {
+    const k = r() < .4, c = at(on(i), r() * 6.28, .1 * r()), R = (k ? .05 : .08) + .13 * r() * r(); o.push([...c, R, r() * 6, k]);
+    for (let j = 0, n = 2 + Math.floor(r() * 3); j < n; j++) { const a = r() * 6.28; for (let t = 0, d = R * 1.25, w = R * .3; t < 3; t++, d += w * (2.2 + 2 * r()), w *= .62) o.push([...at(c, a + .12 * (r() - .5), d), w, r() * 6, k]); }
+  }
+  for (let i = 0; i < 90; i++) { const y = 2 * r() - 1, a = 6.28 * r(), s = Math.sqrt(1 - y * y); o.push([Math.cos(a) * s, y, Math.sin(a) * s, .008 + .016 * r(), r() * 6, r() < .45]); }
+  return o;
+})();
+const GAL_STARS = (() => {
+  let q = 4242; const r = () => (q = (q * 16807) % 2147483647) / 2147483647, o = [];
+  for (let i = 0; i < 110; i++) { const y = 2 * r() - 1, a = TAU * r(), s = Math.sqrt(1 - y * y), b = r(); o.push([Math.cos(a) * s, y, Math.sin(a) * s, .009 + .02 * b * b * b]); }
+  return o;
+})();
+// the drops or stars that can reach each of 64 bands of the ball's height, so a point looks only at those near it
+const yBands = (L, reach) => Array.from({ length: 64 }, (_, i) => L.filter(s => s[1] + reach(s) >= i / 32 - 1 && s[1] - reach(s) <= (i + 1) / 32 - 1));
+const SPLAT_BANDS = yBands(SPLATS, s => s[3] * 1.5 + .013), STAR_BANDS = yBands(GAL_STARS, s => s[3] * 1.35 + .001), yBand = y => clamp(Math.floor((y + 1) * 32), 0, 63);
+// the colour of a patterned ball in direction (x, y, z), into o (0-255)
+function ballPattern(P, x, y, z, o) {
+  const mix = (c, k) => { for (let i = 0; i < 3; i++) o[i] += (c[i] - o[i]) * k; };
+  if (P.pat === 'splat') {
+    o[0] = o[1] = o[2] = 255; if (!P.rgb) P.rgb = rgbOf(P.two);
+    for (const s of SPLAT_BANDS[yBand(y)]) {
+      const c = s[0] * x + s[1] * y + s[2] * z; if (c < .94) continue;
+      const d = Math.sqrt(2 - 2 * c); if (d > s[3] * 1.5 + .012) continue;
+      // a splat's edge: lumps of uneven size, a few reaching out; a small drop is round
+      const a = Math.atan2(y - s[1], (x - s[0]) * s[2] - (z - s[2]) * s[0]), e = s[3] < .05 ? 0 : .16 * Math.sin(a * 3 + s[4]) + .11 * Math.sin(a * 7 + s[4] * 2.7) + .1 * Math.sin(a * 12 + s[4] * 5);
+      mix(s[5] ? [28, 28, 32] : P.rgb, smooth(.011, -.011, d - s[3] * (1 + e)));
+    }
+    return;
+  }
+  // galaxy: dark blue with drifting clouds of purple, pink and teal along a bright band, and stars
+  const w = Math.sin(x * 3.1 + 1.7 * Math.sin(y * 2.3 + z)) + Math.sin(z * 3.7 + 1.3 * Math.sin(x * 2.9 - y)), n = .5 + .25 * w + .16 * Math.sin(x * 9 + y * 7 + 2 * w) + .1 * Math.sin(z * 17 - y * 13 + 3 * w);
+  const band = Math.exp(-Math.pow((y * .85 + x * .45 + .16 * w) / .34, 2));
+  o[0] = 14; o[1] = 10; o[2] = 40; mix([92, 36, 168], clamp(n * .9, 0, 1) * .75); mix([226, 70, 178], band * clamp(n * 1.25 - .2, 0, 1) * .85); mix([40, 176, 214], clamp(.8 - n * 1.3, 0, 1) * (.35 + .5 * band));
+  mix([255, 226, 250], Math.pow(band, 3) * clamp(n - .62, 0, 1) * 1.5);
+  for (const s of STAR_BANDS[yBand(y)]) { const c = s[0] * x + s[1] * y + s[2] * z; if (c > .998) mix([255, 255, 255], smooth(s[3] * 1.35, s[3] * .55, Math.sqrt(2 - 2 * c))); }
+}
+// what paints a ball: a function of the direction (x, y, z) that puts its colour in o
+function ballPainter(b) {
+  const P = BALL_PAINT[b.c]; if (P.pat) return (x, y, z, o) => ballPattern(P, x, y, z, o);
+  const d = P.two ? 'split' : b.d, A = rgbOf(P.c), B = rgbOf(P.two || BALL_PAINT[b.i].c);
+  return (x, y, z, o) => { const q = d === 'plain' ? 0 : ballInk(d, x, y, z); for (let c = 0; c < 3; c++) o[c] = A[c] + (B[c] - A[c]) * q; };
+}
 // paints the player's ball on the ball in play (its dimples stay); the standard white ball is exactly the one the game always had
 function ballLook() {
   const K = W.ballSkin; if (!K) return; const b = PROF.ball, key = b.c + b.d + b.i; if (K.key === key) return;
   const std = b.c === 'white' && b.d === 'plain'; if (std && !K.key) { K.key = key; return; } K.key = key;
-  const w = K.cv.width, h = K.cv.height, g = K.cv.getContext('2d'), im = g.createImageData(w, h), A = rgbOf(b.c), B = rgbOf(b.i);
+  const w = K.cv.width, h = K.cv.height, g = K.cv.getContext('2d'), im = g.createImageData(w, h), paint = ballPainter(b), o = [0, 0, 0], matte = !!BALL_PAINT[b.c].matte;
   for (let py = 0, k = 0; py < h; py++) {
     const v = (py + .5) / h, st = Math.sin(Math.PI * v), y = Math.cos(Math.PI * v);
     for (let px = 0; px < w; px++, k++) {
-      const u = TAU * (px + .5) / w, q = b.d === 'plain' ? 0 : ballInk(b.d, -Math.cos(u) * st, y, Math.sin(u) * st), sh = K.shade[k] / 255;
-      for (let c = 0; c < 3; c++) im.data[k * 4 + c] = Math.round((A[c] + (B[c] - A[c]) * q) * sh);
+      const u = TAU * (px + .5) / w, sh = K.shade[k] / 255; paint(-Math.cos(u) * st, y, Math.sin(u) * st, o);
+      for (let c = 0; c < 3; c++) im.data[k * 4 + c] = Math.round(o[c] * sh);
       im.data[k * 4 + 3] = 255;
     }
   }
-  g.putImageData(im, 0, 0); K.map.needsUpdate = true; K.m.emissiveMap = std ? null : K.map; K.m.needsUpdate = true;   // (its own faint glow takes its colours)
+  g.putImageData(im, 0, 0); K.map.needsUpdate = true; K.m.emissiveMap = std ? null : K.map; 
+  // (matte: no shine; the High look's ball is a material with a roughness instead)
+  if (K.m.specular) { K.m.specular.setHex(matte ? 0x060606 : 0x2c2c2c); K.m.shininess = matte ? 6 : 38; }
+  else { if (K.rough === undefined) K.rough = K.m.roughness; K.m.roughness = matte ? 1 : K.rough; }
+  K.m.needsUpdate = true;   // (its own faint glow takes its colours)
   W.stillDrawn = false;
 }
 // a small picture of a ball on a canvas, px CSS pixels across, turned a little so a design shows
 function ballIcon(cv, b, px) {
   const n = Math.round(px * Math.min(2, window.devicePixelRatio || 1)), g = cv.getContext('2d'); cv.width = cv.height = n;
-  const im = g.createImageData(n, n), A = rgbOf(b.c), B = rgbOf(b.i), R = n / 2 - 1, ct = Math.cos(.35), si = Math.sin(.35), cy = Math.cos(.3), sy = Math.sin(.3);
+  const im = g.createImageData(n, n), paint = ballPainter(b), o = [0, 0, 0], shine = BALL_PAINT[b.c].matte ? 0 : 70, R = n / 2 - 1, ct = Math.cos(.35), si = Math.sin(.35), cy = Math.cos(.3), sy = Math.sin(.3);
   for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
     const X = (i + .5 - n / 2) / R, Y = -(j + .5 - n / 2) / R, r = Math.hypot(X, Y), al = clamp((1 - r) * R + .5, 0, 1); if (!al) continue;
-    const Z = Math.sqrt(Math.max(0, 1 - r * r)), y = Y * ct + Z * si, z0 = Z * ct - Y * si, q = b.d === 'plain' ? 0 : ballInk(b.d, X * cy + z0 * sy, y, z0 * cy - X * sy);
-    const li = clamp(.5 + .55 * (-.45 * X + .6 * Y + .66 * Z), 0, 1), hi = 70 * Math.pow(clamp(-.35 * X + .5 * Y + .79 * Z, 0, 1), 40);
-    for (let c = 0; c < 3; c++) im.data[k + c] = Math.min(255, (A[c] + (B[c] - A[c]) * q) * li + hi);
+    const Z = Math.sqrt(Math.max(0, 1 - r * r)), y = Y * ct + Z * si, z0 = Z * ct - Y * si; paint(X * cy + z0 * sy, y, z0 * cy - X * sy, o);
+    const li = clamp(.5 + .55 * (-.45 * X + .6 * Y + .66 * Z), 0, 1), hi = shine * Math.pow(clamp(-.35 * X + .5 * Y + .79 * Z, 0, 1), 40);
+    for (let c = 0; c < 3; c++) im.data[k + c] = Math.min(255, o[c] * li + hi);
     im.data[k + 3] = 255 * al;
   }
   g.putImageData(im, 0, 0);
@@ -14935,13 +15004,16 @@ function openAvatar(again) {
 function openBall(again) {
   if (inRoundNow()) return;   // (like the profile: never during a round)
   const b = PROF.ball, el = $('ballBody'), top = again ? el.parentNode.scrollTop : 0;
-  el.innerHTML = `<canvas class="blBig" id="blBig"></canvas><div class="blName">${ballText(b)}</div><div class="sub"><span>Color</span></div>${colorGrid(BALL_COLS, 'c', b.c)}` +
-    `<div class="sub"><span>Design</span></div><div class="blGrid des">${Object.keys(BALL_DESIGNS)
+  el.innerHTML = `<canvas class="blBig" id="blBig"></canvas><div class="blName">${ballText(b)}</div><div class="sub"><span>Color</span></div><div class="blGrid four">${Object.keys(BALL_PAINT)
+      .map(c => `<button class="blOpt${c === b.c ? ' sel' : ''}" data-c="${c}" aria-pressed="${c === b.c}"><canvas></canvas>${BALL_PAINT[c].n}</button>`)
+      .join('')}</div>` + (!own(BALL_SOLID, b.c) ? '' : `<div class="sub"><span>Design</span></div><div class="blGrid des">${Object.keys(BALL_DESIGNS)
       .map(d => `<button class="blOpt${d === b.d ? ' sel' : ''}" data-d="${d}" aria-pressed="${d === b.d}"><canvas></canvas>${BALL_DESIGNS[d]}</button>`)
-      .join('')}</div>` + (b.d === 'plain' ? '' : `<div class="sub"><span>Design color</span></div>${colorGrid(BALL_COLS, 'i', b.i, b.c)}`);
-  ballIcon($('blBig'), b, 132); el.querySelectorAll('[data-d]').forEach(q => ballIcon(q.firstChild, { c: b.c, d: q.dataset.d, i: b.i }, 44));
+      .join('')}</div>`) + (b.d === 'plain' ? '' : `<div class="sub"><span>Design color</span></div>${colorGrid(BALL_SOLID, 'i', b.i, b.c)}`);
+  ballIcon($('blBig'), b, 132); el.querySelectorAll('[data-c]').forEach(q => ballIcon(q.firstChild, { c: q.dataset.c, d: 'plain', i: b.i }, 44));
+  el.querySelectorAll('[data-d]').forEach(q => ballIcon(q.firstChild, { c: b.c, d: q.dataset.d, i: b.i }, 44));
   el.querySelectorAll('.blOpt').forEach(q => (q.onclick = () => {
     const n = Object.assign({}, PROF.ball, q.dataset); if (n.c === n.i) n.i = PROF.ball.c === n.c ? (n.c === 'red' ? 'white' : 'red') : PROF.ball.c;   // (a design never in the ball's own colour)
+    if (!own(BALL_SOLID, n.i)) n.i = n.c === 'red' ? 'white' : 'red';
     if (ballText(n) + n.i === ballText(PROF.ball) + PROF.ball.i) return;
     profSet({ ball: ballOf(n) }); ballLook(); SFX.blip(); openBall(true);
   }));
