@@ -121,7 +121,7 @@ Ground-level scenery
     Shrubs under 4 m.
 
 Man-made objects
-  - The ball: white, or the color and logo the player chose (Settings > Player profile > Ball: 16 colors, galaxy, paint splatters, two-color halves and matte black among them, with or without one of 9 logos: whiskey and cigar, corn cob, eagle, red mustache, smiley face, bacon, marshmallows, two tuxedo guys, chili cheese dog; on a tee the logo faces the golfer); a disc on a disc golf course.
+  - The ball: white, or the color and logo the player chose (Settings > Player profile > Ball: 16 colors, galaxy, paint splatters, two-color halves and matte black among them, with or without one of 9 logos: whiskey and cigar, corn cob, eagle, red mustache, smiley face, bacon, marshmallows, two tuxedo guys, chili cheese dog, or a double line round its equator; on a tee the logo faces the golfer and the lines point along the aim, as they do for every putt); a disc on a disc golf course.
   - Flagstick, flag and cup on every green (on a disc golf course a basket instead).
   - Tee markers in four colours (white, yellow, blue, red), two per tee set, always standing inside the tee box. None on a disc golf course.
   - White boundary stakes (out of bounds); red stakes round the ponds (penalty areas).

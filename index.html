@@ -140,7 +140,7 @@ input{-webkit-user-select:text;user-select:text;touch-action:manipulation}
 .clubSel .cb svg{width:14px;height:14px;filter:drop-shadow(0 1px 1px rgba(0,30,12,.3))}
 #clubMain{flex:1;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}
 #clubName{font:600 15.5px/1 var(--cond);text-transform:uppercase;white-space:nowrap}
-#clubSub{font:500 10.5px/1 var(--cond);color:var(--w2);letter-spacing:.06em;margin-top:4px;text-transform:uppercase;font-variant-numeric:tabular-nums}
+#clubSub{font:500 10.5px/1 var(--cond);color:var(--w2);letter-spacing:.03em;white-space:nowrap;margin-top:4px;text-transform:uppercase;font-variant-numeric:tabular-nums}
 #tTitle{margin-bottom:5px}
 #tempoCv{flex:1;min-height:0;width:100%;display:block}
 .pfoot{font:600 12.5px/1.3 var(--cond);text-transform:uppercase;text-align:center;letter-spacing:.01em;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--w1)}
@@ -303,7 +303,7 @@ body.replay #hud,body.replay #fx,body.replay #pinTag,body.replay #ballTag,body.r
 .bag button.sel .bn,.bag button.sel .bd{color:rgba(255,255,255,.78)}
 .bi{font:700 24px/1 var(--cond)}
 .bn{font:600 11px var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);margin-top:4px}
-.bd{font:600 15px var(--cond);color:var(--ink2);margin-top:5px;font-variant-numeric:tabular-nums}
+.bd{font:600 15px var(--cond);color:var(--ink2);margin-top:5px;font-variant-numeric:tabular-nums}.bd b{display:block;font-weight:600}.bd small{display:block;font:500 12px var(--cond);opacity:.8;margin-top:1px}
 .tip{position:absolute;top:9px;right:9px;font:600 9px var(--cond);letter-spacing:.1em;background:var(--yel);color:var(--ink);padding:2px 5px;border-radius:5px}
 .mlist{display:flex;flex-direction:column;gap:8px}
 .mlist.setBlock{margin-top:14px}
@@ -422,7 +422,7 @@ body.pg.swing #pgBar,body.pg.flight #pgBar{opacity:0;pointer-events:none}
 .pfTop+.stFun{margin-bottom:10px}
 .tapP{cursor:pointer}.tapP:active{opacity:.6}.recCard .rr.tapP{min-height:44px}
 .pfHcp{flex:none;text-align:center}.pfHcp b{display:block;font:600 30px/1.1 var(--cond);color:var(--g1)}.pfHcp span{font:600 12px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
-.pfSet .pfBag{flex:1;padding:4px 0}.bagT b{font:600 20px var(--cond)}.bagT small{font:600 13px var(--cond);color:var(--ink2)}.bagT[aria-disabled]{opacity:.45}.bagT:disabled{opacity:1}
+.pfSet .pfBag{flex:1;padding:4px 0}.bagT b{font:600 20px var(--cond)}.bagT strong{font:600 16px var(--cond);color:var(--ink)}.bagT small{font:500 12px var(--cond);color:var(--ink2)}.bagT[aria-disabled]{opacity:.45}.bagT:disabled{opacity:1}
 .bagHd{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 -24px 0 var(--paper);padding-bottom:4px;margin:0 -2px}.bagHd .lbnote{margin:2px 0 0;text-align:center}.bagHd .no{color:var(--penred);font-weight:600}
 .bagN{text-align:center;font:600 17px var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);padding-top:4px}.bagN b{font-size:28px;color:var(--g1)}
 .pfBag{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 10px}
@@ -1803,6 +1803,16 @@ function lieCarryOf(ci) {
   const L = pureSwing(ci, 1);
   const r = simulateShot(G.C, { x: G.ball.x, y: G.ball.y + (G.teed ? .03 : 0), z: G.ball.z, v: L.v, w: L.w, bs: L.biteSpin, disc: L.disc, maxT: 12, noTrees: true });
   return r.land ? r.land.carry : r.total;
+}
+// the roll after that carry on a flat fairway, in the weather in play (the round's bag sheet: carry + roll = the total to expect;
+// without a pure wedge's extra bite, as the clubs' set totals are)
+function lieRollOf(ci) {
+  const L = pureSwing(ci, 1), r = simulateShot(FLAT, { x: 0, y: .03, z: 0, v: L.v, w: L.w, maxT: 12, noTrees: true }); return r.total - r.carry;
+}
+// a club's total on dry, flat ground at the reference altitude: the number the clubs are set by (the My bag page)
+function dryTotal(c) {
+  if (c.dry0) return c.dry0; const wx = WX, fw = SURF_WX, k0 = AIR_K; setWeather(WEATHERS.find(w => w.id === 'dry')); AIR_K = 1;
+  c.dry0 = simulateShot(FLAT, launchVec(c.ballSpeed, c.launch, c.spin)).total; WX = wx; SURF_WX = fw; AIR_K = k0; return c.dry0;
 }
 function powerForCarry(c, d) {
   if (!c.table) return 1;
@@ -12142,9 +12152,10 @@ function pickPuttRange() { const e = puttEquiv(); G.puttRange = PUTT_RANGES.find
 function cycleRange() { const i = PUTT_RANGES.indexOf(G.puttRange); G.puttRange = PUTT_RANGES[(i + 1) % PUTT_RANGES.length]; updateAim(true); SFX.blip(); }
 function aimDir() { return [Math.sin(G.yaw), -Math.cos(G.yaw)]; }
 let aimTimer = 0;
-// a teed ball stands with its logo towards the golfer, tipped up a little to be seen from above (elsewhere it lies as it stopped)
+// a teed ball stands with its double line along the aim (so does a ball about to be putted), or its logo towards the golfer, tipped up a little to be seen from above (elsewhere it lies as it stopped)
 function ballFace() {
-  if (G.teed && !isDisc() && PROF.ball.d !== 'plain') W.ball.rotation.set(-.3, -G.yaw, 0, 'YXZ');
+  const ln = PROF.ball.d === 'lines'; if (isDisc() || PROF.ball.d === 'plain' || !(G.teed || (ln && isPutt()))) return;
+  if (ln) W.ball.rotation.set(0, -G.yaw, Math.PI / 2, 'YXZ'); else W.ball.rotation.set(-.3, -G.yaw, 0, 'YXZ');
 }
 function updateAim(full) {
   const c = CLUBS[G.club];
@@ -13590,7 +13601,7 @@ function updateHUD() {
   $('dSub').textContent = c.type === 'putter' && Math.abs(puttEquiv() - d) > .4 ? `Plays ${toFt(puttEquiv())} ft` : Math.abs(dh) > .5 ? `${dh > 0 ? '↑' : '↓'} ${toFt(Math.abs(dh))} ft` : isDisc() ? 'To basket' : 'To pin';
   $('windTxt').textContent = toMph(Math.hypot(G.wind[0], G.wind[1]));
   $('clubName').textContent = c.type === 'putter' ? 'Putter' : c.name.replace('Pitching wedge', 'P-wedge').replace('Sand wedge', 'S-wedge').replace('Lob wedge', 'L-wedge').replace('Gap wedge', 'G-wedge');
-  $('clubSub').textContent = c.type === 'putter' ? `↻ ${toFt(G.puttRange)} ft` : `${toLen(G.carry || c.carry)} ${lenU()}`;
+  $('clubSub').textContent = c.type === 'putter' ? `↻ ${toFt(G.puttRange)} ft` : `${toLen(G.carry || c.carry)} ${lenU()} carry`;
   $('tTitle').textContent = c.type === 'putter' ? 'Tempo (2:1)' : 'Tempo (3:1)';
   const tp = totalToPar(), ps = $('pScore'), pn = playerName();
   if ($('pName').textContent !== pn) $('pName').textContent = pn;
@@ -13883,13 +13894,15 @@ function addStatsChip(id) {
 }
 // closing the final scorecard (the X, a tap outside, Main menu) takes the player back to the home screen; Play again clears the flag first
 function closeSheets() { const home = UI.finalCard; UI.finalCard = false; hideSheets(); SHEET_BACK.length = 0; syncBack(); $('scrim').classList.remove('on'); if (home) quitToMain(); }
+// a club on the round's bag sheet: the total to expect, its carry under it
+function bagDist(i) { const q = lieCarryOf(i); return `<b>${toLen(q + lieRollOf(i))} ${lenU()}</b><small>${toLen(q)} carry</small>`; }
 function openBag() {
   if (G.state !== 'address' && G.state !== 'settle') return;
   const b = $('bag'); b.innerHTML = '';
-  $('bagLie').textContent = 'From the ' + (G.teed ? 'tee' : SURF[G.surf].name.toLowerCase()) + ' · ' + fmtDistShort(distToPin()) + ' to pin';
+  $('bagLie').textContent = 'From the ' + (G.teed ? 'tee' : SURF[G.surf].name.toLowerCase()) + ' · ' + fmtDistShort(distToPin()) + ' to pin' + (isDisc() ? '' : ' · totals on flat ground');
   CLUBS.forEach((c, i) => {
     const bt = document.createElement('button'); if (i === G.club) bt.className = 'sel';
-    bt.innerHTML = `<div class="bi">${{ Dr: 'DR', Pt: 'PUTT' }[c.id] || clubTag(c.id)}</div><div class="bn">${c.name}</div><div class="bd">${c.type === 'putter' ? 'On the green' : toLen(lieCarryOf(i)) + ' ' + lenU()}</div>${i === G.suggested ? '<span class="tip">TIP</span>' : ''}`;
+    bt.innerHTML = `<div class="bi">${{ Dr: 'DR', Pt: 'PUTT' }[c.id] || clubTag(c.id)}</div><div class="bn">${c.name}</div><div class="bd">${c.type === 'putter' ? 'On the green' : isDisc() ? toLen(lieCarryOf(i)) + ' ' + lenU() + ' carry' : bagDist(i)}</div>${i === G.suggested ? '<span class="tip">TIP</span>' : ''}`;
     bt.onclick = () => {
       G.club = i;
       if (c.type === 'putter') pickPuttRange();
@@ -14794,7 +14807,7 @@ const BALL_PAINT = {
 };
 const BALL_WAS = { green: 'lime', sky: 'blue', black: 'matteblack' };
 const BALL_DESIGNS = {
-  plain: 'No logo', whiskey: 'Whiskey & cigar', corncob: 'Corn cob', eagle: 'Eagle', mustache: 'Red mustache', smiley: 'Smiley face', bacon: 'Bacon',
+  plain: 'No logo', lines: 'Double line', whiskey: 'Whiskey & cigar', corncob: 'Corn cob', eagle: 'Eagle', mustache: 'Red mustache', smiley: 'Smiley face', bacon: 'Bacon',
   marshmallow: 'Marshmallows', tuxedos: 'Tuxedo guys', chilidog: 'Chili cheese dog'
 };
 const BALL_STD = { c: 'white', d: 'plain', i: 'red' }, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -14974,6 +14987,10 @@ function ballPattern(P, x, y, z, o) {
 // what paints a ball: a function of the direction (x, y, z) that puts its colour in o; across = how many pixels wide a logo comes out
 function ballPainter(b, across) {
   const P = BALL_PAINT[b.c], A = rgbOf(P.c), B = rgbOf(P.two || P.c), base = P.pat ? ballPattern : (P, x, y, z, o) => { const q = P.two ? smooth(-.012, .012, y) : 0; for (let c = 0; c < 3; c++) o[c] = A[c] + (B[c] - A[c]) * q; };
+  if (b.d === 'lines') {   // two lines round the ball, a tenth of its height either side of its equator, dark on a light ball and white on a dark one
+    const ink = P.pat === 'galaxy' || A[0] * .3 + A[1] * .59 + A[2] * .11 < 125 ? [255, 255, 255] : [26, 28, 32];
+    return (x, y, z, o) => { base(P, x, y, z, o); const q = smooth(-.012, .012, .035 - Math.abs(Math.abs(y) - .2)); if (q > 0) for (let c = 0; c < 3; c++) o[c] += (ink[c] - o[c]) * q; };
+  }
   const L = b.d === 'plain' ? null : logoPx(b.d); if (!L) return (x, y, z, o) => base(P, x, y, z, o);
   let n = 256; while (n > 16 && n / 2 >= across) n /= 2;
   return (x, y, z, o) => { base(P, x, y, z, o); logoOver(L[n], n, x, y, z, o); };
@@ -15001,9 +15018,9 @@ function ballLook() {
 // a small picture of a ball on a canvas, px CSS pixels across, turned a little so a logo shows
 function ballIcon(cv, b, px) {
   const n = Math.round(px * Math.min(2, window.devicePixelRatio || 1)), g = cv.getContext('2d'); cv.width = cv.height = n;
-  const im = g.createImageData(n, n), paint = ballPainter(b, n * .6), o = [0, 0, 0], shine = BALL_PAINT[b.c].matte ? 0 : 70, R = n / 2 - 1, tl = b.d === 'plain' ? .35 : .1, tn = b.d === 'plain' ? .3 : .08;
+  const im = g.createImageData(n, n), paint = ballPainter(b, n * .6), o = [0, 0, 0], shine = BALL_PAINT[b.c].matte ? 0 : 70, R = n / 2 - 1, art = own(BALL_ART, b.d), tl = art ? .1 : .35, tn = art ? .08 : .3;
   const ct = Math.cos(tl), si = Math.sin(tl), cy = Math.cos(tn), sy = Math.sin(tn);
-  if (b.d !== 'plain' && !LOGOS[b.d]) LOGO_WAIT.push(() => ballIcon(cv, b, px));
+  if (art && !LOGOS[b.d]) LOGO_WAIT.push(() => ballIcon(cv, b, px));
   for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
     const X = (i + .5 - n / 2) / R, Y = -(j + .5 - n / 2) / R, r = Math.hypot(X, Y), al = clamp((1 - r) * R + .5, 0, 1); if (!al) continue;
     const Z = Math.sqrt(Math.max(0, 1 - r * r)), y = Y * ct + Z * si, z0 = Z * ct - Y * si; paint(X * cy + z0 * sy, y, z0 * cy - X * sy, o);
@@ -15030,7 +15047,7 @@ async function loadAvs() {
   } catch (e) { AVS.at = Date.now() - 54e4; }   // (out of reach: asked again after a minute)
 }
 function ballUrl(b) {   // the picture of a ball, drawn once
-  const k = b.c + b.d + b.i; if (!AVS.balls[k]) { const c = document.createElement('canvas'); ballIcon(c, b, 26); if (b.d !== 'plain' && !LOGOS[b.d]) { LOGO_WAIT.push(refreshBoards); return c.toDataURL(); } AVS.balls[k] = c.toDataURL(); }
+  const k = b.c + b.d + b.i; if (!AVS.balls[k]) { const c = document.createElement('canvas'); ballIcon(c, b, 26); if (own(BALL_ART, b.d) && !LOGOS[b.d]) { LOGO_WAIT.push(refreshBoards); return c.toDataURL(); } AVS.balls[k] = c.toDataURL(); }
   return AVS.balls[k];
 }
 function avSmall(pid, name, mine) {
@@ -15061,11 +15078,11 @@ function openBall(again) {
   const b = PROF.ball, el = $('ballBody'), top = again ? el.parentNode.scrollTop : 0;
   el.innerHTML = `<canvas class="blBig" id="blBig"></canvas><div class="blName">${ballText(b)}</div><div class="sub"><span>Color</span></div><div class="blGrid four">${Object.keys(BALL_PAINT)
       .map(c => `<button class="blOpt${c === b.c ? ' sel' : ''}" data-c="${c}" aria-pressed="${c === b.c}"><canvas></canvas>${BALL_PAINT[c].n}</button>`)
-      .join('')}</div><div class="sub"><span>Logo</span></div><div class="blGrid des">${Object.keys(BALL_DESIGNS)
-      .map(d => `<button class="blOpt lg${d === b.d ? ' sel' : ''}" data-d="${d}" aria-pressed="${d === b.d}">${d === 'plain' ? '<canvas></canvas>' : artSvg(d)}${BALL_DESIGNS[d]}</button>`)
+      .join('')}</div><div class="sub"><span>Logo or lines</span></div><div class="blGrid des">${Object.keys(BALL_DESIGNS)
+      .map(d => `<button class="blOpt lg${d === b.d ? ' sel' : ''}" data-d="${d}" aria-pressed="${d === b.d}">${own(BALL_ART, d) ? artSvg(d) : '<canvas></canvas>'}${BALL_DESIGNS[d]}</button>`)
       .join('')}</div>`;
   ballIcon($('blBig'), b, 132); el.querySelectorAll('[data-c]').forEach(q => ballIcon(q.firstChild, { c: q.dataset.c, d: 'plain', i: b.i }, 44));
-  ballIcon(el.querySelector('[data-d=plain] canvas'), { c: b.c, d: 'plain', i: b.i }, 58);
+  el.querySelectorAll('[data-d] canvas').forEach(q => ballIcon(q, { c: b.c, d: q.parentNode.dataset.d, i: b.i }, 58));
   el.querySelectorAll('.blOpt').forEach(q => (q.onclick = () => {
     const n = Object.assign({}, PROF.ball, q.dataset); if (n.c === PROF.ball.c && n.d === PROF.ball.d) return;
     profSet({ ball: ballOf(n) }); ballLook(); SFX.blip(); openBall(true);
@@ -15097,10 +15114,10 @@ function openMyBag(again) {
   const tile = c => {
     const on = PROF.set.includes(c.id), pt = c.id === 'Pt', no = (!on && n >= BAG_MAX) || (on && !pt && n <= 2);
     return `<button class="blOpt bagT${on ? ' sel' : ''}" data-id="${c.id}" aria-pressed="${on}"${pt ? ' disabled' : no ? ' aria-disabled="true"' : ''}><b>${clubTag(c.id)}</b><span>${c.name}</span>` +
-      `<small>${pt ? 'Always in' : toYd(c.carry0) + ' yd'}</small></button>`;
+      (pt ? '<small>Always in</small></button>' : `<strong>${toYd(dryTotal(c))} yd</strong><small>${toYd(c.carry0)} carry</small></button>`);
   };
   const grp = (t, f) => `<div class="sub"><span>${t}</span></div><div class="blGrid des">${CLUB_ALL.filter(f).map(tile).join('')}</div>`;
-  el.innerHTML = `<div class="bagHd"><div class="bagN"><b>${n}</b> of ${BAG_MAX} clubs</div><p class="lbnote" id="bagNote">${n >= BAG_MAX ? 'The bag is full: take a club out to add another.' : `Room for ${BAG_MAX - n} more.`}</p></div>` +
+  el.innerHTML = `<div class="bagHd"><div class="bagN"><b>${n}</b> of ${BAG_MAX} clubs</div><p class="lbnote" id="bagNote">${n >= BAG_MAX ? 'The bag is full: take a club out to add another.' : `Room for ${BAG_MAX - n} more.`}</p><p class="lbnote">Totals on dry, flat ground.</p></div>` +
     grp('Woods and hybrids', c => c.type === 'wood' || c.type === 'hybrid') + grp('Irons', c => c.type === 'iron') + grp('Wedges', c => c.type === 'wedge') + grp('Putter', c => c.type === 'putter') +
     `<div class="mbtns"><button class="mbtn wide" id="setStd"${std ? ' disabled' : ''}>Standard bag</button></div>`;
   const inPlay = (G.practice || G.pg) && G.state === 'address' && !isDisc();   // (practice: a new pick when the club in hand was taken out)
