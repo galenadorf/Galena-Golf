@@ -3562,9 +3562,10 @@ let TREE_TWEAK = {};
 // Loblolly pine crowns (Augusta): a few upswept branches spiralling up the top of the trunk, each ending in a flattened, lumpy tuft of
 // needles, and a small leader tuft on top; undersides shaded darker. Four near variants (with branches) and two plain far ones,
 // built once, in a unit frame (crown radius 1, base of the crown at y = 0)
-const PINE_GEO = { near: null, far: null };
-function pineCrownGeo(seed, near) {
-  const r = mulberry32(seed), parts = [], nb = near ? 7 : 3, up = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), Q = new THREE.Quaternion();
+const PINE_GEO = { near: null, far: null, thinN: null, thinF: null };
+// thin: a tier of the common pine (kind 29), which stacks three of these: fewer, smaller tufts, so the trunk and the sky show between them
+function pineCrownGeo(seed, near, thin) {
+  const r = mulberry32(seed), parts = [], nb = near ? (thin ? 5 : 7) : 3, ts = thin ? .84 : 1, up = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), Q = new THREE.Quaternion();
   const GR2 = [0x2a5231, 0x2f5a36, 0x33613a, 0x285034, 0x37653c];
   const tuft = (x, y, z, sx, sy, sz, c) => {
     const g = new THREE.IcosahedronGeometry(1, near ? 1 : 0), pa = g.attributes.position;
@@ -3573,15 +3574,15 @@ function pineCrownGeo(seed, near) {
   };
   for (let k = 0; k < nb; k++) {
     const a = k / nb * TAU * 2.4 + r() * .7, f = k / (nb - 1 || 1), h = .05 + f * .95, len = (1 - .45 * f) * (.78 + .3 * r()), rise = .28 + .25 * r();
-    const tx = Math.cos(a) * len, tz = Math.sin(a) * len, ty = h + len * rise, sz = (.5 - .14 * f) * (.85 + .3 * r());
+    const tx = Math.cos(a) * len, tz = Math.sin(a) * len, ty = h + len * rise, sz = (.5 - .14 * f) * (.85 + .3 * r()) * ts;
     if (near) { // the branch: a thin limb from the trunk out to the tuft
       const L = Math.hypot(tx, ty - h, tz), g = new THREE.CylinderGeometry(.03, .055, L, 4, 1, true), m = new THREE.Matrix4();
       Q.setFromUnitVectors(up, V.set(tx, ty - h, tz).normalize()); m.makeRotationFromQuaternion(Q); m.setPosition(tx / 2, (h + ty) / 2, tz / 2); parts.push({ g, c: 0x5b4434, m });
     }
     tuft(tx, ty, tz, sz * 1.25, sz * .62, sz * 1.25, GR2[(r() * GR2.length) | 0]);
-    if (near && r() < .6) tuft(tx * .6, ty - .05, tz * .6, sz * .8, sz * .45, sz * .8, GR2[(r() * GR2.length) | 0]); // a second, inner tuft on the same limb
+    if (near && r() < (thin ? .2 : .6)) tuft(tx * .6, ty - .05, tz * .6, sz * .8, sz * .45, sz * .8, GR2[(r() * GR2.length) | 0]); // a second, inner tuft on the same limb
   }
-  tuft(0, 1.32, 0, .34, .4, .34, 0x37653c); // the leader
+  tuft(0, 1.32, 0, .34 * ts, .4 * ts, .34 * ts, 0x37653c); // the leader
   const g = mergeParts(parts), na = g.attributes.normal, ca = g.attributes.color, pa = g.attributes.position;
   for (let i = 0; i < ca.count; i++) { const sh = .62 + .38 * clamp(na.getY(i) * .5 + .5, 0, 1) + .08 * clamp(pa.getY(i) - .6, 0, 1); ca.setXYZ(i, ca.getX(i) * sh, ca.getY(i) * sh, ca.getZ(i) * sh); }
   return g;
@@ -3589,6 +3590,11 @@ function pineCrownGeo(seed, near) {
 function pineGeos() {
   if (HX) return HX.pines();
   if (!PINE_GEO.near) { PINE_GEO.near = [11, 23, 37, 53].map(sd => pineCrownGeo(sd, true)); PINE_GEO.far = [71, 89].map(sd => pineCrownGeo(sd, false)); }
+  return PINE_GEO;
+}
+function pineThin() {   // the common pine's tiers
+  const mk = HX ? HX.pineThin : pineCrownGeo;
+  if (!PINE_GEO.thinN) { PINE_GEO.thinN = [11, 23, 37, 53].map(sd => mk(sd, true, true)); PINE_GEO.thinF = [71, 89].map(sd => mk(sd, false, true)); }
   return PINE_GEO;
 }
 // distant woods (buildRealTrees): every mapped tree is drawn within `from` m outside the hole; from there the share drawn falls to `mid` at
@@ -3700,12 +3706,12 @@ function buildRealTrees(C, grp) {
   };
   const trN = mk(trunkG, nN, true), trF = mk(trunkF, nF, false), blN = mk(blobN, nN * 4, true), blF = mk(blobF, nF * 2, false), coN = mk(coneG, nN * 5, true), coF = mk(coneF, nF * 3, false);
   // pines: one instance of a whole crown (vertex-coloured; the instance colour only tints it)
-  const pv = (t, i) => (hash2(i, 13, 7) * (t.near ? 4 : 2)) | 0, pc = { near: [0, 0, 0, 0], far: [0, 0] };
+  const pv = (t, i) => (hash2(i, 13, 7) * (t.near ? 4 : 2)) | 0, pc = { near: [0, 0, 0, 0], far: [0, 0], thinN: [0, 0, 0, 0], thinF: [0, 0] };
   all.forEach((t, i) => {
     if (t.kind === 4 || t.sp === 'pine') pc[t.near ? 'near' : 'far'][pv(t, i)]++;
-    if (t.kind === 29) for (let j = 0; j < 3; j++) pc[t.near ? 'near' : 'far'][pv(t, i + j)]++;   // three tiers of branches
+    if (t.kind === 29) for (let j = 0; j < 3; j++) pc[t.near ? 'thinN' : 'thinF'][pv(t, i + j)]++;   // three tiers of branches
   });
-  const PG = pc.near.some(n => n) || pc.far.some(n => n) ? pineGeos() : null;
+  const some = q => q.some(n => n), PG = some(pc.near) || some(pc.far) ? pineGeos() : null, PT = some(pc.thinN) || some(pc.thinF) ? pineThin() : null;
   const mkP = (geo, cnt, shadow) => {
     const c2 = Math.max(1, cnt),
       m = new THREE.InstancedMesh(geo, HX ? HX.pineMat() : new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), c2);
@@ -3716,6 +3722,7 @@ function buildRealTrees(C, grp) {
     return m;
   };
   const piN = PG ? PG.near.map((g, k) => mkP(g, pc.near[k], true)) : [], piF = PG ? PG.far.map((g, k) => mkP(g, pc.far[k], false)) : [];
+  const ptN = PT ? PT.thinN.map((g, k) => mkP(g, pc.thinN[k], true)) : [], ptF = PT ? PT.thinF.map((g, k) => mkP(g, pc.thinF[k], false)) : [];
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), col = new THREE.Color(), tcol = new THREE.Color(HX ? HX.trunkCol : 0x7d604a), pcol = new THREE.Color(0x6b5244);
   let refs = null, ghost = false, wk = 1;   // ghost: the tree is not drawn (put does nothing); wk: a thinned-out wood's survivor, drawn wider (and a little taller)
   const put = (im, x, y, z, sx, sy, sz, c, ry) => {
@@ -3773,7 +3780,7 @@ function buildRealTrees(C, grp) {
       put(tr, t.X, y - .2, t.Z, 1.05 + .05 * Rw, .8 * Ht, 1.05 + .05 * Rw, pcol, ry);
       [[at0, .56 - at0, 1], [.42, .34, .84], [.66, .34, .62]].forEach(([at, span, wk], j) => {
         const w = Rw * wk, y0 = y + at * Ht, hh = span * Ht / 2;
-        put((t.near ? piN : piF)[pv(t, i + j)], t.X, y0, t.Z, w, span * Ht / 1.65, w, col, ry + j * 2.1);
+        put((t.near ? ptN : ptF)[pv(t, i + j)], t.X, y0, t.Z, w, span * Ht / 1.65, w, col, ry + j * 2.1);
         can(t.X, y0 + .9 * hh, t.Z, .85 * w, (.85 * w / hh) ** 2, i);
       });
       trunk(t.X, t.Z, y + .75 * Ht, i, .09);
@@ -3982,7 +3989,7 @@ function buildRealTrees(C, grp) {
     if (refs) occ.push({ x: t.X, z: t.Z, y0: y, y1: cy + .9 * Rv, r: Rh * 1.05, refs, hid: false });
   });
   refs = null;
-  [trN, trF, blN, blF, coN, coF, ...piN, ...piF].forEach(m => { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; if (!m.count) m.visible = false; });
+  [trN, trF, blN, blF, coN, coF, ...piN, ...piF, ...ptN, ...ptF].forEach(m => { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; if (!m.count) m.visible = false; });
   // trees the camera would look through step aside (see updateTreeOcc)
   const oc = 12, oh = new Map();
   occ.forEach((o, k) => {
@@ -3995,13 +4002,13 @@ function buildRealTrees(C, grp) {
   });
   // a stepped-aside tree is still drawn as a faint, flat silhouette
   const ghostMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .22, depthWrite: false }), ghosts = new Map();
-  for (const m of [trN, trF, blN, blF, coN, coF, ...piN]) {
+  for (const m of [trN, trF, blN, blF, coN, coF, ...piN, ...ptN]) {
     const gm = new THREE.InstancedMesh(m.geometry.userData.ghost || m.geometry, ghostMat, 96); gm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(96 * 3), 3);
     gm.count = 0; gm.renderOrder = 2; gm.userData.keep = true; grp.add(gm); ghosts.set(m, gm);
   }
   // in patches, so the trees out of view are not drawn; a tree that can step aside finds its pieces in them
   const cutUp = new Map();
-  for (const m of [trN, trF, blN, blF, coN, coF, ...piN, ...piF]) {
+  for (const m of [trN, trF, blN, blF, coN, coF, ...piN, ...piF, ...ptN, ...ptF]) {
     const q = splitInstanced(m), gm = ghosts.get(m); cutUp.set(m, q);
     if (gm) { ghosts.delete(m); for (const pm of q.parts) ghosts.set(pm, gm); }
   }

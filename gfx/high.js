@@ -690,15 +690,16 @@ function mkBarkMat() {
 }
 
 // a pine crown: flat tufts of needle cards at the ends of unseen limbs
-function mkPine(seed, near) {
+// (thin: a tier of the common pine, fewer and smaller tufts)
+function mkPine(seed, near, thin) {
   const r = mulberry32(seed),
     parts = [],
-    n = near ? 13 : 7;
+    n = near ? (thin ? 8 : 13) : thin ? 5 : 7;
   for (let i = 0; i < n; i++) {
     const a = i * 2.39996 + r(),
       u = i / (n - 1),
       o = i === n - 1 ? 0 : (0.3 + 0.5 * r()) * (1 - u * 0.45),
-      w = (0.34 + 0.16 * r()) * (near ? 1 : 1.3),
+      w = (0.34 + 0.16 * r()) * (near ? 1 : 1.3) * (thin ? 0.88 : 1),
       h = w * 0.55,
       b = mkBlob(near ? 30 : 12, 0.85, seed + i),
       m = new THREE.Matrix4().makeScale(w, h, w);
@@ -1318,6 +1319,7 @@ HX = {
     }
     return PINE_GEO;
   },
+  pineThin: mkPine,
   pineMat: () => mkLeafMat(false),
   trunkCol: 0x857a6c
 };
