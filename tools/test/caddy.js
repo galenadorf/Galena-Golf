@@ -2,6 +2,7 @@
 // it records the club and start line autoClubAndAim picks, then flies that club as a pure swing along the line and 2 and 4 degrees either side of it
 // (a slight miss), and notes where each lands (surface, trees hit, water, OB, sand). The caddie's job is a safe, conservative line: a pure shot
 // that stays in the fairway, clear of trees. `node tools/test/caddy_report.js out.json` prints the holes that are not.
+// BAG=Dr,7i,Pt (club ids) checks another bag than the standard one.
 // Wind is left out, as the caddie leaves it out. Slow under swiftshader (a few minutes for every course).
 const fs = require('fs');
 const { open } = require('./browser');
@@ -10,7 +11,8 @@ const { open } = require('./browser');
   const outF = process.argv[2] || 'caddy.json', only = process.argv[3] ? process.argv[3].split(',') : null;
   const { browser, p, errors } = await open();
   const keys = await p.evaluate(() => Object.keys(COURSES).filter(k => !COURSES[k].hidden && !(COURSES[k].engine && COURSES[k].engine.disc)));
-  const res = {};
+  const res = {}, bag = process.env.BAG ? process.env.BAG.split(',') : null;
+  if (bag) await p.evaluate(b => useBag(b), bag);
   for (const key of only || keys) {
     res[key] = await p.evaluate(async key => {
       await courseLoad(key); if (COURSE.key !== key) setCourse(key);

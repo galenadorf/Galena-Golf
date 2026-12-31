@@ -422,6 +422,9 @@ body.pg.swing #pgBar,body.pg.flight #pgBar{opacity:0;pointer-events:none}
 .pfTop+.stFun{margin-bottom:10px}
 .tapP{cursor:pointer}.tapP:active{opacity:.6}.recCard .rr.tapP{min-height:44px}
 .pfHcp{flex:none;text-align:center}.pfHcp b{display:block;font:600 30px/1.1 var(--cond);color:var(--g1)}.pfHcp span{font:600 12px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.pfSet .pfBag{flex:1;padding:4px 0}.bagT b{font:600 20px var(--cond)}.bagT small{font:600 13px var(--cond);color:var(--ink2)}.bagT[aria-disabled]{opacity:.45}.bagT:disabled{opacity:1}
+.bagHd{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 -24px 0 var(--paper);padding-bottom:4px;margin:0 -2px}.bagHd .lbnote{margin:2px 0 0;text-align:center}.bagHd .no{color:var(--penred);font-weight:600}
+.bagN{text-align:center;font:600 17px var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);padding-top:4px}.bagN b{font-size:28px;color:var(--g1)}
 .pfBag{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 10px}
 .pfBag span{min-width:38px;padding:5px 7px;border:1px solid var(--hair);border-radius:8px;text-align:center;font:600 14px var(--cond);color:var(--ink)}
 .stGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -721,10 +724,10 @@ body:has(.sheet.page.on) #scrim{background:rgba(10,30,18,.25)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* Settings, Practice, Leaderboard, Stats, Hole by hole and How to play are full pages like Play and Boards: a floating title and a back arrow over the course, the content on a paper card */
 .sheet.page .shX,.sheet.page .shBack,.sheet.page .grab{display:none!important}
-:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#ballSheet,#clubSheet,#avSheet,#holeSheet,#helpSheet).page{top:0;max-height:none;max-width:none;width:auto;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:0;overflow:hidden;
+:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#ballSheet,#clubSheet,#setSheet,#avSheet,#holeSheet,#helpSheet).page{top:0;max-height:none;max-width:none;width:auto;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:0;overflow:hidden;
   padding:calc(var(--st) + 26px) calc(var(--sr) + 16px) calc(var(--sb) + 8px) calc(var(--sl) + 16px);background:linear-gradient(180deg,rgba(10,40,20,0) 30%,rgba(10,40,20,.35) 100%);
   transform:none;opacity:0;pointer-events:none;transition:opacity .35s var(--ease)}
-:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#ballSheet,#clubSheet,#avSheet,#holeSheet,#helpSheet).page.on{opacity:1;pointer-events:auto}
+:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#ballSheet,#clubSheet,#setSheet,#avSheet,#holeSheet,#helpSheet).page.on{opacity:1;pointer-events:auto}
 .sheet.page .scBody{padding-bottom:16px}#practiceSheet.page .pracGrid{padding-bottom:6px}
 #practiceSheet.page .pracPair{margin-top:0}
 body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:none}   /* (the page covers the home screen, as the Play and Boards pages do) */
@@ -1010,8 +1013,12 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
     id="ballBody"></div></div></div></div>
 <div class="sheet page" id="clubSheet"><div class="scTop"><button class="playBack pageBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none"
     stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lt"><p
-    class="pcName">My clubs</p><p class="scSub" id="clSub"></p></div></div><div class="scCard scFill"><div class="scBody"><div
+    class="pcName">Club colors</p><p class="scSub" id="clSub"></p></div></div><div class="scCard scFill"><div class="scBody"><div
     id="clubBody"></div></div></div></div>
+<div class="sheet page" id="setSheet"><div class="scTop"><button class="playBack pageBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lt"><p
+    class="pcName">My bag</p><p class="scSub" id="setSub"></p></div></div><div class="scCard scFill"><div class="scBody"><div
+    id="setBody"></div></div></div></div>
 <div class="sheet page" id="avSheet"><div class="scTop"><button class="playBack pageBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none"
     stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lt"><p
     class="pcName">My avatar</p><p class="scSub" id="avSub"></p></div></div><div class="scCard scFill"><div class="scBody"><div
@@ -1184,12 +1191,20 @@ function wxTargets() {
   return { cloud: .1, rain: 0 };
 }
 
-// 14 clubs — the legal maximum. carry = target carry (m) for a full, pure, 3:1 swing with a downswing under 0.35 s.
-const CLUBS = [
+// Every club there is, longest first, the putter last; a player carries up to BAG_MAX of them (the putter always), chosen on the My bag page.
+// carry = target carry (m) for a full, pure, 3:1 swing with a downswing under 0.35 s.
+const CLUB_ALL = [
+  { id: 'D6', name: '6° Driver', type: 'wood', loft: 6, launch: 9.0, spin: 2100, carry: 224.0, smash: 1.472, gear: 1.15 },   // (low and running: 310 yd in all on dry, flat ground)
   { id: 'Dr', name: 'Driver', type: 'wood', loft: 10.5, launch: 13.2, spin: 2600, carry: 228.6, smash: 1.430, gear: 1.0 },
   { id: '3W', name: '3 Wood', type: 'wood', loft: 15, launch: 12.6, spin: 3600, carry: 210.3, smash: 1.392, gear: 1.0 },
   { id: '5W', name: '5 Wood', type: 'wood', loft: 18, launch: 13.6, spin: 4300, carry: 201.2, smash: 1.377, gear: .95 },
+  { id: '3H', name: '3 Hybrid', type: 'hybrid', loft: 19, launch: 14.0, spin: 4600, carry: 196.6, smash: 1.368, gear: .92 },
+  { id: '2i', name: '2 Iron', type: 'iron', loft: 17, launch: 11.6, spin: 3800, carry: 196.6, smash: 1.365, gear: .86 },
+  { id: '7W', name: '7 Wood', type: 'wood', loft: 21, launch: 15.0, spin: 5000, carry: 192.0, smash: 1.363, gear: .93 },
   { id: '4H', name: '4 Hybrid', type: 'hybrid', loft: 22, launch: 14.4, spin: 4800, carry: 187.5, smash: 1.359, gear: .9 },
+  { id: '3i', name: '3 Iron', type: 'iron', loft: 19, launch: 12.8, spin: 4300, carry: 187.5, smash: 1.350, gear: .84 },
+  { id: '5H', name: '5 Hybrid', type: 'hybrid', loft: 25, launch: 15.4, spin: 5400, carry: 178.3, smash: 1.340, gear: .87 },
+  { id: '4i', name: '4 Iron', type: 'iron', loft: 22, launch: 13.9, spin: 4800, carry: 178.3, smash: 1.336, gear: .82 },
   { id: '5i', name: '5 Iron', type: 'iron', loft: 25, launch: 15.0, spin: 5400, carry: 169.2, smash: 1.321, gear: .8 },
   { id: '6i', name: '6 Iron', type: 'iron', loft: 28, launch: 15.9, spin: 6100, carry: 160.0, smash: 1.306, gear: .78 },
   { id: '7i', name: '7 Iron', type: 'iron', loft: 32, launch: 17.3, spin: 6900, carry: 150.9, smash: 1.289, gear: .76 },
@@ -1199,8 +1214,20 @@ const CLUBS = [
   { id: 'GW', name: 'Gap wedge', type: 'wedge', loft: 51, launch: 27.5, spin: 8600, carry: 114.3, smash: 1.136, gear: .62 },
   { id: 'SW', name: 'Sand wedge', type: 'wedge', loft: 56, launch: 30.5, spin: 9000, carry: 105.2, smash: 1.111, gear: .6 },
   { id: 'LW', name: 'Lob wedge', type: 'wedge', loft: 60, launch: 33.5, spin: 9300, carry: 91.4, smash: 1.085, gear: .58 },
+  { id: '64', name: '64° wedge', type: 'wedge', loft: 64, launch: 36.0, spin: 9500, carry: 77.7, smash: 1.060, gear: .56 },
+  { id: '68', name: '68° wedge', type: 'wedge', loft: 68, launch: 38.5, spin: 9600, carry: 64.0, smash: 1.035, gear: .54 },
   { id: 'Pt', name: 'Putter', type: 'putter', loft: 3, launch: 1, spin: 0, carry: 0, smash: 1.0, gear: 0 },
 ];
+const BAG_MAX = 14, BAG_STD = ['Dr', '3W', '5W', '4H', '5i', '6i', '7i', '8i', '9i', 'PW', 'GW', 'SW', 'LW', 'Pt'];
+// a bag from whatever was saved: known clubs in the list's order, the putter and at least one other club, BAG_MAX at most; anything else is the standard bag
+function bagIds(a) {
+  if (!Array.isArray(a)) return BAG_STD.slice();
+  const r = CLUB_ALL.map(c => c.id).filter(id => a.includes(id)); return r.length >= 2 && r.length <= BAG_MAX && r.includes('Pt') ? r : BAG_STD.slice();
+}
+const isDriver = c => c.type === 'wood' && c.loft < 12;   // (off the grass a driver loses speed and the caddie never picks one)
+const clubById = id => CLUB_ALL.find(c => c.id === id);
+let BAG_NOW = BAG_STD.slice();   // the ids of the golf clubs in play (useBag)
+const CLUBS = BAG_NOW.map(clubById);
 let PUTTER = CLUBS.length - 1;   // (the last item in the bag: setBag swaps the golf clubs for the discs on a disc golf course)
 const POW_EXP = .78;
 const DOWN_FULL = .35; // seconds
@@ -1609,7 +1636,7 @@ function computeLaunch(ci, sw, st, surf, yaw, hand, teed, lieRoll) {
       out.lieF = f;
     }
     let launch = clubLaunch(c, p) + launchAdd + lie.launch + (surf === S.SAND ? sandLift(c, p) : 0);   // (out of sand a wedge's blow is steeper still)
-    if (c.id === 'Dr' && !teed) { lieSpeed *= .9; launch -= 2; }
+    if (isDriver(c) && !teed) { lieSpeed *= .9; launch -= 2; }
     launch = clamp(launch, 1, 68);
     const ballSpeed = clubSpeed * c.smash * tempoMult * sm * lieSpeed;
     // a pure, full-speed, well-timed strike with a sand or lob wedge grips the green harder: more spin where it lands (biteSpin, used by simulateShot's first landing), enough to
@@ -1648,7 +1675,7 @@ const FLAT = {
 const FLAT_GREEN = Object.assign({}, FLAT, { surf: () => S.GREEN });
 function calibrateClubs() {
   const k0 = AIR_K; AIR_K = 1;   // each club's ball speed is solved at the reference altitude, so its CLUBS[].carry is what it carries there
-  for (const c of GOLF_BAG) {
+  for (const c of CLUB_ALL) {
     if (c.type === 'putter') continue;
     if (c.carry0 == null) c.carry0 = c.carry;
     let lo = 20, hi = 95;
@@ -1666,7 +1693,7 @@ function calibrateClubs() {
 function clubTables() {
   for (const k in LIE_TAB) delete LIE_TAB[k];   // (the lie tables follow the clubs: redone on a new altitude)
   const wx = WX, fw = SURF_WX; WX = WEATHERS[1]; SURF_WX = SURF;   // (always measured in the same dry, calm conditions as at start-up, whatever the weather in play)
-  for (const c of GOLF_BAG) {
+  for (const c of CLUB_ALL) {
     if (c.type === 'putter') continue;
     // carry table for the tempo pad (power -> carry)
     c.table = [];
@@ -1795,7 +1822,6 @@ const DISC_BAG = [
   { id: 'MR', name: 'Midrange', type: 'disc', speed: 5, gl: 4, glide: 1, turn: 0, fade: 1, carry: 78, col: 0xffd23a },
   { id: 'PT', name: 'Putter', type: 'disc', speed: 3, gl: 3, glide: .95, turn: 0, fade: 1, carry: 60, col: 0xf04a9a },
 ];
-const GOLF_BAG = CLUBS.slice();
 const DISC_KD = .5 * AIR_RHO * Math.PI * .1065 * .1065 / .175, DISC_CL0 = .12, DISC_CLA = 1.6, DISC_CD0 = .045, DISC_CDA = 2.5, DISC_A0 = -.052;
 // release: path and nose angles (deg) of a full throw and a putt, and height (m); turn and fade: deg/s of roll per rating point
 const DISC_LAUNCH = 12, DISC_NOSE = 6, DISC_PUTT_LAUNCH = 5, DISC_PUTT_NOSE = 4, DISC_REL = 1, DISC_TURN = 10, DISC_FADE = 12;
@@ -1811,10 +1837,18 @@ let BAG_DISC = false, BALL_LIFT = VIS_R;   // BALL_LIFT: how far the drawn ball'
 function isDisc() { return BAG_DISC; }
 function setBag(disc) {
   if (disc === BAG_DISC) return; BAG_DISC = disc;
-  CLUBS.length = 0; CLUBS.push(...(disc ? DISC_BAG : GOLF_BAG)); PUTTER = CLUBS.length - 1;
-  if (typeof G !== 'undefined' && G) { G.club = clamp(G.club | 0, 0, PUTTER); G.suggested = null; G.carryKey = ''; }
+  fillBag(); discLook();
+}
+function fillBag() {
+  CLUBS.length = 0; CLUBS.push(...(BAG_DISC ? DISC_BAG : BAG_NOW.map(clubById))); PUTTER = CLUBS.length - 1;
+  if (typeof G !== 'undefined' && G) { G.club = clamp(G.club | 0, 0, PUTTER); G.suggested = null; G.carryKey = ''; G.rt = null; }
   if (typeof UI !== 'undefined') UI.head = null;
-  discLook();
+}
+// puts a bag of clubs in play: the player's own as a round or practice starts, a saved round's as it is picked up again (a club is kept by its place in the bag)
+function useBag(ids) {
+  const b = bagIds(ids); if (b.join() === BAG_NOW.join()) return; const id = G.club != null && CLUBS[G.club] ? CLUBS[G.club].id : '';
+  BAG_NOW = b; if (BAG_DISC) return;
+  fillBag(); const k = CLUBS.findIndex(c => c.id === id); if (k >= 0) G.club = k;
 }
 // the ball's mesh: the golf ball, or a disc (in the colour of the disc in hand, set each frame) on a disc course
 function discLook() {
@@ -6315,7 +6349,7 @@ async function courseInit(data) {
 // the air of the course in play: its density sets how far everything flies (tables are redone only when it changes)
 function setAltitude(alt) {
   const k = airK(Number.isFinite(alt) ? alt : ALT_REF_M);
-  if (Math.abs(k - AIR_K) < 1e-6 || !GOLF_BAG[0].table) { AIR_K = k; return; }
+  if (Math.abs(k - AIR_K) < 1e-6 || !CLUB_ALL[0].table) { AIR_K = k; return; }
   AIR_K = k; clubTables(); discTables();
   if (typeof G !== 'undefined' && G) G.carryKey = '';
 }
@@ -11028,7 +11062,7 @@ function mpInput() {
   else if (SW.mark) dot = [(SW.mark.x - UI.faceCX) / f.hw, (SW.mark.y - UI.faceCY) / f.hh];
   const L = SW.last, r3 = v => Math.round(v * 1000) / 1000;
   const d = { ph: SW.phase, p: r3(SW.p || 0), pm: r3(SW.pMax || 0), el: SW.phase === 'back' ? Math.round(now - SW.t0) : 0, tb: Math.round((SW.tTop || 0) - (SW.t0 || 0)), td: SW.phase === 'down' ? Math.round(now - downFrom()) : 0,
-    club: G.club, st: G.state, dot: dot && dot.map(r3), rt: Math.round(now - (SW.resultT || 0)), chip: G.chip ? [r3(G.chip.p), Math.round(G.chip.d)] : null, pr: G.puttRange,
+    club: Math.max(0, BAG_STD.indexOf(CLUBS[G.club].id)), cid: CLUBS[G.club].id, st: G.state, dot: dot && dot.map(r3), rt: Math.round(now - (SW.resultT || 0)), chip: G.chip ? [r3(G.chip.p), Math.round(G.chip.d)] : null, pr: G.puttRange,
     last: L ? { loc: L.loc, shape: L.shape, q: L.qualityLevel, ratio: L.ratio, smash: L.smash, tg: L.tempoGrade, putt: !!L.putt, bs: L.ballSpeed } : null };
   try { c.publish(mpT('i/' + MP.id), JSON.stringify(d)); } catch (e) { }
 }
@@ -11037,6 +11071,7 @@ const MP_SWK = ['map', 'phase', 'p', 'pMax', 'id', 't0', 'tTop', 'last', 'result
 function mpDrawRemote(now) {
   const R = MP.rin, fresh = R && now - R.at < 5000;
   const keep = {}; for (const k of MP_SWK) keep[k] = SW[k];
+  let sw0 = null;   // (their club when my bag does not have it: lent the place of my first club while this is drawn)
   const kg = { club: G.club, state: G.state, chip: G.chip, pr: G.puttRange };
   try {
     if (fresh) {
@@ -11044,13 +11079,15 @@ function mpDrawRemote(now) {
       if (R.ph === 'back') SW.t0 = now - R.el; else if (R.ph === 'down') { SW.tTop = now - R.td; SW.hold = 0; SW.t0 = SW.tTop - R.tb; }
       SW.resultT = now - R.rt;
       SW.last = R.last ? { loc: R.last.loc, shape: R.last.shape, qualityLevel: R.last.q, ratio: R.last.ratio, smash: R.last.smash, tempoGrade: R.last.tg, putt: R.last.putt, ballSpeed: R.last.bs } : null;
-      if (CLUBS[R.club]) G.club = R.club; G.chip = R.chip ? { p: R.chip[0], d: R.chip[1] } : null; if (R.pr) G.puttRange = R.pr;
+      const rc = clubById(R.cid) || (isDisc() ? null : clubById(BAG_STD[R.club]));
+      if (rc && !isDisc()) { const k = CLUBS.indexOf(rc); if (k >= 0) G.club = k; else { sw0 = CLUBS[0]; CLUBS[0] = rc; G.club = 0; } } else if (CLUBS[R.club]) G.club = R.club;
+      G.chip = R.chip ? { p: R.chip[0], d: R.chip[1] } : null; if (R.pr) G.puttRange = R.pr;
       const f = UI.face || { hw: 50, hh: 26 }; SW.mark = R.dot ? { x: UI.faceCX + R.dot[0] * f.hw, y: UI.faceCY + R.dot[1] * f.hh } : null;
       const c = CLUBS[G.club]; if (c) { const nm = c.type === 'putter' ? 'Putter' : c.name; if ($('clubName').textContent !== nm) $('clubName').textContent = nm; }
     } else { SW.phase = 'idle'; SW.p = 0; SW.id = null; SW.last = null; SW.mark = null; SW.path = null; }
     G.state = 'flight'; drawTempo(now); drawStrike(now);
     G.state = 'settle'; if (!SW.mark && UI.fxc) UI.fxc.clearRect(0, 0, UI.fxc.canvas.width, UI.fxc.canvas.height); else { if (SW.phase !== 'done') SW.phase = 'done'; drawFx(now); }
-  } finally { for (const k of MP_SWK) SW[k] = keep[k]; G.club = kg.club; G.state = kg.state; G.chip = kg.chip; G.puttRange = kg.pr; }
+  } finally { if (sw0) CLUBS[0] = sw0; for (const k of MP_SWK) SW[k] = keep[k]; G.club = kg.club; G.state = kg.state; G.chip = kg.chip; G.puttRange = kg.pr; }
 }
 // the others on my hole: a ball in their colour, a tracer while it flies, their name above it
 function mpObj(pr) {
@@ -11467,7 +11504,7 @@ const SFX = {
     }
     const ct = CLUBS[G.club] ? CLUBS[G.club].type : 'iron',
       r = (Math.random() - .5) * .06;
-    const fk = G.club === 0 ? 'driver' : ct === 'wood' ? 'wood' : ct === 'wedge' ? 'wedge' : 'iron',
+    const fk = CLUBS[G.club] && isDriver(CLUBS[G.club]) ? 'driver' : ct === 'wood' ? 'wood' : ct === 'wedge' ? 'wedge' : 'iron',
       fv = { driver: .85, wood: .8, iron: .75, wedge: .7 }[fk]; // the recorded strike of this club type (hybrids use the irons)
     if (SND['s_' + fk]) {
       if (q < 1) play('s_' + fk, .9 + r, fv * .8, 3200);
@@ -11751,7 +11788,7 @@ function saveRound() {
     shot: flying ? { L: sh.L, x: G.prev.x, z: G.prev.z, teed: !!G.prev.teed, playT: Math.max(0, G.playT), summary: sh.summary } : null
   } : null;
   if (!mid && G.scores.every(v => v == null)) return;   // nothing played yet: there is nothing to save, and an empty record must never replace a round that is saved
-  const r = { v: 1, course: COURSE.key, hole: h, scores: G.scores, putts: G.putts, fir: G.fir, gir: G.gir, pens: G.pens, pins: G.pins, planes: G.planes, fh: G.fartHole, fd: !!G.fartDone, xr: G.xr, ml: G.mull, at: Date.now(), mid };
+  const r = { v: 1, course: COURSE.key, hole: h, scores: G.scores, putts: G.putts, fir: G.fir, gir: G.gir, pens: G.pens, pins: G.pins, planes: G.planes, fh: G.fartHole, fd: !!G.fartDone, xr: G.xr, ml: G.mull, bag: BAG_NOW, at: Date.now(), mid };
   lsSet(saveKey(COURSE.key), r);
   refreshResume();
 }
@@ -11793,7 +11830,7 @@ function refreshResume() {
 function resumeRound(course) {
   if (!courseOpen(course || (savedRound() || {}).course || COURSE.key)) return false;   // (a course open only to some players: see courseOpen)
   const r = savedRound(course); if (!r) return false;
-  setCourse(r.course);
+  useBag(r.bag); setCourse(r.course);   // (a round saved before bags could be chosen has none: the standard one)
   const n = HOLE_DEFS.length, arr = (a, d) => Array.isArray(a) && a.length === n ? a : HOLE_DEFS.map(() => d);
   G.practice = false; G.pg = null; document.body.classList.remove('pg'); G.submitted = false; if (r.planes != null) G.planes = r.planes;
   G.fartHole = Number.isInteger(r.fh) && r.fh >= 0 && r.fh < n ? r.fh : null; G.xr = {}; for (const k of ['d', 'h', 'p']) { const a = r.xr && r.xr[k]; if (Array.isArray(a) && a.length === 2 && a.every(Number.isInteger)) G.xr[k] = a; }
@@ -11867,14 +11904,14 @@ function practiceBegin(what, saved) {
   const inRound = !G.practice && (G.scores.some(v => v != null) || G.strokes > 0) && G.state !== 'title';
   if (inRound && !confirm(`Save the current round and ${what}? (Continue round brings it back.)`)) return false;
   if (inRound && !saved) saveRound();
-  G.practice = true; G.submitted = true; blankCard();
+  G.practice = true; G.submitted = true; blankCard(); useBag(PROF.set);
   if (!G.pins) G.pins = HOLE_DEFS.map(() => Math.floor(Math.random() * 4));
   return true;
 }
 function startRound() { newBuild(1500).then(reloading => { if (!reloading) beginRound(); }); }
 function beginRound() {
   if (!courseOpen(COURSE.key)) { courseLockedNote(); $('play').classList.add('on'); return; }   // (every way into a round: the New round button, a reload mid-start)
-  UI.finalCard = false; clearRound();
+  UI.finalCard = false; clearRound(); useBag(PROF.set);   // (the bag is the round's from here on: saveRound keeps it)
   G.practice = false;
   G.pg = null;
   document.body.classList.remove('pg');
@@ -11991,12 +12028,14 @@ function ownLine(r) {
   let bd = 1e9; for (let s2 = 0; s2 <= C.center.L; s2 += 4) { const p = polyAt(C.center, s2), dd = Math.hypot(p[0] - f.x, p[1] - f.z); if (dd < bd) bd = dd; }
   return bd <= 32;
 }
+// the end of the clubs the caddie tries in turn: all but the shortest, when that is a lob wedge or higher (a bag may end with a longer club)
+const caddieEnd = () => (PUTTER > 1 && CLUBS[PUTTER - 1].loft >= 60 ? PUTTER - 1 : PUTTER);
 function teeSafe(ci, aimFor) { return teeSafeRun(ci, aimFor, true) || teeSafeRun(ci, aimFor, false); }
 function teeSafeRun(ci, aimFor, own) {
   const hit = r => r.water || r.ob || r.events.some(e => e.type === 'tree'), wood = G.C.def.par > 3;
   let weak = null;
   for (let rd = 0; rd < 2; rd++) {
-    for (let k = ci; k < PUTTER - 1 && CLUBS[k].carry >= (.6 - rd * .1) * CLUBS[ci].carry; k++) {
+    for (let k = ci; k < caddieEnd() && CLUBS[k].carry >= (.6 - rd * .1) * CLUBS[ci].carry; k++) {
       const y0 = aimFor(k);
       for (const off of TEE_OFFS[rd]) {
         const y = y0 + off * DEG, r = pureShot(k, y);
@@ -12023,8 +12062,8 @@ function autoClubAndAim() {
   // (a hole in the course's scene.playsShort, {hole: m}, plays that much shorter off the tee than it measures: a par 3 well downhill, Eagle Ridge North 8)
   const ps = G.teed && G.strokes === 0 && RDC.scene && RDC.scene.playsShort, dc = d - ((ps && ps[G.hole + 1]) || 0);
   let ci = CLUBS.length - 2;
-  for (let k = PUTTER - 1; k >= 0; k--) { const c = CLUBS[k]; if (G.surf !== S.TEE && c.id === 'Dr') continue; ci = k; if (c.carry + c.roll * .6 >= dc) break; }
-  if (G.surf === S.SAND && d < 90) ci = 11;
+  for (let k = PUTTER - 1; k >= 0; k--) { const c = CLUBS[k]; if (G.surf !== S.TEE && isDriver(c)) continue; ci = k; if (c.carry + c.roll * .6 >= dc) break; }
+  if (G.surf === S.SAND && d < 90) { ci = 0; for (let k = 1; k < PUTTER; k++) if (Math.abs(CLUBS[k].loft - 56) < Math.abs(CLUBS[ci].loft - 56)) ci = k; }   // (the sand wedge, or the nearest to it)
   // caddie: aim down the centre line at the club's reach; step down a club if a pure shot would finish wet or OB
   const aimFor = k => {
     const reach = CLUBS[k].carry + CLUBS[k].roll; let tx = bt.x, tz = bt.z;
@@ -12041,7 +12080,7 @@ function autoClubAndAim() {
   const wet = r => r.water || r.ob, timber = r => r.events.some(e => e.type === 'tree'), sandy = r => r.finalSurf === S.SAND;
   // longest club whose pure shot stays dry, in bounds and out of the sand; if a tree is on the line, thread a slightly different line past it
   let pick = ci, yaw = aimFor(ci), fbSand = null, fbTree = null, found = false;
-  for (let k = ci; k < PUTTER - 1 && k < ci + 5 && !found && budget > 0; k++) {
+  for (let k = ci; k < caddieEnd() && k < ci + 5 && !found && budget > 0; k++) {
     const y0 = aimFor(k), r0 = pure(k, y0);
     if (wet(r0)) continue;
     if (!timber(r0)) { if (!sandy(r0)) { pick = k; yaw = y0; found = true; break; } if (!fbSand) fbSand = { k, y: y0 }; continue; }
@@ -12083,8 +12122,7 @@ function autoClubAndAim() {
   const tsh = RDC.scene && RDC.scene.teeShot && RDC.scene.teeShot[G.hole + 1];
   if (G.teed && G.strokes === 0 && tsh && C.loc) {
     const k = CLUBS.findIndex(c => c.id === tsh.club), [lx, lf] = C.loc(tsh.at[0], tsh.at[1]);
-    if (k >= 0 && k < PUTTER) pick = k;
-    yaw = Math.atan2(lx - G.ball.x, -(-lf - G.ball.z));
+    if (k >= 0 && k < PUTTER) { pick = k; yaw = Math.atan2(lx - G.ball.x, -(-lf - G.ball.z)); }   // (that club not in the bag: the caddie's own safe line)
   }
   G.club = pick; G.suggested = pick; G.yaw = yaw;
   G.carryKey = ''; updateAim(true);
@@ -12728,7 +12766,7 @@ function startPuttingGreen(range) {
   if (!practiceBegin(`practise on the ${range ? 'driving range' : 'putting green'}`)) return;
   G.pg = { shots: 0, makes: 0, cup: 0, from: null, range: !!range, spot: 0 };
   document.body.classList.add('pg'); document.body.classList.toggle('rg', !!range); titleOff(); closeSheets(); startHole(0);
-  if (range) G.club = Math.max(0, CLUBS.findIndex(c => c.id === 'Dr')), rgPlace(Math.max(0, G.C.spots.findIndex(q => G.C.surf(q.x, q.z) !== S.SAND)));
+  if (range) G.club = Math.max(0, CLUBS.findIndex(isDriver)), rgPlace(Math.max(0, G.C.spots.findIndex(q => G.C.surf(q.x, q.z) !== S.SAND)));
   else { const sp = pgStartSpot(); pgPlace(sp[0], sp[1], null); $('pgRe').disabled = true; }
   beginHole(); G.snapCam = true; pgSync();
 }
@@ -13807,13 +13845,13 @@ function mapClubFit() {
   if (!G.target || G.state !== 'address' || G.pg || isDisc() || isPutt() || G.club !== G.suggested) return;
   const d = Math.hypot(G.target[0] - G.ball.x, G.target[1] - G.ball.z); let ci = PUTTER - 1;
   for (let k = PUTTER - 1; k >= 0; k--) {
-    const c = CLUBS[k]; if (G.surf !== S.TEE && c.id === 'Dr') continue; ci = k;
+    const c = CLUBS[k]; if (G.surf !== S.TEE && isDriver(c)) continue; ci = k;
     if (lieCarryOf(k) + c.roll * .6 >= d) break;
   }
   if (ci === G.club) return;
   G.club = ci; G.suggested = ci; G.carryKey = ''; updateAim(true);
 }
-function hideSheets() { if (['ballSheet', 'clubSheet', 'avSheet'].some(q => $(q).classList.contains('on'))) profSend(); if ($('mapSheet').classList.contains('on')) mapClubFit(); const hv = $('howVid'); if (hv && !hv.paused) hv.pause(); document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on')); }
+function hideSheets() { if (['ballSheet', 'clubSheet', 'setSheet', 'avSheet'].some(q => $(q).classList.contains('on'))) profSend(); if ($('mapSheet').classList.contains('on')) mapClubFit(); const hv = $('howVid'); if (hv && !hv.paused) hv.pause(); document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on')); }
 function syncBack() { const on = document.querySelector('.sheet.on'); document.querySelectorAll('.sheet').forEach(s => s.classList.toggle('hasBack', s === on && SHEET_BACK.length > 0)); }
 function openSheet(id) {
   const cur = document.querySelector('.sheet.on'), cid = cur && cur.id;
@@ -13840,7 +13878,7 @@ function openBag() {
   $('bagLie').textContent = 'From the ' + (G.teed ? 'tee' : SURF[G.surf].name.toLowerCase()) + ' · ' + fmtDistShort(distToPin()) + ' to pin';
   CLUBS.forEach((c, i) => {
     const bt = document.createElement('button'); if (i === G.club) bt.className = 'sel';
-    bt.innerHTML = `<div class="bi">${{ Dr: 'DR', Pt: 'PUTT' }[c.id] || c.id}</div><div class="bn">${c.name}</div><div class="bd">${c.type === 'putter' ? 'On the green' : toLen(lieCarryOf(i)) + ' ' + lenU()}</div>${i === G.suggested ? '<span class="tip">TIP</span>' : ''}`;
+    bt.innerHTML = `<div class="bi">${{ Dr: 'DR', Pt: 'PUTT' }[c.id] || clubTag(c.id)}</div><div class="bn">${c.name}</div><div class="bd">${c.type === 'putter' ? 'On the green' : toLen(lieCarryOf(i)) + ' ' + lenU()}</div>${i === G.suggested ? '<span class="tip">TIP</span>' : ''}`;
     bt.onclick = () => {
       G.club = i;
       if (c.type === 'putter') pickPuttRange();
@@ -13966,7 +14004,7 @@ function quitToMain(save) {
   document.body.classList.remove('flight', 'swing', 'replay', 'spec', 'pg');
   ['done', 'intro', 'readout', 'skipBtn'].forEach(id => $(id).classList.remove('on')); UI.readT = 0;
   if (save !== true && !prac) clearRound();
-  blankCard();
+  blankCard(); useBag(PROF.set);
   showTitleHole(); $('title').classList.add('on'); showBest(); refreshResume(); MP.panelT = 0; dropAudio();   // (the home screens are silent: audio())
 }
 function totalToPar() { let s = 0, p = 0; G.scores.forEach((v, i) => { if (v != null) { s += v; p += HOLE_DEFS[i].par; } }); return { s, p, d: s - p }; }
@@ -14655,7 +14693,7 @@ function profCareer(st, unfiled) {
 }
 const inRoundNow = () => G.state !== 'title' && !G.practice && !G.pg && !!G.scores;
 let profView = null;   // whose profile the page shows: null = my own, else another player's {pid, name}
-// the page itself: o = { name, pid (null: a guest), by, rounds, aces, ball, av, bag, mine }; only my own can be changed
+// the page itself: o = { name, pid (null: a guest), by, rounds, aces, ball, av, bag, set, mine }; only my own can be changed
 function profDraw(o) {
   const esc = t => String(t).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'), hcp = hcpText(o.pid);
   const L = Object.values(COURSES).filter(c => o.by[c.key] && o.by[c.key].n).map(c => {
@@ -14673,9 +14711,10 @@ function profDraw(o) {
     (o.pid ? '' : '<div class="stFun"><div>These are this device\'s numbers. Get a Player ID in Settings for a handicap, records and a profile on every device.</div></div>') +
     `<div class="stGrid">${card('Rounds', rounds)}${card('Best round', top ? fmtToPar(top.d) : '–', top ? top.best + ' · ' + top.c.short : '')}` +
     `${card('World records', o.pid ? held : '–', o.pid ? 'held now' : '')}${card('Holes in one', o.aces)}</div>` +
-    `<div class="sub"><span>In ${o.mine ? 'my' : 'the'} bag</span></div><div class="pfBag">${GOLF_BAG.map(c => `<span>${c.id}</span>`).join('')}</div>` +
+    `<div class="sub"><span>In ${o.mine ? 'my' : 'the'} bag</span></div>` +
+    `<${tag} class="pfBall pfSet" id="pfSet"><div class="pfBag">${o.set.map(id => `<span>${clubTag(id)}</span>`).join('')}</div>${o.mine ? '<i>Change \u203a</i>' : ''}</${tag}>` +
     `<${tag} class="pfBall" id="pfBall"><canvas></canvas><span>${ballText(o.ball)}</span>${o.mine ? '<i>Change \u203a</i>' : ''}</${tag}>` +
-    `<${tag} class="pfBall" id="pfClubs"><div class="cl"><canvas></canvas><canvas></canvas><canvas></canvas></div><span>Clubs</span>${o.mine ? '<i>Change \u203a</i>' : ''}</${tag}>` +
+    `<${tag} class="pfBall" id="pfClubs"><div class="cl"><canvas></canvas><canvas></canvas><canvas></canvas></div><span>Club colors</span>${o.mine ? '<i>Change \u203a</i>' : ''}</${tag}>` +
     (L.length
       ? '<div class="sub"><span>Courses played</span></div>' +
         L.map(x => `<div class="stRow"><span>${x.c.short} · ${x.n} round${x.n === 1 ? '' : 's'}</span><span>${isFinite(x.best) ? x.best + ' (' + fmtToPar(x.d) + ')' : '–'}</span></div>`).join('')
@@ -14683,14 +14722,14 @@ function profDraw(o) {
     (o.mine ? '<div class="mbtns"><button class="mbtn wide" id="pfStats">Stats &amp; records \u203a</button></div>' : '');
   Object.keys(CLUB_LOOK).forEach((k, i) => clubIcon($('pfClubs').querySelectorAll('canvas')[i], k, o.bag, 46, 46));
   ballIcon($('pfBall').firstChild, o.ball, 46); avBalls($('profBody'), o.ball);
-  if (o.mine) { $('pfStats').onclick = () => openStats(); $('pfBall').onclick = () => openBall(); $('pfClubs').onclick = () => openClubs(); $('pfAv').onclick = $('pfAvCh').onclick = () => openAvatar(); }
+  if (o.mine) { $('pfStats').onclick = () => openStats(); $('pfBall').onclick = () => openBall(); $('pfClubs').onclick = () => openClubs(); $('pfSet').onclick = () => openMyBag(); $('pfAv').onclick = $('pfAvCh').onclick = () => openAvatar(); }
 }
 function openProfile(again) {
   if (inRoundNow()) return;   // (my own, never during a round: syncMenu hides the button too)
   const reg = isReg(), st = reg ? PID.stats : null; profView = null;
   profDraw({
     name: playerName(), pid: reg ? PID.reg.pid : null, by: profCareer(st, histLocal()), rounds: reg ? 0 : ST.rounds,
-    aces: st && Array.isArray(st.aces) ? st.aces.length : ST.aces, ball: PROF.ball, av: PROF.av, bag: PROF.bag, mine: true
+    aces: st && Array.isArray(st.aces) ? st.aces.length : ST.aces, ball: PROF.ball, av: PROF.av, bag: PROF.bag, set: PROF.set, mine: true
   });
   if (again) return;
   $('profBody').parentNode.scrollTop = 0; openSheet('profSheet');
@@ -14711,13 +14750,13 @@ function openPlayer(pid, name) {
   openSheet('profSheet');
   if (c && Date.now() - c.at < 6e5) return;
   Promise.all([rawJson(`stats/${pid}.json`), rawJson(`profiles/${pid}.json`), loadHcp(), ...Object.values(COURSES).filter(q => !q.alpha).map(q => loadRecords(q.key).catch(() => { }))]).then(
-    ([st, pf]) => { PLAYERS[pid] = { at: Date.now(), st, ball: ballOf(pf && pf.ball), av: avOf(pf && pf.av), bag: bagOf(pf && pf.bag) }; if (here()) playerDraw(); },
+    ([st, pf]) => { PLAYERS[pid] = { at: Date.now(), st, ball: ballOf(pf && pf.ball), av: avOf(pf && pf.av), bag: bagOf(pf && pf.bag), set: bagIds(pf && pf.set) }; if (here()) playerDraw(); },
     () => { if (here() && !c) $('profBody').innerHTML = '<div class="lb"><div class="empty">This profile could not be reached.</div></div>'; }
   );
 }
 function playerDraw() {
   const v = profView, c = v && PLAYERS[v.pid]; if (!c) return;
-  profDraw({ name: v.name, pid: v.pid, by: profCareer(c.st, []), aces: c.st && Array.isArray(c.st.aces) ? c.st.aces.length : 0, ball: c.ball, av: c.av, bag: c.bag });
+  profDraw({ name: v.name, pid: v.pid, by: profCareer(c.st, []), aces: c.st && Array.isArray(c.st.aces) ? c.st.aces.length : 0, ball: c.ball, av: c.av, bag: c.bag, set: c.set });
 }
 // makes a leaderboard row open its player's profile
 function playerTap(el, pid, name) {
@@ -14725,7 +14764,7 @@ function playerTap(el, pid, name) {
   el.classList.add('tapP'); el.setAttribute('role', 'button'); el.onclick = e => { e.stopPropagation(); openPlayer(pid, String(name)); };
 }
 // ---- what a player chooses: the ball ----
-// PROF is this player's own choices, kept on the device (localStorage ssg-prof: {pid, at, ball, av, bag, sent, tries}) and, for a registered player, filed in the
+// PROF is this player's own choices, kept on the device (localStorage ssg-prof: {pid, at, ball, av, bag (the clubs' colours), set (the clubs carried), sent, tries}) and, for a registered player, filed in the
 // repo as profiles/<id>.json by a signed [profile] issue (profile.yml), so they follow the player ID to every device. The newest change (at) wins. How
 // the ball looks never touches how it plays. A ball is {c: colour, d: design, i: the design's colour}, keys of BALL_COLS and BALL_DESIGNS; one this
 // version does not know is drawn as the standard white ball
@@ -14792,9 +14831,10 @@ function avHtml(a, name) {
   const art = a.p === 'ball' ? '' : AV_GOLFER.includes(a.p) ? avGolfer(a.p, AV_SKIN[a.s][1], AV_HAIR[a.h][1], BALL_COLS[a.c][1]) : AV_ART[a.p];
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${hexOf(bg)}"/>${art}</svg>${a.p === 'ball' ? '<canvas></canvas>' : ''}`;
 }
-const PROF = { ball: null, av: null, bag: null, at: 0, pid: null, sent: 0, tries: 0, asked: 0, busy: false };
-{ const p = lsGet('ssg-prof'); if (p && typeof p === 'object') Object.assign(PROF, { at: +p.at || 0, pid: p.pid || null, sent: +p.sent || 0, tries: +p.tries || 0, ball: p.ball, av: p.av, bag: p.bag }); PROF.ball = ballOf(PROF.ball); PROF.av = avOf(PROF.av); PROF.bag = bagOf(PROF.bag); }
-const profKeep = () => lsSet('ssg-prof', { pid: PROF.pid, at: PROF.at, ball: PROF.ball, av: PROF.av, bag: PROF.bag, sent: PROF.sent, tries: PROF.tries });
+const PROF = { ball: null, av: null, bag: null, set: null, at: 0, pid: null, sent: 0, tries: 0, asked: 0, busy: false };
+{ const p = lsGet('ssg-prof'); if (p && typeof p === 'object') Object.assign(PROF, { at: +p.at || 0, pid: p.pid || null, sent: +p.sent || 0, tries: +p.tries || 0, ball: p.ball, av: p.av, bag: p.bag, set: p.set });
+  PROF.ball = ballOf(PROF.ball); PROF.av = avOf(PROF.av); PROF.bag = bagOf(PROF.bag); PROF.set = bagIds(PROF.set); useBag(PROF.set); }
+const profKeep = () => lsSet('ssg-prof', { pid: PROF.pid, at: PROF.at, ball: PROF.ball, av: PROF.av, bag: PROF.bag, set: PROF.set, sent: PROF.sent, tries: PROF.tries });
 // a choice changed: kept here, filed when the page is left
 const profSet = o => { Object.assign(PROF, o, { at: Date.now(), sent: 0, tries: 0, pid: isReg() ? PID.reg.pid : null }); profKeep(); };
 const ballText = b => BALL_COLS[b.c][0] + (b.d === 'plain' ? '' : ' \u00b7 ' + BALL_DESIGNS[b.d]);
@@ -14924,13 +14964,38 @@ function openClubs(again) {
   if (!again) openSheet('clubSheet');
   el.parentNode.scrollTop = top;
 }
+// the My bag page: every club there is, a tap puts it in or takes it out; up to BAG_MAX, the putter always, and one other club at least
+const clubTag = id => (/^\d+$/.test(id) ? id + '\u00b0' : id);
+function openMyBag(again) {
+  if (inRoundNow()) return;
+  const el = $('setBody'), top = again ? el.parentNode.scrollTop : 0, n = PROF.set.length, std = PROF.set.join() === BAG_STD.join();
+  const tile = c => {
+    const on = PROF.set.includes(c.id), pt = c.id === 'Pt', no = (!on && n >= BAG_MAX) || (on && !pt && n <= 2);
+    return `<button class="blOpt bagT${on ? ' sel' : ''}" data-id="${c.id}" aria-pressed="${on}"${pt ? ' disabled' : no ? ' aria-disabled="true"' : ''}><b>${clubTag(c.id)}</b><span>${c.name}</span>` +
+      `<small>${pt ? 'Always in' : toYd(c.carry0) + ' yd'}</small></button>`;
+  };
+  const grp = (t, f) => `<div class="sub"><span>${t}</span></div><div class="blGrid des">${CLUB_ALL.filter(f).map(tile).join('')}</div>`;
+  el.innerHTML = `<div class="bagHd"><div class="bagN"><b>${n}</b> of ${BAG_MAX} clubs</div><p class="lbnote" id="bagNote">${n >= BAG_MAX ? 'The bag is full: take a club out to add another.' : `Room for ${BAG_MAX - n} more.`}</p></div>` +
+    grp('Woods and hybrids', c => c.type === 'wood' || c.type === 'hybrid') + grp('Irons', c => c.type === 'iron') + grp('Wedges', c => c.type === 'wedge') + grp('Putter', c => c.type === 'putter') +
+    `<div class="mbtns"><button class="mbtn wide" id="setStd"${std ? ' disabled' : ''}>Standard bag</button></div>`;
+  const inPlay = (G.practice || G.pg) && G.state === 'address' && !isDisc();   // (practice: a new pick when the club in hand was taken out)
+  const set = a => { profSet({ set: bagIds(a) }); const held = CLUBS[G.club]; useBag(PROF.set); if (inPlay && CLUBS[G.club] !== held) autoClubAndAim(); SFX.blip(); openMyBag(true); };
+  el.querySelectorAll('.bagT').forEach(b => (b.onclick = () => {
+    const id = b.dataset.id, on = PROF.set.includes(id);
+    if (b.getAttribute('aria-disabled')) { const q = $('bagNote'); q.textContent = on ? 'Keep at least one club besides the putter.' : 'The bag is full: take a club out first.'; q.classList.add('no'); return; }
+    set(on ? PROF.set.filter(q => q !== id) : PROF.set.concat(id));
+  }));
+  $('setStd').onclick = () => set(BAG_STD);
+  if (!again) openSheet('setSheet');
+  el.parentNode.scrollTop = top;
+}
 // files this player's choices when they changed (on leaving the page, else the next time the game starts online). A change is sent again only when an hour
 // has passed without it being filed, three times at most
 async function profSend() {
   if (!isReg() || !ghKey() || !PROF.at || PROF.busy || PROF.tries >= 3 || Date.now() - PROF.sent < 36e5) return;
   PROF.busy = true; const at = PROF.at;
   try {
-    const env = await pidSign({ v: 1, pid: PID.reg.pid, at, ball: PROF.ball, av: PROF.av, bag: PROF.bag }), r = await ghIssue(`[profile] ${PID.reg.pid}`, 'From Galena!!! Pocket Edition.', env);
+    const env = await pidSign({ v: 1, pid: PID.reg.pid, at, ball: PROF.ball, av: PROF.av, bag: PROF.bag, set: PROF.set }), r = await ghIssue(`[profile] ${PID.reg.pid}`, 'From Galena!!! Pocket Edition.', env);
     if (r.ok && PROF.at === at) { PROF.sent = Date.now(); PROF.tries++; PROF.pid = PID.reg.pid; profKeep(); }
   } catch (e) { }
   PROF.busy = false;
@@ -14941,8 +15006,8 @@ async function profSync() {
   try {
     const id = PID.reg.pid, r = await fetch(`https://raw.githubusercontent.com/${GH_REPO}/main/profiles/${id}.json?t=${Math.floor(Date.now() / 30000)}`, { cache: 'no-store' });
     if (!r.ok && r.status !== 404) return; const f = r.ok ? await r.json() : null;
-    if (PROF.pid && PROF.pid !== id) Object.assign(PROF, { ball: ballOf(null), av: avOf(null), bag: bagOf(null), at: 0, pid: null, sent: 0, tries: 0 });   // (this device was another player's)
-    if (f && f.at > PROF.at) { Object.assign(PROF, { ball: ballOf(f.ball), av: avOf(f.av), bag: bagOf(f.bag), at: f.at, pid: id, sent: 0, tries: 0 }); profKeep(); ballLook(); }
+    if (PROF.pid && PROF.pid !== id) Object.assign(PROF, { ball: ballOf(null), av: avOf(null), bag: bagOf(null), set: bagIds(null), at: 0, pid: null, sent: 0, tries: 0 });   // (this device was another player's)
+    if (f && f.at > PROF.at) { Object.assign(PROF, { ball: ballOf(f.ball), av: avOf(f.av), bag: bagOf(f.bag), set: bagIds(f.set), at: f.at, pid: id, sent: 0, tries: 0 }); profKeep(); ballLook(); if (!inRoundNow()) useBag(PROF.set); }
     else if (PROF.at && (!f || f.at < PROF.at)) profSend();
   } catch (e) { PROF.asked = 0; }
 }

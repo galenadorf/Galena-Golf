@@ -1,6 +1,6 @@
 name: Player profile
-# A registered player's choices on the Player profile page (the ball: its colour, design and design colour; the avatar: its picture and colours; the clubs: a colour for each part) come as an issue titled
-# "[profile] P001" whose JSON body is { msg, sig, key }: msg is { v: 1, pid, at, ball: { c, d, i }, av: { p, b, s, h, c }, bag: { w: { h, f, s }, i: { h, s }, p: { h, f, s } } } signed with a device key listed under that
+# A registered player's choices on the Player profile page (the ball: its colour, design and design colour; the avatar: its picture and colours; the clubs: a colour for each part; the bag: the clubs carried) come as an issue titled
+# "[profile] P001" whose JSON body is { msg, sig, key }: msg is { v: 1, pid, at, ball: { c, d, i }, av: { p, b, s, h, c }, bag: { w: { h, f, s }, i: { h, s }, p: { h, f, s } }, set: ['Dr', ..., 'Pt'] } signed with a device key listed under that
 # player in players.json. This workflow checks the signature and the choices (the body is only ever data), writes profiles/<id>.json and closes
 # the issue. Only the newest change counts (at), so an old request sent again changes nothing. Like the leaderboard's, each run also files every
 # other open [profile] issue, since GitHub cancels a waiting run when a newer one queues.
@@ -47,12 +47,14 @@ jobs:
               const a = r.av; if (a != null && (typeof a !== 'object' || !['p', 'b', 's', 'h', 'c'].every(k => word(a[k])))) return finish(issue, false, 'The avatar is not valid.');
               const g = r.bag, parts = { w: ['h', 'f', 's'], i: ['h', 's'], p: ['h', 'f', 's'] };
               if (g != null && (typeof g !== 'object' || !Object.keys(parts).every(k => g[k] && typeof g[k] === 'object' && parts[k].every(q => word(g[k][q]))))) return finish(issue, false, 'The clubs are not valid.');
+              const st = r.set;   // up to 14 clubs, no club twice, the putter always
+              if (st != null && (!Array.isArray(st) || st.length < 2 || st.length > 14 || new Set(st).size !== st.length || !st.includes('Pt') || !st.every(c => typeof c === 'string' && /^[0-9A-Za-z]{2}$/.test(c)))) return finish(issue, false, 'The bag is not valid.');
               const file = `profiles/${pl.id}.json`; let old = null; try { old = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { }
               if (old && old.at >= r.at) return finish(issue, true, 'A newer profile is already saved.');
               const av = a ? { p: a.p, b: a.b, s: a.s, h: a.h, c: a.c } : old && old.av;   // (a game from before avatars sends none: the filed one stays; the clubs likewise)
-              const bag = g ? Object.fromEntries(Object.keys(parts).map(k => [k, Object.fromEntries(parts[k].map(q => [q, g[k][q]]))])) : old && old.bag;
+              const bag = g ? Object.fromEntries(Object.keys(parts).map(k => [k, Object.fromEntries(parts[k].map(q => [q, g[k][q]]))])) : old && old.bag, set = st || (old && old.set);
               fs.mkdirSync('profiles', { recursive: true });
-              fs.writeFileSync(file, JSON.stringify({ v: 1, pid: pl.id, at: r.at, ball: { c: b.c, d: b.d, i: b.i }, ...(av ? { av } : {}), ...(bag ? { bag } : {}) }) + '\n');
+              fs.writeFileSync(file, JSON.stringify({ v: 1, pid: pl.id, at: r.at, ball: { c: b.c, d: b.d, i: b.i }, ...(av ? { av } : {}), ...(bag ? { bag } : {}), ...(set ? { set } : {}) }) + '\n');
               await exec.exec('git', ['add', file]); await exec.exec('git', ['commit', '-m', `Profile: ${pl.id}`]);
               saved.push([issue, 'Profile saved.']);
             }
