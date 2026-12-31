@@ -417,7 +417,7 @@ body.pg.swing #pgBar,body.pg.flight #pgBar{opacity:0;pointer-events:none}
 .blBig{display:block;width:132px;height:132px;margin:4px auto 6px}.blName{text-align:center;font:600 17px var(--body);color:var(--ink);margin-bottom:6px}
 .blGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:4px 0 10px}.blGrid.des{grid-template-columns:repeat(3,1fr)}.blGrid.four{grid-template-columns:repeat(4,1fr)}.blGrid.four .blOpt{justify-content:flex-start;min-height:84px}#avBody .blGrid.des{grid-template-columns:repeat(4,1fr)}
 .blOpt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:64px;padding:6px 2px;border:1px solid var(--hair);border-radius:12px;background:none;color:var(--ink);font:600 12px var(--body)}
-.blOpt i{width:32px;height:32px;border-radius:50%;border:1px solid rgba(0,0,0,.25)}.blOpt canvas{width:44px;height:44px}
+.blOpt i{width:32px;height:32px;border-radius:50%;border:1px solid rgba(0,0,0,.25)}.blOpt canvas{width:44px;height:44px}.blOpt.lg{min-height:96px}.blOpt.lg svg,.blOpt.lg canvas{width:58px;height:58px}
 .blOpt.sel{box-shadow:inset 0 0 0 3px var(--g1)}.blOpt:disabled{opacity:.3}
 .pfTop+.stFun{margin-bottom:10px}
 .tapP{cursor:pointer}.tapP:active{opacity:.6}.recCard .rr.tapP{min-height:44px}
@@ -12135,13 +12135,17 @@ function pickPuttRange() { const e = puttEquiv(); G.puttRange = PUTT_RANGES.find
 function cycleRange() { const i = PUTT_RANGES.indexOf(G.puttRange); G.puttRange = PUTT_RANGES[(i + 1) % PUTT_RANGES.length]; updateAim(true); SFX.blip(); }
 function aimDir() { return [Math.sin(G.yaw), -Math.cos(G.yaw)]; }
 let aimTimer = 0;
+// a teed ball stands with its logo towards the golfer, tipped up a little to be seen from above (elsewhere it lies as it stopped)
+function ballFace() {
+  if (G.teed && !isDisc() && PROF.ball.d !== 'plain') W.ball.rotation.set(-.3, -G.yaw, 0, 'YXZ');
+}
 function updateAim(full) {
   const c = CLUBS[G.club];
   const key = G.club + ':' + G.ball.x.toFixed(2) + ':' + G.ball.z.toFixed(2);
   if (c.type === 'putter') { G.carry = distToPin(); G.chip = chipPower(); }   // the line and its ring always end at the hole (they used to run 1.2 m past it and stop at the stroke range)
   else if (full || key !== G.carryKey) { G.carry = predictCarry(); G.carryKey = key; G.chip = chipPower(); }
   else { clearTimeout(aimTimer); aimTimer = setTimeout(() => { if (G.state === 'address' && !isPutt()) { G.carry = predictCarry(); G.chip = chipPower(); placeAimGeo(); updateHUD(); } }, 160); }
-  placeAimGeo(); updateHUD();
+  placeAimGeo(); updateHUD(); ballFace();
 }
 // part shots: how far up the left thumb should go for a pure 3:1 strike to finish at the target (null for a full swing)
 function chipPower() {
@@ -14766,13 +14770,13 @@ function playerTap(el, pid, name) {
 // ---- what a player chooses: the ball ----
 // PROF is this player's own choices, kept on the device (localStorage ssg-prof: {pid, at, ball, av, bag (the clubs' colours), set (the clubs carried), sent, tries}) and, for a registered player, filed in the
 // repo as profiles/<id>.json by a signed [profile] issue (profile.yml), so they follow the player ID to every device. The newest change (at) wins. How
-// the ball looks never touches how it plays. A ball is {c: colour, d: design, i: the design's colour}, keys of BALL_PAINT and BALL_DESIGNS; one this
+// the ball looks never touches how it plays. A ball is {c: colour, d: logo, i: unused, always 'red' (profile.yml asks for it)}, keys of BALL_PAINT and BALL_DESIGNS; a colour this
 // version does not know is drawn as the standard white ball. BALL_COLS is the palette of the avatars' backgrounds and clothes
 const BALL_COLS = {
   white: ['White', 0xffffff], yellow: ['Yellow', 0xffe14a], orange: ['Orange', 0xff8a2a], red: ['Red', 0xe23a34], pink: ['Pink', 0xff7fb6],
   purple: ['Purple', 0x8a55d0], blue: ['Blue', 0x2f74e0], sky: ['Sky', 0x7fd0f5], green: ['Green', 0x3fae4a], black: ['Black', 0x26282c]
 };
-// the balls to choose from: a solid colour takes any design; one with a second colour (two halves) or a pattern (ballPattern) is a design of its own
+// the balls to choose from: one colour, two halves (`two`) or a pattern (ballPattern); any of them takes a logo
 const BALL_PAINT = {
   white: { n: 'White', c: 0xffffff }, red: { n: 'Red', c: 0xe0302a }, lime: { n: 'Lime green', c: 0x9be32b }, yellow: { n: 'Yellow', c: 0xffe52e },
   orange: { n: 'Orange', c: 0xff7f1f }, pink: { n: 'Pink', c: 0xff6fb0 }, blue: { n: 'Blue', c: 0x2f74e0 }, purple: { n: 'Purple', c: 0x8449d0 },
@@ -14781,13 +14785,15 @@ const BALL_PAINT = {
   yelloworange: { n: 'Yellow / orange', c: 0xffe52e, two: 0xff7f1f }, yellowred: { n: 'Yellow / red', c: 0xffe52e, two: 0xe0302a },
   yellowblue: { n: 'Yellow / blue', c: 0xffe52e, two: 0x2f74e0 }, yellowpink: { n: 'Yellow / pink', c: 0xffe52e, two: 0xff6fb0 }
 };
-const BALL_SOLID = Object.fromEntries(Object.entries(BALL_PAINT).filter(q => !q[1].two && !q[1].pat).map(([k, q]) => [k, [q.n, q.c]])), BALL_WAS = { green: 'lime', sky: 'blue', black: 'matteblack' };
-const BALL_DESIGNS = { plain: 'Plain', stripe: 'Stripe', twin: 'Two lines', split: 'Split', quarters: 'Quarters', dots: 'Dots', swirl: 'Swirl', stars: 'Stars', bangs: '!!!' };
+const BALL_WAS = { green: 'lime', sky: 'blue', black: 'matteblack' };
+const BALL_DESIGNS = {
+  plain: 'No logo', whiskey: 'Whiskey & cigar', corncob: 'Corn cob', eagle: 'Eagle', mustache: 'Red mustache', smiley: 'Smiley face', bacon: 'Bacon',
+  marshmallow: 'Marshmallows', tuxedos: 'Tuxedo guys', chilidog: 'Chili cheese dog'
+};
 const BALL_STD = { c: 'white', d: 'plain', i: 'red' }, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 function ballOf(b) {
-  const now = k => (own(BALL_WAS, k) ? BALL_WAS[k] : k), c = b && now(b.c), i = b && now(b.i);   // (BALL_WAS: colours of the first version)
-  if (!b || !own(BALL_PAINT, c) || !own(BALL_DESIGNS, b.d) || !own(BALL_SOLID, i)) return Object.assign({}, BALL_STD);
-  return { c, d: own(BALL_SOLID, c) ? b.d : 'plain', i };
+  const c = b && (own(BALL_WAS, b.c) ? BALL_WAS[b.c] : b.c);   // (BALL_WAS: colours of the first version)
+  return c && own(BALL_PAINT, c) ? { c, d: own(BALL_DESIGNS, b.d) ? b.d : 'plain', i: 'red' } : Object.assign({}, BALL_STD);
 }
 // ---- what a player chooses: the avatar ----
 // A ready-made picture (AV_PICS) with options: every one its background colour, the golfers also skin, hair and clothes. An avatar is {p: picture, b: background,
@@ -14852,26 +14858,65 @@ const profKeep = () => lsSet('ssg-prof', { pid: PROF.pid, at: PROF.at, ball: PRO
 // a choice changed: kept here, filed when the page is left
 const profSet = o => { Object.assign(PROF, o, { at: Date.now(), sent: 0, tries: 0, pid: isReg() ? PID.reg.pid : null }); profKeep(); };
 const ballText = b => BALL_PAINT[b.c].n + (b.d === 'plain' ? '' : ' \u00b7 ' + BALL_DESIGNS[b.d]);
-// how much of the design's colour (0-1) covers the ball in direction (x, y, z), a unit vector, y up: one rule for the ball in play and its pictures
-const ICO12 = (() => { const t = (1 + Math.sqrt(5)) / 2, l = Math.hypot(1, t), a = 1 / l, b = t / l, o = []; for (const s of [1, -1]) for (const q of [1, -1]) o.push([0, s * a, q * b], [s * a, q * b, 0], [q * b, 0, s * a]); return o; })();
-function ballInk(d, x, y, z) {
-  const s = v => smooth(-.012, .012, v);
-  if (d === 'stripe') return s(.17 - Math.abs(y));
-  if (d === 'twin') return s(.06 - Math.abs(Math.abs(y) - .24));
-  if (d === 'split') return s(y);
-  if (d === 'quarters') return s(Math.min(Math.abs(x), Math.abs(y), Math.abs(z)) * Math.sign(x * y * z));
-  if (d === 'dots') { let m = -1; for (const c of ICO12) m = Math.max(m, c[0] * x + c[1] * y + c[2] * z); return s((m - .95) * 2); }
-  if (d === 'swirl') return s(Math.sin(Math.atan2(z, x) * 3 + y * 4) * .3 * Math.sqrt(Math.max(0, 1 - y * y)));
-  if (d !== 'stars' && d !== 'bangs') return 0;
-  // the picture stands on six sides of the ball: (u, v) across and up on the side this direction points to
+// the logos, full-colour pictures on a 100 x 100 square
+const mirrored = t => t + `<g transform="translate(100) scale(-1 1)">${t}</g>`;
+const tuxGuy = (x, suit, dark, hair, tooth) => `<g transform="translate(${x})">${hair}<path d="M1 100c0-22 5-32 24-32s24 10 24 32z" fill="${suit}"/><path d="M17 69h16l-8 31z" fill="#fff"/>` +
+  `<path d="M17 69l-5 9 13 22zM33 69l5 9-13 22z" fill="${dark}"/><path d="M25 75l-9-5v10zM25 75l9-5v10z" fill="${dark}"/><path d="M21 84h8M22 90h6" stroke="#c9d2da" stroke-width="1.6"/>` +
+  `<path d="M12 42h26v14c0 9-6 14-13 14s-13-5-13-14z" fill="#f3c39c"/><circle cx="19.500" cy="49" r="3.400" fill="#fff"/><circle cx="30.500" cy="49" r="3.400" fill="#fff"/><circle cx="20.300" cy="49.400" r="1.700" fill="#1c1410"/><circle cx="29.700" cy="49.400" r="1.700" fill="#1c1410"/>` +
+  `<path d="M25 50l-2.500 6h4" stroke="#c98a62" stroke-width="1.600" fill="none"/><path d="M16.500 58.500h17c-1 6-4 8-8.500 8s-7.500-2-8.500-8z" fill="#7a1d1d"/><path d="M17.500 58.500h15l-.6 3h-13.800z" fill="#fff"/>${tooth}` +
+  `<rect x="11" y="9" width="28" height="24" rx="2" fill="${suit}"/><path d="M11 25h28v7H11z" fill="${dark}"/><rect x="3" y="31" width="44" height="6" rx="3" fill="${suit}"/></g>`;
+const BALL_ART = {
+  whiskey: '<path d="M70 38c-6-7 6-11 0-19s4-10 2-16" stroke="#aab2ba" stroke-width="4" fill="none" stroke-linecap="round" opacity=".8"/><path d="M8 24h58l-6 66H14z" fill="#dcebf2" stroke="#7d97a6" stroke-width="3" stroke-linejoin="round"/>' +
+    '<path d="M11.500 46h51L59 82H15z" fill="#d9861c"/><path d="M11.500 46h51l-.7 7H12.200z" fill="#f2ae3f"/><g fill="#fff" fill-opacity=".62" stroke="#fff" stroke-width="1.600"><path d="M17 40l17-5 5 16-17 5zM39 45l15-1 1 16-15 1z"/></g><path d="M16 29l3.500 48" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>' +
+    '<g transform="rotate(-52 66 68)"><rect x="33" y="60" width="62" height="16" rx="7" fill="#6b3d1f"/><path d="M36 65h50M36 71h50" stroke="#8a5530" stroke-width="2"/><rect x="46" y="60" width="10" height="16" fill="#c8322b"/><path d="M46 62h10M46 74h10" stroke="#f2c14a" stroke-width="2.400"/><path d="M86 60h4c7 0 7 16 0 16h-4z" fill="#b9b6b2"/><path d="M84 60h4v16h-4z" fill="#ff6a21"/></g>',
+  eagle: '<path d="M41 64l-8 26 8-4 9 9 9-9 8 4-8-26z" fill="#fbfaf5" stroke="#b7ad9c" stroke-width="1.400"/>' +
+    mirrored('<path d="M47 38C40 22 24 11 3 6l6 11-8 1 9 9-8 3 11 8-7 5 13 5-5 6 14 2c8 2 14 0 19-4z" fill="#4b2f1c"/><path d="M45 42C36 30 24 22 13 17M44 47C34 38 25 32 15 29M43 51C35 46 28 42 20 41" stroke="#80573a" stroke-width="2.200" fill="none" stroke-linecap="round"/>') +
+    '<path d="M50 34c10 0 14 9 13 20-1 12-6 20-13 20s-12-8-13-20c-1-11 3-20 13-20z" fill="#5d3b24"/><path d="M44 50l6 5 6-5M43 58l7 5 7-5" stroke="#8a6040" stroke-width="2" fill="none"/>' +
+    mirrored('<path d="M36 60h12l-3 16h-8z" fill="#4b2f1c"/><path d="M40 74l-11 6M41 75l-5 11M42 75l3 11" stroke="#f2b630" stroke-width="5" stroke-linecap="round"/><path d="M29 77l-7 7 8-1zM33 85l0 9 5-7zM43 86l5 8 0-9z" fill="#17120d"/>') +
+    '<path d="M37 40c-1-14 4-23 13-23s14 9 13 23l-4-2-3 5-6-3-6 3-3-5z" fill="#fff" stroke="#b7ad9c" stroke-width="1.200"/><path d="M44 29c3-3 9-3 12 0 0 6-3 8-6 14-3-6-6-8-6-14z" fill="#f2b630" stroke="#b9801a" stroke-width="1"/><path d="M39.500 24l8 4M60.500 24l-8 4" stroke="#2b1c10" stroke-width="2.600" stroke-linecap="round"/><circle cx="43.500" cy="29" r="1.900" fill="#17120d"/><circle cx="56.500" cy="29" r="1.900" fill="#17120d"/>',
+  mustache: mirrored('<path d="M50.500 38C38 28 17 32 2 70c8-1 14-7 21-9 9-3 18-3 27.500-1z" fill="#b5341b"/><g fill="none" stroke-linecap="round"><path d="M48 48Q46 53 47 61M45 47Q43 53 44 62M42 46Q40 52 40 59M38 45Q36 52 37 61M34 46Q32 53 33 63M31 46Q28 53 29 61M26 48Q24 55 24 64M22 49Q20 55 20 63M18 52Q15 58 15 67M14 55Q11 62 10 71M9 59Q6 64 5 71" stroke="#b5341b" stroke-width="3.600"/>' +
+    '<path d="M49 45Q47 51 48 59M44 42Q42 48 42 56M38 42Q36 48 37 57M32 42Q30 50 31 60M26 44Q23 51 24 59M20 48Q17 55 17 63M13 53Q10 58 9 65" stroke="#81200f" stroke-width="1.500"/><path d="M47 40Q45 44 46 50M42 38Q40 43 41 50M36 37Q34 42 35 48M30 38Q28 43 29 51M24 41Q22 45 22 51M18 45Q15 50 16 56M11 52Q9 56 9 63" stroke="#de6a3f" stroke-width="1.700"/></g>'),
+  smiley: '<circle cx="50" cy="50" r="43" fill="#ffd82e" stroke="#1d1a12" stroke-width="4"/><ellipse cx="36" cy="38" rx="5.500" ry="9.500" fill="#1d1a12"/><ellipse cx="64" cy="38" rx="5.500" ry="9.500" fill="#1d1a12"/><path d="M22 56c5 17 15 24 28 24s23-7 28-24" stroke="#1d1a12" stroke-width="5.500" fill="none" stroke-linecap="round"/><path d="M17 58l9-4M83 58l-9-4" stroke="#1d1a12" stroke-width="4" stroke-linecap="round"/>',
+  bacon: '<g transform="translate(50 50) rotate(-38) scale(.86) translate(-50 -50)" fill="none" stroke-linejoin="round">' + [[0, 35, '#7d2216'], [0, 30, '#b93a26'], [-9, 6, '#f6d3b0'], [1.500, 4, '#e88f6c'], [9, 6.500, '#f6d3b0']].map(([y, w, c]) =>
+    `<path transform="translate(0 ${y})" d="M0 50c5-11 11-11 16.700 0s11.600 11 16.700 0 11.600-11 16.700 0 11.600 11 16.700 0 11.600-11 16.700 0 11.600 11 16.700 0" stroke="${c}" stroke-width="${w}"/>`).join('') + '</g>',
+  marshmallow: [[50, 8], [27, 48], [73, 48]].map(([x, y]) => `<g transform="translate(${x - 21} ${y})"><path d="M1 10c0-13 40-13 40 0 2 9 2 19 0 27 0 11-40 11-40 0-2-8-2-18 0-27z" fill="#fffaf3" stroke="#a3968a" stroke-width="2.200"/><path d="M33 17c1 9 1 17 0 25 5-1 7-3 7.500-6 1-8 1-16 0-23-1 2-4 3-7.500 4z" fill="#dfd3c8"/><ellipse cx="21" cy="10" rx="18.500" ry="7" fill="#fff" stroke="#cdc0b4" stroke-width="1.600"/><path d="M8 24v11" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g>`).join(''),
+  tuxedos: tuxGuy(0, '#f47a16', '#b84e06', '<path d="M8 34h34v13c-3-6-6-8-9-8H17c-3 0-6 2-9 8z" fill="#3a2114"/>', '<path d="M24.500 58.500h3l-.5 3.200h-2z" fill="#7a1d1d"/>') +
+    tuxGuy(50, '#6db9ea', '#2f7fb8', '<path d="M7 34h36l4 6-5 2 5 7-6 1 3 8-7-2V40H13v16l-7 2 3-8-6-1 5-7-5-2z" fill="#e6bd62"/>', ''),
+  chilidog: '<g transform="rotate(-24 50 50)"><rect x="4" y="29" width="92" height="28" rx="14" fill="#c98438"/><rect x="0" y="35" width="100" height="25" rx="12.500" fill="#a8361f"/><path d="M8 41c26-5 58-5 84 0" stroke="#d8674a" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+    '<path d="M4 58c0-4 5-5 9-4 24 4 50 4 74 0 4-1 9 0 9 4 0 14-7 20-18 20H22C11 78 4 72 4 58z" fill="#e2a04f"/><path d="M14 69c24 5 48 5 72 0" stroke="#f4c987" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+    '<path d="M12 50c-3-9 3-14 9-14 2-8 11-10 16-6 4-6 14-6 18 0 5-5 14-3 16 3 7-2 13 3 12 9 7 3 6 12 0 14-2 7-10 8-13 3-3 8-12 8-15 1-4 7-13 6-15 0-4 5-12 4-14-1-6 2-13-2-14-9z" fill="#5a2411"/>' +
+    '<g fill="#a5402a"><ellipse cx="24" cy="46" rx="5" ry="3.600"/><ellipse cx="42" cy="38" rx="5" ry="3.600"/><ellipse cx="50" cy="53" rx="5" ry="3.600"/><ellipse cx="66" cy="42" rx="5" ry="3.600"/><ellipse cx="77" cy="50" rx="4.500" ry="3.400"/></g>' +
+    '<path d="M21 38l9 5M33 32l-3 9M31 51l9-4M37 44l10 3M47 31l3 9M54 45l9-5M58 33l8 2M58 54l8-3M70 37l-2 10M74 41l8 1M20 52l7 3M42 57l5-6M71 56l5-6" stroke="#ffbf1f" stroke-width="4.200" fill="none" stroke-linecap="round"/></g>'
+};
+BALL_ART.corncob = AV_ART.corn.slice(0, AV_ART.corn.indexOf('<circle'));   // (the avatar's cob without its face)
+const artSvg = d => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -5 110 110" width="256" height="256">${BALL_ART[d] || ''}</svg>`;
+// a logo as pixels, for painting on a ball: {256, 128, 64, 32, 16: its data that many pixels across}, with a thin white edge so it stands out on any
+// colour. Made the first time it is wanted; until then the ball is drawn without it, and LOGO_WAIT draws again what was waiting
+const LOGOS = {}, LOGO_WAIT = [];
+function logoPx(d) {
+  if (LOGOS[d] !== undefined) return LOGOS[d];
+  LOGOS[d] = null; const im = new Image();
+  im.onload = () => {
+    const mk = n => { const c = document.createElement('canvas'); c.width = c.height = n; return c; }, N = 256, a = mk(N), b = mk(N), ga = a.getContext('2d'), gb = b.getContext('2d');
+    ga.drawImage(im, 0, 0, N, N); ga.globalCompositeOperation = 'source-in'; ga.fillStyle = '#fff'; ga.fillRect(0, 0, N, N);
+    for (let i = 0; i < 24; i++) gb.drawImage(a, 6 * Math.cos(i * TAU / 24), 6 * Math.sin(i * TAU / 24));
+    gb.drawImage(im, 0, 0, N, N); const o = {}; let c = b;
+    for (let n = N; n >= 16; n /= 2) { if (n < N) { const h = mk(n); h.getContext('2d').drawImage(c, 0, 0, n, n); c = h; } o[n] = c.getContext('2d').getImageData(0, 0, n, n).data; }
+    LOGOS[d] = o; if (PROF.ball.d === d && W.ballSkin) { W.ballSkin.key += '?'; ballLook(); }
+    LOGO_WAIT.splice(0).forEach(f => f());
+  };
+  im.src = 'data:image/svg+xml,' + encodeURIComponent(artSvg(d)); return null;
+}
+// lays the logo over the colour in o in direction (x, y, z), a unit vector, y up: it stands on six sides of the ball, LOGO_K of a side's half width
+const LOGO_K = .74;
+function logoOver(L, n, x, y, z, o) {
   const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z), m = Math.max(ax, ay, az);
   const u = (m === ax ? -z * Math.sign(x) : m === az ? x * Math.sign(z) : x) / m, v = (m === ay ? -z * Math.sign(y) : y) / m;
-  if (d === 'stars') {
-    const T = Math.PI / 5, R = .62, r0 = .27; let a = Math.abs(Math.atan2(u, v)) % (2 * T); if (a > T) a = 2 * T - a;
-    return s(R * r0 * Math.sin(T) / (r0 * Math.sin(T - a) + R * Math.sin(a)) - Math.hypot(u, v));
-  }
-  let k = -1; for (const o of [-.3, 0, .3]) k = Math.max(k, Math.min(.085 - Math.abs(u - o), v + .12, .52 - v), .1 - Math.hypot(u - o, v + .36));
-  return s(k);
+  if (Math.abs(u) > LOGO_K || Math.abs(v) > LOGO_K) return;
+  const fx = clamp((u / LOGO_K + 1) * n / 2 - .5, 0, n - 1.001), fy = clamp((1 - v / LOGO_K) * n / 2 - .5, 0, n - 1.001), i = Math.floor(fx), j = Math.floor(fy), tx = fx - i, ty = fy - j;
+  let a = 0, r = 0, g = 0, b = 0;
+  for (let q = 0; q < 4; q++) { const k = ((j + (q >> 1)) * n + i + (q & 1)) * 4, w = ((q & 1 ? tx : 1 - tx) * (q >> 1 ? ty : 1 - ty) * L[k + 3]) / 255; a += w; r += w * L[k]; g += w * L[k + 1]; b += w * L[k + 2]; }
+  if (a > 0) { o[0] = o[0] * (1 - a) + r; o[1] = o[1] * (1 - a) + g; o[2] = o[2] * (1 - a) + b; }
 }
 const rgbOf = h => [h >> 16, (h >> 8) & 255, h & 255];
 // paint splatter: [x, y, z, radius, wobble, black?], always the same: splats spread evenly over the ball, colour and black in turn, each with thrown drops
@@ -14919,17 +14964,18 @@ function ballPattern(P, x, y, z, o) {
   mix([255, 226, 250], Math.pow(band, 3) * clamp(n - .62, 0, 1) * 1.5);
   for (const s of STAR_BANDS[yBand(y)]) { const c = s[0] * x + s[1] * y + s[2] * z; if (c > .998) mix([255, 255, 255], smooth(s[3] * 1.35, s[3] * .55, Math.sqrt(2 - 2 * c))); }
 }
-// what paints a ball: a function of the direction (x, y, z) that puts its colour in o
-function ballPainter(b) {
-  const P = BALL_PAINT[b.c]; if (P.pat) return (x, y, z, o) => ballPattern(P, x, y, z, o);
-  const d = P.two ? 'split' : b.d, A = rgbOf(P.c), B = rgbOf(P.two || BALL_PAINT[b.i].c);
-  return (x, y, z, o) => { const q = d === 'plain' ? 0 : ballInk(d, x, y, z); for (let c = 0; c < 3; c++) o[c] = A[c] + (B[c] - A[c]) * q; };
+// what paints a ball: a function of the direction (x, y, z) that puts its colour in o; across = how many pixels wide a logo comes out
+function ballPainter(b, across) {
+  const P = BALL_PAINT[b.c], A = rgbOf(P.c), B = rgbOf(P.two || P.c), base = P.pat ? ballPattern : (P, x, y, z, o) => { const q = P.two ? smooth(-.012, .012, y) : 0; for (let c = 0; c < 3; c++) o[c] = A[c] + (B[c] - A[c]) * q; };
+  const L = b.d === 'plain' ? null : logoPx(b.d); if (!L) return (x, y, z, o) => base(P, x, y, z, o);
+  let n = 256; while (n > 16 && n / 2 >= across) n /= 2;
+  return (x, y, z, o) => { base(P, x, y, z, o); logoOver(L[n], n, x, y, z, o); };
 }
 // paints the player's ball on the ball in play (its dimples stay); the standard white ball is exactly the one the game always had
 function ballLook() {
   const K = W.ballSkin; if (!K) return; const b = PROF.ball, key = b.c + b.d + b.i; if (K.key === key) return;
   const std = b.c === 'white' && b.d === 'plain'; if (std && !K.key) { K.key = key; return; } K.key = key;
-  const w = K.cv.width, h = K.cv.height, g = K.cv.getContext('2d'), im = g.createImageData(w, h), paint = ballPainter(b), o = [0, 0, 0], matte = !!BALL_PAINT[b.c].matte;
+  const w = K.cv.width, h = K.cv.height, g = K.cv.getContext('2d'), im = g.createImageData(w, h), paint = ballPainter(b, w / 5), o = [0, 0, 0], matte = !!BALL_PAINT[b.c].matte;
   for (let py = 0, k = 0; py < h; py++) {
     const v = (py + .5) / h, st = Math.sin(Math.PI * v), y = Math.cos(Math.PI * v);
     for (let px = 0; px < w; px++, k++) {
@@ -14945,10 +14991,12 @@ function ballLook() {
   K.m.needsUpdate = true;   // (its own faint glow takes its colours)
   W.stillDrawn = false;
 }
-// a small picture of a ball on a canvas, px CSS pixels across, turned a little so a design shows
+// a small picture of a ball on a canvas, px CSS pixels across, turned a little so a logo shows
 function ballIcon(cv, b, px) {
   const n = Math.round(px * Math.min(2, window.devicePixelRatio || 1)), g = cv.getContext('2d'); cv.width = cv.height = n;
-  const im = g.createImageData(n, n), paint = ballPainter(b), o = [0, 0, 0], shine = BALL_PAINT[b.c].matte ? 0 : 70, R = n / 2 - 1, ct = Math.cos(.35), si = Math.sin(.35), cy = Math.cos(.3), sy = Math.sin(.3);
+  const im = g.createImageData(n, n), paint = ballPainter(b, n * .6), o = [0, 0, 0], shine = BALL_PAINT[b.c].matte ? 0 : 70, R = n / 2 - 1, tl = b.d === 'plain' ? .35 : .1, tn = b.d === 'plain' ? .3 : .08;
+  const ct = Math.cos(tl), si = Math.sin(tl), cy = Math.cos(tn), sy = Math.sin(tn);
+  if (b.d !== 'plain' && !LOGOS[b.d]) LOGO_WAIT.push(() => ballIcon(cv, b, px));
   for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
     const X = (i + .5 - n / 2) / R, Y = -(j + .5 - n / 2) / R, r = Math.hypot(X, Y), al = clamp((1 - r) * R + .5, 0, 1); if (!al) continue;
     const Z = Math.sqrt(Math.max(0, 1 - r * r)), y = Y * ct + Z * si, z0 = Z * ct - Y * si; paint(X * cy + z0 * sy, y, z0 * cy - X * sy, o);
@@ -14975,7 +15023,7 @@ async function loadAvs() {
   } catch (e) { AVS.at = Date.now() - 54e4; }   // (out of reach: asked again after a minute)
 }
 function ballUrl(b) {   // the picture of a ball, drawn once
-  const k = b.c + b.d + b.i; if (!AVS.balls[k]) { const c = document.createElement('canvas'); ballIcon(c, b, 26); AVS.balls[k] = c.toDataURL(); }
+  const k = b.c + b.d + b.i; if (!AVS.balls[k]) { const c = document.createElement('canvas'); ballIcon(c, b, 26); if (b.d !== 'plain' && !LOGOS[b.d]) { LOGO_WAIT.push(refreshBoards); return c.toDataURL(); } AVS.balls[k] = c.toDataURL(); }
   return AVS.balls[k];
 }
 function avSmall(pid, name, mine) {
@@ -15006,15 +15054,13 @@ function openBall(again) {
   const b = PROF.ball, el = $('ballBody'), top = again ? el.parentNode.scrollTop : 0;
   el.innerHTML = `<canvas class="blBig" id="blBig"></canvas><div class="blName">${ballText(b)}</div><div class="sub"><span>Color</span></div><div class="blGrid four">${Object.keys(BALL_PAINT)
       .map(c => `<button class="blOpt${c === b.c ? ' sel' : ''}" data-c="${c}" aria-pressed="${c === b.c}"><canvas></canvas>${BALL_PAINT[c].n}</button>`)
-      .join('')}</div>` + (!own(BALL_SOLID, b.c) ? '' : `<div class="sub"><span>Design</span></div><div class="blGrid des">${Object.keys(BALL_DESIGNS)
-      .map(d => `<button class="blOpt${d === b.d ? ' sel' : ''}" data-d="${d}" aria-pressed="${d === b.d}"><canvas></canvas>${BALL_DESIGNS[d]}</button>`)
-      .join('')}</div>`) + (b.d === 'plain' ? '' : `<div class="sub"><span>Design color</span></div>${colorGrid(BALL_SOLID, 'i', b.i, b.c)}`);
+      .join('')}</div><div class="sub"><span>Logo</span></div><div class="blGrid des">${Object.keys(BALL_DESIGNS)
+      .map(d => `<button class="blOpt lg${d === b.d ? ' sel' : ''}" data-d="${d}" aria-pressed="${d === b.d}">${d === 'plain' ? '<canvas></canvas>' : artSvg(d)}${BALL_DESIGNS[d]}</button>`)
+      .join('')}</div>`;
   ballIcon($('blBig'), b, 132); el.querySelectorAll('[data-c]').forEach(q => ballIcon(q.firstChild, { c: q.dataset.c, d: 'plain', i: b.i }, 44));
-  el.querySelectorAll('[data-d]').forEach(q => ballIcon(q.firstChild, { c: b.c, d: q.dataset.d, i: b.i }, 44));
+  ballIcon(el.querySelector('[data-d=plain] canvas'), { c: b.c, d: 'plain', i: b.i }, 58);
   el.querySelectorAll('.blOpt').forEach(q => (q.onclick = () => {
-    const n = Object.assign({}, PROF.ball, q.dataset); if (n.c === n.i) n.i = PROF.ball.c === n.c ? (n.c === 'red' ? 'white' : 'red') : PROF.ball.c;   // (a design never in the ball's own colour)
-    if (!own(BALL_SOLID, n.i)) n.i = n.c === 'red' ? 'white' : 'red';
-    if (ballText(n) + n.i === ballText(PROF.ball) + PROF.ball.i) return;
+    const n = Object.assign({}, PROF.ball, q.dataset); if (n.c === PROF.ball.c && n.d === PROF.ball.d) return;
     profSet({ ball: ballOf(n) }); ballLook(); SFX.blip(); openBall(true);
   }));
   if (again) { el.parentNode.scrollTop = top; return; }
