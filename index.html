@@ -413,6 +413,7 @@ body.pg.swing #pgBar,body.pg.flight #pgBar{opacity:0;pointer-events:none}
 .pfBall{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:6px 12px 6px 8px;border:1px solid var(--hair);border-radius:12px;background:none;color:var(--ink);text-align:left;font:600 16px var(--body)}
 .pfBall canvas{flex:none;width:46px;height:46px}.pfBall span{flex:1;min-width:0}.pfBall i{font:600 13px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--g1)}
 .pfBall:active,.blOpt:active{transform:scale(.97)}
+.pfBall .cl{display:flex;gap:4px;flex:none}.pfBall+.pfBall{margin-top:8px}#clubBody .blBig{width:210px;height:180px}
 .blBig{display:block;width:132px;height:132px;margin:4px auto 6px}.blName{text-align:center;font:600 17px var(--body);color:var(--ink);margin-bottom:6px}
 .blGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:4px 0 10px}.blGrid.des{grid-template-columns:repeat(3,1fr)}#avBody .blGrid.des{grid-template-columns:repeat(4,1fr)}
 .blOpt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:64px;padding:6px 2px;border:1px solid var(--hair);border-radius:12px;background:none;color:var(--ink);font:600 12px var(--body)}
@@ -720,10 +721,10 @@ body:has(.sheet.page.on) #scrim{background:rgba(10,30,18,.25)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* Settings, Practice, Leaderboard, Stats, Hole by hole and How to play are full pages like Play and Boards: a floating title and a back arrow over the course, the content on a paper card */
 .sheet.page .shX,.sheet.page .shBack,.sheet.page .grab{display:none!important}
-:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#ballSheet,#avSheet,#holeSheet,#helpSheet).page{top:0;max-height:none;max-width:none;width:auto;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:0;overflow:hidden;
+:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#ballSheet,#clubSheet,#avSheet,#holeSheet,#helpSheet).page{top:0;max-height:none;max-width:none;width:auto;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:0;overflow:hidden;
   padding:calc(var(--st) + 26px) calc(var(--sr) + 16px) calc(var(--sb) + 8px) calc(var(--sl) + 16px);background:linear-gradient(180deg,rgba(10,40,20,0) 30%,rgba(10,40,20,.35) 100%);
   transform:none;opacity:0;pointer-events:none;transition:opacity .35s var(--ease)}
-:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#ballSheet,#avSheet,#holeSheet,#helpSheet).page.on{opacity:1;pointer-events:auto}
+:is(#menuSheet,#practiceSheet,#boardSheet,#statsSheet,#profSheet,#ballSheet,#clubSheet,#avSheet,#holeSheet,#helpSheet).page.on{opacity:1;pointer-events:auto}
 .sheet.page .scBody{padding-bottom:16px}#practiceSheet.page .pracGrid{padding-bottom:6px}
 #practiceSheet.page .pracPair{margin-top:0}
 body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:none}   /* (the page covers the home screen, as the Play and Boards pages do) */
@@ -1007,6 +1008,10 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
     stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lt"><p
     class="pcName">My ball</p><p class="scSub" id="blSub"></p></div></div><div class="scCard scFill"><div class="scBody"><div
     id="ballBody"></div></div></div></div>
+<div class="sheet page" id="clubSheet"><div class="scTop"><button class="playBack pageBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lt"><p
+    class="pcName">My clubs</p><p class="scSub" id="clSub"></p></div></div><div class="scCard scFill"><div class="scBody"><div
+    id="clubBody"></div></div></div></div>
 <div class="sheet page" id="avSheet"><div class="scTop"><button class="playBack pageBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none"
     stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lt"><p
     class="pcName">My avatar</p><p class="scSub" id="avSub"></p></div></div><div class="scCard scFill"><div class="scBody"><div
@@ -13248,7 +13253,65 @@ const CLUB_SPR = {
 function loadClubSprites() {
   for (const k in CLUB_SPR) { const o = CLUB_SPR[k]; if (o.img) continue; const im = new Image(); im.onload = () => { o.ok = true; UI.head = null; if (G.C) sizeCanvases(); }; im.src = o.src; o.img = im; }
 }
-function clubSprite(c) { if (c.type === 'disc') return null; const o = CLUB_SPR[c.type === 'putter' ? 'putter' : c.type === 'wood' || c.type === 'hybrid' ? 'wood' : 'iron']; return o && o.ok ? o : null; }
+const clubKind = c => (c.type === 'putter' ? 'putter' : c.type === 'wood' || c.type === 'hybrid' ? 'wood' : 'iron');
+const clubKey = c => Object.values(PROF.bag[CLUB_LOOK[clubKind(c)].k]).join('.');
+// ---- how the clubs look (the player's choice on the My clubs page; never how they play) ----
+// A look is {w: woods and hybrids, i: irons and wedges, p: putter}, each part (h head, f face or insert, s shaft) a key of CLUB_COLS. The sprites are grey
+// drawings: a part in its standard colour (std) is left as drawn, any other is coloured by the drawing's own light and dark. A part's area is a polygon in
+// sprite pixels (the head: all the rest; keep: the ferrule, never coloured); tone = [dark end, full colour, exponent, where the highlights start]
+const CLUB_COLS = {
+  black: ['Black', 0x2b2e33], gray: ['Gray', 0x5c6166], silver: ['Silver', 0xd3d7da], gold: ['Gold', 0xe2b33c], copper: ['Copper', 0xc9713d],
+  red: ['Red', 0xd9302c], green: ['Green', 0x2f9a48], blue: ['Blue', 0x2a6bdc], purple: ['Purple', 0x8449cf], pink: ['Pink', 0xff76b0]
+};
+const CLUB_LOOK = {
+  wood: {
+    k: 'w', name: 'Woods', std: { h: 'black', f: 'gray', s: 'gray' }, parts: { h: 'Head', f: 'Face', s: 'Shaft' }, keep: [290, 102, 335, 123, 325, 157, 270, 135],
+    tone: { h: [5, 45, .3, 62], f: [12, 72, 1, 95], s: [5, 68, 1, 78] },
+    area: {
+      s: [280, 97, 400, 153, 400, 0, 280, 0],
+      f: [
+        167, 317.5, 126, 317.5, 102, 315.5, 80, 310.5, 64, 301.5, 59.5, 297, 50.5, 284, 43.5, 270, 37.5, 253, 34.5, 237, 34.5, 228, 36.5, 220, 40.5, 213, 45, 208.5, 64, 200.5, 92, 194.5, 119, 192,
+        147, 191.3, 175, 191.5, 212, 194.5, 234, 198, 261, 203.5, 276, 207.5, 279.5, 211, 280.5, 213, 279.5, 224, 272.5, 253, 262.5, 276, 253.5, 290, 238, 301.5, 216, 310.5, 197, 314.5
+      ]
+    }
+  },
+  iron: {
+    k: 'i', name: 'Irons', std: { h: 'silver', s: 'silver' }, parts: { h: 'Head', s: 'Shaft' }, keep: [240, 139, 300, 158, 285, 195, 230, 174],
+    tone: { h: [0, 214, 1.15, 218], s: [0, 205, 1, 212] }, area: { s: [240, 139, 360, 177, 360, 0, 240, 0] }
+  },
+  putter: {
+    k: 'p', name: 'Putter', std: { h: 'silver', f: 'gray', s: 'silver' }, parts: { h: 'Head', f: 'Insert', s: 'Shaft' },
+    keep: [218, 120, 242, 123, 242, 128, 235, 147, 229, 167, 223, 172, 210, 168, 203, 162, 204, 156], tone: { h: [0, 200, 1.15, 212], f: [12, 82, 1, 100], s: [0, 205, 1, 212] },
+    area: { s: [200, 113, 295, 139, 295, 0, 200, 0], f: [220, 305.5, 46, 305.5, 41.5, 300, 41.5, 271, 47, 264.5, 219, 264.5, 224.5, 270, 224.5, 301] }
+  }
+};
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+function bagOf(b) {   // a full look from whatever was saved: a part or colour this version does not know is the standard one
+  const r = {};
+  for (const n in CLUB_LOOK) { const L = CLUB_LOOK[n], q = (b && typeof b === 'object' && b[L.k]) || {}; r[L.k] = {}; for (const p in L.std) r[L.k][p] = has(CLUB_COLS, q[p]) ? q[p] : L.std[p]; }
+  return r;
+}
+const CLUB_PICS = {};   // the last picture made of each kind of club, per look
+function clubPic(kind, bag) {   // the sprite in a look's colours (the sprite itself while everything is standard)
+  const o = CLUB_SPR[kind], L = CLUB_LOOK[kind], q = bag[L.k], ps = Object.keys(L.std).filter(p => q[p] !== L.std[p]); if (!ps.length) return o.img;
+  const key = kind + Object.values(q).join(); if (CLUB_PICS[key]) return CLUB_PICS[key];
+  const cvs = () => { const c = document.createElement('canvas'); c.width = o.w; c.height = o.h; return c; }, cv = cvs(), g = cv.getContext('2d'), m = cvs().getContext('2d');
+  const fill = (a, col) => { m.fillStyle = col; m.beginPath(); for (let i = 0; i < a.length; i += 2) m.lineTo(a[i], a[i + 1]); m.fill(); };
+  fill([0, 0, o.w, 0, o.w, o.h, 0, o.h], '#f00'); fill(L.area.s, '#00f'); fill(L.keep, '#000'); if (L.area.f) fill(L.area.f, '#0f0');
+  g.drawImage(o.img, 0, 0, o.w, o.h); const im = g.getImageData(0, 0, o.w, o.h), d = im.data, M = m.getImageData(0, 0, o.w, o.h).data;
+  for (let i = 0; i < d.length; i += 4) {
+    const p = M[i] > 127 ? 'h' : M[i + 1] > 127 ? 'f' : M[i + 2] > 127 ? 's' : ''; if (!d[i + 3] || !ps.includes(p)) continue;
+    const t = L.tone[p], v = Math.max(d[i], d[i + 1], d[i + 2]), C = CLUB_COLS[q[p]][1], k = Math.pow(clamp((v - t[0]) / (t[1] - t[0]), 0, 1), t[2]), w = clamp((v - t[3]) / (255 - t[3]), 0, 1) * .8;
+    for (let c = 0; c < 3; c++) { const b = ((C >> (16 - 8 * c)) & 255) * k; d[i + c] = b + (255 - b) * w; }
+  }
+  g.putImageData(im, 0, 0); if (Object.keys(CLUB_PICS).length > 40) for (const k in CLUB_PICS) delete CLUB_PICS[k];
+  return (CLUB_PICS[key] = cv);
+}
+function clubIcon(cv, kind, bag, w, h) {   // a club's picture on a canvas w x h px, whole
+  const o = CLUB_SPR[kind], r = Math.min(3, window.devicePixelRatio || 1), g = cv.getContext('2d'); cv.width = Math.round(w * r); cv.height = Math.round(h * r); if (!o.ok) return;
+  const k = Math.min(cv.width / o.w, cv.height / o.h); g.imageSmoothingQuality = 'high'; g.drawImage(clubPic(kind, bag), (cv.width - o.w * k) / 2, (cv.height - o.h * k) / 2, o.w * k, o.h * k);
+}
+function clubSprite(c) { if (c.type === 'disc') return null; const o = CLUB_SPR[clubKind(c)]; return o && o.ok ? o : null; }
 // the face (hitting area) of the club as drawn on the dial: width by club type, height from the sprite when there is one
 function faceFor(c, R) {
   if (c.type === 'disc') { const fw = R * 1.1; return { hw: fw / 2, hh: fw / 2, fw, fh: fw }; }
@@ -13258,7 +13321,7 @@ function faceFor(c, R) {
 loadClubSprites();
 /* ---------- club heads for the strike dial ---------- */
 function headCanvas(c, S0, hand) {
-  const dpr = UI.dpr, key = c.id + '|' + hand + '|' + S0 + '|' + dpr + '|' + (clubSprite(c) ? 1 : 0);
+  const dpr = UI.dpr, key = c.id + '|' + hand + '|' + S0 + '|' + dpr + '|' + (clubSprite(c) ? clubKey(c) : 0);
   if (UI.head && UI.head.key === key) return UI.head.cv;
   const cv = (UI.head && UI.head.cv) || document.createElement('canvas');
   cv.width = Math.max(4, Math.ceil(S0 * dpr)); cv.height = cv.width;
@@ -13267,7 +13330,7 @@ function headCanvas(c, S0, hand) {
   x.save(); x.beginPath(); x.arc(cx, cy, R - 5, 0, TAU); x.clip(); x.lineCap = 'round'; x.lineJoin = 'round';
   const spr = clubSprite(c);
   if (spr) { // the illustrated head, its face centred on the dial (mirrored for a left-handed golfer)
-    const sc = F.fw / spr.fw; x.translate(cx, cy); x.scale(hand, 1); x.drawImage(spr.img, -spr.fx * sc, -spr.fy * sc, spr.w * sc, spr.h * sc);
+    const sc = F.fw / spr.fw; x.translate(cx, cy); x.scale(hand, 1); x.drawImage(clubPic(clubKind(c), PROF.bag), -spr.fx * sc, -spr.fy * sc, spr.w * sc, spr.h * sc);
   } else if (c.type === 'disc') drawDiscFace(x, cx, cy, F, k, c);
   else if (c.type === 'putter') drawPutterHead(x, cx, cy, F, hand, k, R);
   else if (c.type === 'wood' || c.type === 'hybrid') drawWoodHead(x, cx, cy, F, hand, k, R, c.type === 'hybrid');
@@ -13750,7 +13813,7 @@ function mapClubFit() {
   if (ci === G.club) return;
   G.club = ci; G.suggested = ci; G.carryKey = ''; updateAim(true);
 }
-function hideSheets() { if ($('ballSheet').classList.contains('on') || $('avSheet').classList.contains('on')) profSend(); if ($('mapSheet').classList.contains('on')) mapClubFit(); const hv = $('howVid'); if (hv && !hv.paused) hv.pause(); document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on')); }
+function hideSheets() { if (['ballSheet', 'clubSheet', 'avSheet'].some(q => $(q).classList.contains('on'))) profSend(); if ($('mapSheet').classList.contains('on')) mapClubFit(); const hv = $('howVid'); if (hv && !hv.paused) hv.pause(); document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on')); }
 function syncBack() { const on = document.querySelector('.sheet.on'); document.querySelectorAll('.sheet').forEach(s => s.classList.toggle('hasBack', s === on && SHEET_BACK.length > 0)); }
 function openSheet(id) {
   const cur = document.querySelector('.sheet.on'), cid = cur && cur.id;
@@ -14592,7 +14655,7 @@ function profCareer(st, unfiled) {
 }
 const inRoundNow = () => G.state !== 'title' && !G.practice && !G.pg && !!G.scores;
 let profView = null;   // whose profile the page shows: null = my own, else another player's {pid, name}
-// the page itself: o = { name, pid (null: a guest), by, rounds, aces, ball, av, mine }; only my own can be changed
+// the page itself: o = { name, pid (null: a guest), by, rounds, aces, ball, av, bag, mine }; only my own can be changed
 function profDraw(o) {
   const esc = t => String(t).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'), hcp = hcpText(o.pid);
   const L = Object.values(COURSES).filter(c => o.by[c.key] && o.by[c.key].n).map(c => {
@@ -14612,20 +14675,22 @@ function profDraw(o) {
     `${card('World records', o.pid ? held : '–', o.pid ? 'held now' : '')}${card('Holes in one', o.aces)}</div>` +
     `<div class="sub"><span>In ${o.mine ? 'my' : 'the'} bag</span></div><div class="pfBag">${GOLF_BAG.map(c => `<span>${c.id}</span>`).join('')}</div>` +
     `<${tag} class="pfBall" id="pfBall"><canvas></canvas><span>${ballText(o.ball)}</span>${o.mine ? '<i>Change \u203a</i>' : ''}</${tag}>` +
+    `<${tag} class="pfBall" id="pfClubs"><div class="cl"><canvas></canvas><canvas></canvas><canvas></canvas></div><span>Clubs</span>${o.mine ? '<i>Change \u203a</i>' : ''}</${tag}>` +
     (L.length
       ? '<div class="sub"><span>Courses played</span></div>' +
         L.map(x => `<div class="stRow"><span>${x.c.short} · ${x.n} round${x.n === 1 ? '' : 's'}</span><span>${isFinite(x.best) ? x.best + ' (' + fmtToPar(x.d) + ')' : '–'}</span></div>`).join('')
       : '') +
     (o.mine ? '<div class="mbtns"><button class="mbtn wide" id="pfStats">Stats &amp; records \u203a</button></div>' : '');
+  Object.keys(CLUB_LOOK).forEach((k, i) => clubIcon($('pfClubs').querySelectorAll('canvas')[i], k, o.bag, 46, 46));
   ballIcon($('pfBall').firstChild, o.ball, 46); avBalls($('profBody'), o.ball);
-  if (o.mine) { $('pfStats').onclick = () => openStats(); $('pfBall').onclick = () => openBall(); $('pfAv').onclick = $('pfAvCh').onclick = () => openAvatar(); }
+  if (o.mine) { $('pfStats').onclick = () => openStats(); $('pfBall').onclick = () => openBall(); $('pfClubs').onclick = () => openClubs(); $('pfAv').onclick = $('pfAvCh').onclick = () => openAvatar(); }
 }
 function openProfile(again) {
   if (inRoundNow()) return;   // (my own, never during a round: syncMenu hides the button too)
   const reg = isReg(), st = reg ? PID.stats : null; profView = null;
   profDraw({
     name: playerName(), pid: reg ? PID.reg.pid : null, by: profCareer(st, histLocal()), rounds: reg ? 0 : ST.rounds,
-    aces: st && Array.isArray(st.aces) ? st.aces.length : ST.aces, ball: PROF.ball, av: PROF.av, mine: true
+    aces: st && Array.isArray(st.aces) ? st.aces.length : ST.aces, ball: PROF.ball, av: PROF.av, bag: PROF.bag, mine: true
   });
   if (again) return;
   $('profBody').parentNode.scrollTop = 0; openSheet('profSheet');
@@ -14646,13 +14711,13 @@ function openPlayer(pid, name) {
   openSheet('profSheet');
   if (c && Date.now() - c.at < 6e5) return;
   Promise.all([rawJson(`stats/${pid}.json`), rawJson(`profiles/${pid}.json`), loadHcp(), ...Object.values(COURSES).filter(q => !q.alpha).map(q => loadRecords(q.key).catch(() => { }))]).then(
-    ([st, pf]) => { PLAYERS[pid] = { at: Date.now(), st, ball: ballOf(pf && pf.ball), av: avOf(pf && pf.av) }; if (here()) playerDraw(); },
+    ([st, pf]) => { PLAYERS[pid] = { at: Date.now(), st, ball: ballOf(pf && pf.ball), av: avOf(pf && pf.av), bag: bagOf(pf && pf.bag) }; if (here()) playerDraw(); },
     () => { if (here() && !c) $('profBody').innerHTML = '<div class="lb"><div class="empty">This profile could not be reached.</div></div>'; }
   );
 }
 function playerDraw() {
   const v = profView, c = v && PLAYERS[v.pid]; if (!c) return;
-  profDraw({ name: v.name, pid: v.pid, by: profCareer(c.st, []), aces: c.st && Array.isArray(c.st.aces) ? c.st.aces.length : 0, ball: c.ball, av: c.av });
+  profDraw({ name: v.name, pid: v.pid, by: profCareer(c.st, []), aces: c.st && Array.isArray(c.st.aces) ? c.st.aces.length : 0, ball: c.ball, av: c.av, bag: c.bag });
 }
 // makes a leaderboard row open its player's profile
 function playerTap(el, pid, name) {
@@ -14660,7 +14725,7 @@ function playerTap(el, pid, name) {
   el.classList.add('tapP'); el.setAttribute('role', 'button'); el.onclick = e => { e.stopPropagation(); openPlayer(pid, String(name)); };
 }
 // ---- what a player chooses: the ball ----
-// PROF is this player's own choices, kept on the device (localStorage ssg-prof: {pid, at, ball, av, sent, tries}) and, for a registered player, filed in the
+// PROF is this player's own choices, kept on the device (localStorage ssg-prof: {pid, at, ball, av, bag, sent, tries}) and, for a registered player, filed in the
 // repo as profiles/<id>.json by a signed [profile] issue (profile.yml), so they follow the player ID to every device. The newest change (at) wins. How
 // the ball looks never touches how it plays. A ball is {c: colour, d: design, i: the design's colour}, keys of BALL_COLS and BALL_DESIGNS; one this
 // version does not know is drawn as the standard white ball
@@ -14727,9 +14792,9 @@ function avHtml(a, name) {
   const art = a.p === 'ball' ? '' : AV_GOLFER.includes(a.p) ? avGolfer(a.p, AV_SKIN[a.s][1], AV_HAIR[a.h][1], BALL_COLS[a.c][1]) : AV_ART[a.p];
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${hexOf(bg)}"/>${art}</svg>${a.p === 'ball' ? '<canvas></canvas>' : ''}`;
 }
-const PROF = { ball: null, av: null, at: 0, pid: null, sent: 0, tries: 0, asked: 0, busy: false };
-{ const p = lsGet('ssg-prof'); if (p && typeof p === 'object') Object.assign(PROF, { at: +p.at || 0, pid: p.pid || null, sent: +p.sent || 0, tries: +p.tries || 0, ball: p.ball, av: p.av }); PROF.ball = ballOf(PROF.ball); PROF.av = avOf(PROF.av); }
-const profKeep = () => lsSet('ssg-prof', { pid: PROF.pid, at: PROF.at, ball: PROF.ball, av: PROF.av, sent: PROF.sent, tries: PROF.tries });
+const PROF = { ball: null, av: null, bag: null, at: 0, pid: null, sent: 0, tries: 0, asked: 0, busy: false };
+{ const p = lsGet('ssg-prof'); if (p && typeof p === 'object') Object.assign(PROF, { at: +p.at || 0, pid: p.pid || null, sent: +p.sent || 0, tries: +p.tries || 0, ball: p.ball, av: p.av, bag: p.bag }); PROF.ball = ballOf(PROF.ball); PROF.av = avOf(PROF.av); PROF.bag = bagOf(PROF.bag); }
+const profKeep = () => lsSet('ssg-prof', { pid: PROF.pid, at: PROF.at, ball: PROF.ball, av: PROF.av, bag: PROF.bag, sent: PROF.sent, tries: PROF.tries });
 // a choice changed: kept here, filed when the page is left
 const profSet = o => { Object.assign(PROF, o, { at: Date.now(), sent: 0, tries: 0, pid: isReg() ? PID.reg.pid : null }); profKeep(); };
 const ballText = b => BALL_COLS[b.c][0] + (b.d === 'plain' ? '' : ' \u00b7 ' + BALL_DESIGNS[b.d]);
@@ -14843,13 +14908,29 @@ function openBall(again) {
   if (again) { el.parentNode.scrollTop = top; return; }
   $('blSub').textContent = ''; el.parentNode.scrollTop = 0; openSheet('ballSheet');
 }
+// the My clubs page: woods, irons or putter, the club as the strike dial shows it, then a colour for each of its parts
+let clubTab = 'wood';
+function openClubs(again) {
+  if (inRoundNow()) return;
+  const L = CLUB_LOOK[clubTab], q = PROF.bag[L.k], el = $('clubBody'), top = again ? el.parentNode.scrollTop : 0, std = Object.keys(L.std).every(p => q[p] === L.std[p]);
+  el.innerHTML = `<div class="seg boardCourse">${Object.keys(CLUB_LOOK).map(k => `<button data-tab="${k}"${k === clubTab ? ' class="sel"' : ''}>${CLUB_LOOK[k].name}</button>`).join('')}</div>` +
+    '<canvas class="blBig"></canvas>' + Object.keys(L.std).map(p => `<div class="sub"><span>${L.parts[p]}</span></div>${colorGrid(CLUB_COLS, p, q[p])}`).join('') +
+    `<div class="mbtns"><button class="mbtn wide" id="clStd"${std ? ' disabled' : ''}>Standard colors</button></div>`;
+  clubIcon(el.querySelector('canvas'), clubTab, PROF.bag, 210, 180);
+  const set = o => { profSet({ bag: bagOf(Object.assign({}, PROF.bag, { [L.k]: Object.assign({}, q, o) })) }); UI.head = null; SFX.blip(); openClubs(true); };
+  el.querySelectorAll('[data-tab]').forEach(b => (b.onclick = () => { clubTab = b.dataset.tab; SFX.blip(); openClubs(true); el.parentNode.scrollTop = 0; }));
+  el.querySelectorAll('.blOpt').forEach(b => (b.onclick = () => { const o = Object.assign({}, b.dataset), p = Object.keys(o)[0]; if (q[p] !== o[p]) set(o); }));
+  $('clStd').onclick = () => set(L.std);
+  if (!again) openSheet('clubSheet');
+  el.parentNode.scrollTop = top;
+}
 // files this player's choices when they changed (on leaving the page, else the next time the game starts online). A change is sent again only when an hour
 // has passed without it being filed, three times at most
 async function profSend() {
   if (!isReg() || !ghKey() || !PROF.at || PROF.busy || PROF.tries >= 3 || Date.now() - PROF.sent < 36e5) return;
   PROF.busy = true; const at = PROF.at;
   try {
-    const env = await pidSign({ v: 1, pid: PID.reg.pid, at, ball: PROF.ball, av: PROF.av }), r = await ghIssue(`[profile] ${PID.reg.pid}`, 'From Galena!!! Pocket Edition.', env);
+    const env = await pidSign({ v: 1, pid: PID.reg.pid, at, ball: PROF.ball, av: PROF.av, bag: PROF.bag }), r = await ghIssue(`[profile] ${PID.reg.pid}`, 'From Galena!!! Pocket Edition.', env);
     if (r.ok && PROF.at === at) { PROF.sent = Date.now(); PROF.tries++; PROF.pid = PID.reg.pid; profKeep(); }
   } catch (e) { }
   PROF.busy = false;
@@ -14860,8 +14941,8 @@ async function profSync() {
   try {
     const id = PID.reg.pid, r = await fetch(`https://raw.githubusercontent.com/${GH_REPO}/main/profiles/${id}.json?t=${Math.floor(Date.now() / 30000)}`, { cache: 'no-store' });
     if (!r.ok && r.status !== 404) return; const f = r.ok ? await r.json() : null;
-    if (PROF.pid && PROF.pid !== id) Object.assign(PROF, { ball: ballOf(null), av: avOf(null), at: 0, pid: null, sent: 0, tries: 0 });   // (this device was another player's)
-    if (f && f.at > PROF.at) { Object.assign(PROF, { ball: ballOf(f.ball), av: avOf(f.av), at: f.at, pid: id, sent: 0, tries: 0 }); profKeep(); ballLook(); }
+    if (PROF.pid && PROF.pid !== id) Object.assign(PROF, { ball: ballOf(null), av: avOf(null), bag: bagOf(null), at: 0, pid: null, sent: 0, tries: 0 });   // (this device was another player's)
+    if (f && f.at > PROF.at) { Object.assign(PROF, { ball: ballOf(f.ball), av: avOf(f.av), bag: bagOf(f.bag), at: f.at, pid: id, sent: 0, tries: 0 }); profKeep(); ballLook(); }
     else if (PROF.at && (!f || f.at < PROF.at)) profSend();
   } catch (e) { PROF.asked = 0; }
 }
