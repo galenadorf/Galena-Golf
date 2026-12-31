@@ -365,7 +365,8 @@ function mkGeo(core, coreS, coreShade, cards) {
   o.userData.leaf = 1;
   return o;
 }
-function mkBlob(n, size, seed) {
+// (core: the detail of the solid lump inside the leaves, 0 for one seen only from afar: 20 triangles, not 80)
+function mkBlob(n, size, seed, core = 1) {
   const r = mulberry32(seed),
     cards = [];
   for (let i = 0; i < n; i++) {
@@ -398,7 +399,7 @@ function mkBlob(n, size, seed) {
       s: (0.72 + 0.28 * (y * 0.5 + 0.5)) * (0.82 + 0.3 * r())
     });
   }
-  const o = mkGeo(new THREE.IcosahedronGeometry(1, 1), 0.7, 0.46, cards);
+  const o = mkGeo(new THREE.IcosahedronGeometry(1, core), core ? 0.7 : 0.76, 0.46, cards);
   o.userData.ghost = mkGhost(new THREE.SphereGeometry(1, 24, 16), 1, 1, 0);
   return o;
 }
@@ -477,7 +478,7 @@ function mkLeafMat(needle) {
 }
 const mkGeoCache = {};
 const mkTree = k =>
-  mkGeoCache[k] || (mkGeoCache[k] = k === 'bN' ? mkBlob(210, 0.5, 3) : k === 'bF' ? mkBlob(38, 0.85, 5) : k === 'cN' ? mkCone(13, 15, 7) : mkCone(7, 8, 8));
+  mkGeoCache[k] || (mkGeoCache[k] = k === 'bN' ? mkBlob(210, 0.5, 3) : k === 'bF' ? mkBlob(38, 0.85, 5, 0) : k === 'cN' ? mkCone(13, 15, 7) : mkCone(7, 8, 8));
 // water: sky reflection broken by moving ripples
 const MK_T = { value: 0 };
 function mkWater() {
@@ -701,7 +702,7 @@ function mkPine(seed, near, thin) {
       o = i === n - 1 ? 0 : (0.3 + 0.5 * r()) * (1 - u * 0.45),
       w = (0.34 + 0.16 * r()) * (near ? 1 : 1.3) * (thin ? 0.88 : 1),
       h = w * 0.55,
-      b = mkBlob(near ? 30 : 12, 0.85, seed + i),
+      b = mkBlob(near ? 30 : 12, 0.85, seed + i, near ? 1 : 0),
       m = new THREE.Matrix4().makeScale(w, h, w);
     m.setPosition(Math.cos(a) * o, 0.15 + u * 1.3, Math.sin(a) * o);
     b.applyMatrix4(m);

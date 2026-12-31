@@ -3643,9 +3643,9 @@ const NAMESAKE_LOOK = {
 // (halved across its longer side until a patch is under PATCH_TRI triangles), each with its own bounding sphere, and three.js then leaves
 // out the patches outside the view, and outside the shadow map's box. The patches share the vertex data and the material. Returns the patches,
 // and the way from an old instance number to its patch and place in it (at); a small mesh comes back whole.
-const PATCH_TRI = 24000, PATCH_FINE = 7000, PATCH_BIG = 90000;   // a mesh over PATCH_BIG triangles (the big woods) is cut finer, to PATCH_FINE
+const PATCH_TRI = 24000, PATCH_FINE = 7000, PATCH_BIG = 90000, PATCH_CAST = 10000;   // (casters finer: the shadow box is only 150 m wide) a mesh over PATCH_BIG triangles (the big woods) is cut finer, to PATCH_FINE
 function splitInstanced(im) {
-  const n = im.count, g = im.geometry, tri = (g.index ? g.index.count : g.attributes.position.count) / 3, lim = n * tri > PATCH_BIG ? PATCH_FINE : PATCH_TRI;
+  const n = im.count, g = im.geometry, tri = (g.index ? g.index.count : g.attributes.position.count) / 3, lim = n * tri > PATCH_BIG ? PATCH_FINE : im.castShadow ? PATCH_CAST : PATCH_TRI;
   if (!n) return { parts: [im], at: i => [im, i] };
   if (!g.boundingSphere) g.computeBoundingSphere();
   const bs = g.boundingSphere, A = im.instanceMatrix.array, K = im.instanceColor && im.instanceColor.array, cs = new Float32Array(n * 4), M = new THREE.Matrix4(), V = new THREE.Vector3();
@@ -3695,7 +3695,7 @@ function buildRealTrees(C, grp) {
     if (!t.fill && !t.own) { const keep = farKeep(d); if (keep < 1) { if (hash2(fi, 7, 29) >= keep) ghost = true; else k = Math.min(FAR_THIN.maxK, 1 / Math.sqrt(keep)); } }
     const dl = d < 25 ? polyQ(C.center, X, Z, 80).d : 1e6;
     all.push({ X, Z, id: t.fill ? -1 : fi, d: t.d * sc * ((TREE_TWEAK[t.fill ? -1 : fi] || {}).d || 1), kind: t.kind, sp: t.sp, H: t.H, own: !!t.own, ownH: !!t.ownH,
-      fill: !!t.fill, tier: dl < 70 ? 0 : d < 220 ? 1 : 2, dd: d, ghost, k });
+      fill: !!t.fill, tier: dl < (t.kind === 27 ? 45 : 70) ? 0 : d < 220 ? 1 : 2, dd: d, ghost, k });
   };
   GC.trees.forEach((t, i) => add(t, 330, i)); GC.fill.forEach((t, i) => add(t, 480, i + 7919));
   let nN = 0, nF = 0; for (const t of all) { t.near = t.tier === 0; if (t.near) nN++; else nF++; }
@@ -3714,7 +3714,7 @@ function buildRealTrees(C, grp) {
     grp.add(m);
     return m;
   };
-  const trN = mk(trunkG, nN, true), trF = mk(trunkF, nF, false), blN = mk(blobN, nN * 4, true), blF = mk(blobF, nF * 2, false), coN = mk(coneG, nN * 5, true), coF = mk(coneF, nF * 3, false);
+  const trN = mk(trunkG, nN, true), trF = mk(trunkF, nF, false), blN = mk(blobN, nN * 6, true), blF = mk(blobF, nF * 3, false), coN = mk(coneG, nN * 5, true), coF = mk(coneF, nF * 3, false);
   // pines: one instance of a whole crown (vertex-coloured; the instance colour only tints it)
   const pv = (t, i) => (hash2(i, 13, 7) * (t.near ? 4 : 2)) | 0, pc = { near: [0, 0, 0, 0], far: [0, 0], thinN: [0, 0, 0, 0], thinF: [0, 0] };
   all.forEach((t, i) => {
@@ -10518,6 +10518,19 @@ function mergeable(o) {
   const m = o.material; if (Array.isArray(m) || m.map || m.transparent || (m.vertexColors && !o.geometry.attributes.color) || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return false; // custom shaders (the terrain) stay
   return !!(m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial);
 }
+// a big merged mesh (Legends' houses: 96,000 triangles) is cut into blocks of neighbouring triangles, so those out of view, or outside the shadow
+// map's box, are not drawn: halved across the longer side until a block has at most BLOCK_TRI triangles or is under BLOCK_M m across
+const BLOCK_TRI = 8000, BLOCK_M = 30;
+function staticBlocks(pos) {
+  const n = pos.length / 9, out = [], cx = new Float32Array(n), cz = new Float32Array(n);
+  for (let t = 0; t < n; t++) { cx[t] = (pos[t * 9] + pos[t * 9 + 3] + pos[t * 9 + 6]) / 3; cz[t] = (pos[t * 9 + 2] + pos[t * 9 + 5] + pos[t * 9 + 8]) / 3; }
+  const cut = ids => {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const t of ids) { x0 = Math.min(x0, cx[t]); x1 = Math.max(x1, cx[t]); z0 = Math.min(z0, cz[t]); z1 = Math.max(z1, cz[t]); }
+    if (ids.length <= BLOCK_TRI || Math.max(x1 - x0, z1 - z0) < BLOCK_M) { out.push(ids); return; }
+    const A = x1 - x0 > z1 - z0 ? cx : cz; ids.sort((a, b) => A[a] - A[b] || a - b); const h = ids.length >> 1; cut(ids.slice(0, h)); cut(ids.slice(h));
+  };
+  cut(Array.from({ length: n }, (_, i) => i)); return out;
+}
 function mergeStatic(grp) {
   grp.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(grp.matrixWorld).invert(), m4 = new THREE.Matrix4(), c = new THREE.Color();
@@ -10537,10 +10550,14 @@ function mergeStatic(grp) {
   for (const o of gone) { o.parent.remove(o); if (o.geometry && o.geometry !== unitBox) o.geometry.dispose(); }
   for (const side of [0, 1]) {
     const B = parts[side]; if (!B.pos.length) continue;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(B.col, 3));
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: side ? THREE.DoubleSide : THREE.FrontSide }));
-    m.castShadow = true; m.receiveShadow = true; grp.add(m);
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: side ? THREE.DoubleSide : THREE.FrontSide });
+    for (const ids of staticBlocks(B.pos)) {
+      const g = new THREE.BufferGeometry();
+      for (const [name, A] of [['position', B.pos], ['normal', B.nor], ['color', B.col]]) {
+        const a = new Float32Array(ids.length * 9); ids.forEach((t, j) => { for (let q = 0; q < 9; q++) a[j * 9 + q] = A[t * 9 + q]; }); g.setAttribute(name, new THREE.BufferAttribute(a, 3));
+      }
+      const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; grp.add(m);
+    }
   }
   // groups emptied by the merge are dropped
   const empty = []; grp.traverse(o => { if (o !== grp && o.isGroup && !o.children.length) empty.push(o); }); empty.forEach(o => o.parent && o.parent.remove(o));
@@ -17014,7 +17031,8 @@ function frame(now) {
     // a cart, a car, the ball. Standing over the ball with nothing walking about, it is not redrawn at all (the flag's shadow comes from a
     // still copy of the cloth, SHADOW_ONLY, so the waving flag never needs it)
     const T = W.shT || (W.shT = { p: new THREE.Vector3(1e9, 0, 0), t: 0, e: 0, sig: NaN }), ex = W.sun.shadow.camera.right;
-    if (G.camLook.distanceToSquared(T.p) > .04 || T.e !== ex) { T.p.copy(G.camLook); T.e = ex; T.t = now; T.sig = shadowSig(); W.ren.shadowMap.needsUpdate = true; }
+    const mv = G.state === 'intro' ? 36 : .04;   // (the flyover's box is 600 m wide and the ball lies still: every 6 m is enough there)
+    if (G.camLook.distanceToSquared(T.p) > mv || T.e !== ex) { T.p.copy(G.camLook); T.e = ex; T.t = now; T.sig = shadowSig(); W.ren.shadowMap.needsUpdate = true; }
     else if (now - T.t > 100) { const sg = shadowSig(); T.t = now; if (sg !== T.sig) { T.sig = sg; W.ren.shadowMap.needsUpdate = true; } }
   }
   const tt = now / 1000;
