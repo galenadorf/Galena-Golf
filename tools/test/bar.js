@@ -12,7 +12,7 @@ const { open } = require('./browser'), path = require('path');
   await p.waitForTimeout(300); await shot('door');
   await p.tap('#btnBar'); await p.waitForTimeout(1500);
   const q = f => p.evaluate(f); await shot('portrait');
-  check('open and greeted', await q(() => !!BAR.h && !$('bar').shadowRoot.querySelector('.tag').hidden && $('bar').shadowRoot.querySelector('p').textContent.length > 10));
+  check('open and greeted', await q(() => !!BAR.h && !$('bar').shadowRoot.querySelector('.tag.me').hidden && $('bar').shadowRoot.querySelector('p').textContent.length > 10));
   const btn = async (sel, n = 0) => p.locator('#bar ' + sel).nth(n).tap();
   await btn('.row button'); await p.waitForTimeout(300); await shot('menu'); await btn('.grid button', 1); await p.waitForTimeout(400); await shot('beer');
   await btn('.row button', 1); await p.waitForTimeout(200); await shot('cheers');
@@ -41,17 +41,18 @@ const { open } = require('./browser'), path = require('path');
   // who works: Rachel alone for up to 3 people, Debra too from the 4th, and off again
   const staff = await q(async () => {
     const el = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;z-index:13'; document.body.appendChild(el);
-    let n = 1, fn = null, off = false; const room = { list: () => Array(n).fill({}), subscribe: f => { fn = f; return () => { off = true; }; } };
+    let n = 1, fn = null, off = false; const room = { me: 'p0', list: () => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, pid: 'P' + i, name: 'P' + i, seat: 7 - i, plate: '', since: i })), update() {}, send() {}, onEvent: () => () => {},
+      subscribe: f => { fn = f; return () => { off = true; }; } };
     const h = GalenaBar.mount(el, { assetBase: 'bar/', context: { where: 'test' }, room, order: async () => ({ ok: true }) }), sh = el.shadowRoot, res = [];
     await new Promise(z => setTimeout(z, 700));
     const cv = sh.querySelector('canvas'), k = cv.width / 272;   // (her burgundy shirt, where Debra stands)
     const debra = () => { const d = cv.getContext('2d').getImageData(80 * k, 185 * k, 16 * k, 12 * k).data; let c = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 60 && d[i] < 150 && d[i + 1] < 45 && d[i + 2] > 15 && d[i + 2] < 70 && d[i + 2] > d[i + 1]) c++; return c / (d.length / 4) > .3; };
     for (n of [1, 3, 4, 7, 3]) {
       fn(); await new Promise(z => setTimeout(z, 250)); const who = new Set(); for (let i = 0; i < 24; i++) { sh.querySelectorAll('.row button')[1].click(); who.add(sh.querySelector('.say b').textContent); }
-      await new Promise(z => setTimeout(z, 250)); res.push([n, debra(), who.has('Debra'), who.has('Rachel')]);
+      await new Promise(z => setTimeout(z, 250)); res.push([n, n > 4 ? 'behind friends' : debra(), who.has('Debra'), who.has('Rachel')]);
     }
     h.unmount(); el.remove(); return [res, off];
   });
-  check('Rachel alone to 3, Debra from 4', JSON.stringify(staff) === JSON.stringify([[[1, false, false, true], [3, false, false, true], [4, true, true, true], [7, true, true, true], [3, false, false, true]], true]), staff);
+  check('Rachel alone to 3, Debra from 4', JSON.stringify(staff) === JSON.stringify([[[1, false, false, true], [3, false, false, true], [4, true, true, true], [7, 'behind friends', true, true], [3, false, false, true]], true]), staff);
   check('page errors', !errors.length, errors.slice(0, 5)); await browser.close(); process.exit(bad ? 1 : 0);
 })();

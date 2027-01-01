@@ -15441,23 +15441,25 @@ async function pidRounds(force) {
 /* ===== THE BAR (admin only, first test version) ===== */
 // Woodbine's bar: a pixel-art scene of its own (bar/bar.js, pictures in bar/img, made by tools/bar/build_art.py), loaded the first time it is opened from the
 // title screen. It knows nothing of the game: everything it needs comes through the host object below. The golf scene is not drawn while it is open (sceneStill).
-const BAR = { h: null, ld: false };
+const BAR = { h: null, net: null, ld: false };
 function barDoor() { $('barDoor').hidden = !isAdmin(); }
 function barClose() {
   if (!BAR.h) return;
-  const h = BAR.h; BAR.h = null; h.unmount(); const el = $('bar'); if (el) el.remove();
+  const h = BAR.h; BAR.h = null; h.unmount(); if (BAR.net) { BAR.net.stop(); BAR.net = null; } const el = $('bar'); if (el) el.remove();
   W.stillDrawn = false; stillWake(); SFX.blip();
 }
 async function barOpen() {
   if (!isAdmin() || BAR.h || BAR.ld) return;
   BAR.ld = true;
-  try { if (!window.GalenaBar) await loadScript('bar/bar.js'); } catch (e) { console.warn(e); } finally { BAR.ld = false; }
+  try { if (!window.GalenaBar) await Promise.all([loadScript('bar/bar.js'), loadScript('bar/net.js')]); } catch (e) { console.warn(e); } finally { BAR.ld = false; }
   if (!window.GalenaBar || !$('title').classList.contains('on')) return;
   const el = document.createElement('div'), tab = {}; el.id = 'bar'; document.body.appendChild(el);
   const num = v => parseFloat(v) || 0, rows = () => Object.keys(tab).map(itemId => ({ itemId, count: tab[itemId] }));
   const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;padding:var(--st) var(--sr) var(--sb) var(--sl)'; el.appendChild(probe);
   const safe = () => { const c = getComputedStyle(probe); return { top: num(c.paddingTop), right: num(c.paddingRight), bottom: num(c.paddingBottom), left: num(c.paddingLeft) }; };
+  BAR.net = window.barNet();   // (who else is there, and the chat: bar/net.js)
   BAR.h = window.GalenaBar.mount(el, {
+    room: BAR.net.room, chat: BAR.net.chat,
     assetBase: 'bar/', assetQuery: '?v=' + BUILD, context: { where: 'test', courseName: 'Woodbine' }, player: { id: PID.reg.pid, name: PID.reg.name }, safe,
     load: () => lsGet('ssg-bar', null), save: o => lsSet('ssg-bar', o), exit: barClose, tab: rows,
     order: async id => { tab[id] = (tab[id] || 0) + 1; return { ok: true, error: '', roll: null, outcome: null, tab: rows() }; }   // (the dice come later)
