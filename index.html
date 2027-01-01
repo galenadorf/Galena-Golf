@@ -15453,7 +15453,7 @@ const BAR = { h: null, net: null, ld: false };
 // PALS Rules on when it was rolled }, saved with the round the moment it is rolled, so closing the game never earns another. 4-5 good, 2-3 bad, on holes 10-12: the
 // Choker changes every full swing's carry by BAR_DIST, the beer the strike dot's wobble by BAR_WOB (never a putt's). 6 is one more mulligan on the back nine and 1
 // one fewer; with PALS Rules off there are none, and they are the good or bad effect for six holes instead. The round is posted with its rolls (`bar`).
-const BAR_DIST = .03, BAR_WOB = .25, BAR_ITEMS = ['hot_dog', 'beer'], BAR_ICON = { hot_dog: '🌭', beer: '🍺' };
+const BAR_DIST = .05, BAR_WOB = .25, BAR_ITEMS = ['hot_dog', 'beer'], BAR_ICON = { hot_dog: '🌭', beer: '🍺' };
 const barOn = () => !!(G.bar && !G.practice && !G.pg);   // (quitToMain clears G.bar)
 const barSpan = v => (v === 1 || v === 6 ? (G.bar.p ? 0 : 6) : 3);   // how many holes from the 10th its effect lasts
 function barSign(id, h = G.hole) { const v = barOn() && G.bar[id]; return v && h >= 9 && h < 9 + barSpan(v) ? (v > 3 ? 1 : -1) : 0; }
@@ -15471,7 +15471,7 @@ function barClubs(want = barSign('hot_dog')) {
   clubTables(); G.carryKey = ''; G.rt = null;
 }
 function barOutcome(id, v, p) {
-  const big = v === 1 || v === 6, good = v > 3, dog = id === 'hot_dog', on = big ? 'holes 10 to 15' : 'holes 10, 11 and 12', pct = dog ? BAR_DIST * 100 : BAR_WOB * 100;
+  const big = v === 1 || v === 6, good = v > 3, dog = id === 'hot_dog', on = big ? 'holes 10 to 15' : 'holes 10, 11 and 12', pct = Math.round((dog ? BAR_DIST : BAR_WOB) * 100);
   const title = v === 6 ? 'Jackpot!' : v === 1 ? 'Disaster!' : dog ? (good ? 'Fueled up!' : 'Gut bomb!') : good ? 'Loosened up!' : 'One too many!';
   const text = big && p ? (good ? 'One extra mulligan on the back nine.' : 'One less mulligan on the back nine.')
     : dog ? `${pct}% ${good ? 'more' : 'less'} distance on ${on}.` : `Strike dot ${pct}% ${good ? 'steadier' : 'wobblier'} on ${on}.`;
@@ -15482,7 +15482,7 @@ function barTag() {
   const t = []; if (barOn() && G.hole >= 9) {
     for (const id of BAR_ITEMS) {
       const s = barSign(id), left = s ? 9 + barSpan(G.bar[id]) - G.hole : 0;
-      if (s) t.push(`${BAR_ICON[id]} ${id === 'beer' ? (s > 0 ? 'Steadier' : 'Wobblier') : (s > 0 ? '+' : '-') + BAR_DIST * 100 + '% distance'} · ${left > 1 ? left + ' holes' : 'this hole'}`);
+      if (s) t.push(`${BAR_ICON[id]} ${id === 'beer' ? (s > 0 ? 'Steadier' : 'Wobblier') : (s > 0 ? '+' : '-') + Math.round(BAR_DIST * 100) + '% distance'} · ${left > 1 ? left + ' holes' : 'this hole'}`);
     }
     const m = barMulls(), ic = BAR_ITEMS.filter(id => G.bar[id] === (m > 0 ? 6 : 1)).map(id => BAR_ICON[id]).join('');
     if (m > 0 && pals() && G.mull[1] < mullMax(1)) t.push(`${ic} ${mullMax(1) - G.mull[1]} mulligan${mullMax(1) - G.mull[1] > 1 ? 's' : ''} left`); else if (m < 0 && pals()) t.push(`${ic} No mulligan`);

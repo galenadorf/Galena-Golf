@@ -15,7 +15,7 @@ const { open } = require('./browser'), fs = require('fs'), path = require('path'
   await q(() => { PID.reg = { pid: 'P001', name: 'Test', admin: true }; window.turn(); }); await wait(300); await shot('card');
   check('hole 9 offers the bar', await q(() => $('dStop').style.display === '' && $('dNext').textContent === 'On to 10'));
   await p.locator('#dStop').tap(); await wait(1500); check('in the bar, exit to the 10th', await q(() => $('bar').shadowRoot.querySelector('.exit').textContent) === 'To the 10th tee');
-  await tap('.row button'); check('it is called the Choker', await q(() => $('bar').shadowRoot.querySelector('.grid button').textContent) === 'Choker'); await shot('menu');
+  await tap('.row button'); check('the menu', await q(() => [...$('bar').shadowRoot.querySelectorAll('.grid button')].map(b => b.textContent).join()) === 'Choker,Beer,Whiskey,Soda,Pretzel'); check('it is called the Choker', await q(() => $('bar').shadowRoot.querySelector('.grid button').textContent) === 'Choker'); await shot('menu');
   await tap('.grid button'); await wait(200); await shot('ask'); check('a warning first, no roll yet', await q(() => !$('bar').shadowRoot.querySelector('.ask').hidden && !G.bar));
   await tap('.ask button'); check('never mind', await q(() => $('bar').shadowRoot.querySelector('.ask').hidden && !G.bar));
   await tap('.row button'); await tap('.grid button'); await q(() => { window.next = 5; }); await tap('.ask button', 1); await wait(500); await shot('rolling');
@@ -23,12 +23,12 @@ const { open } = require('./browser'), fs = require('fs'), path = require('path'
   await tap('.row button'); await tap('.grid button'); await wait(200); check('one Choker a round', await q(() => G.bar.hot_dog === 5 && $('bar').shadowRoot.querySelector('.ask').hidden));
   await q(() => { window.next = 2; }); await tap('.row button'); await tap('.grid button', 1); await tap('.ask button', 1); await wait(2100); await shot('bad'); check('bad beer told', /One too many/.test(await q(() => window.say())), await q(() => window.say()));
   await tap('.exit'); await wait(1500); check('on the 10th tee, bar gone', await q(() => G.hole === 9 && !BAR.h && !$('done').classList.contains('on')));
-  check('3 % longer', await q(() => near(full(), c0, 1.03)), await q(() => [c0[0], CLUBS[0].carry].map(v => +v.toFixed(2)))); check('dot wobblier', await q(() => barSign('beer')) === -1);
-  await q(() => { beginHole(); G.snapCam = true; }); await wait(2500); await shot('tag'); check('the tag', /\+3% distance · 3 holes[^]*Wobblier · 3 holes/.test(await q(() => $('barTag').textContent)), await q(() => $('barTag').innerText));
+  check('5 % longer', await q(() => near(full(), c0, 1.05)), await q(() => [c0[0], CLUBS[0].carry].map(v => +v.toFixed(2)))); check('dot wobblier', await q(() => barSign('beer')) === -1);
+  await q(() => { beginHole(); G.snapCam = true; }); await wait(2500); await shot('tag'); check('the tag', /\+5% distance · 3 holes[^]*Wobblier · 3 holes/.test(await q(() => $('barTag').textContent)), await q(() => $('barTag').innerText));
   // the real flight, not only the table: the same pure swing with and without
-  const fly = await q(() => { const f = () => { const L = computeLaunch(0, { p: 1, Tb: .45, Td: .15 }, { h: 0, v: 0 }, S.TEE, 0, 1, true); return flatCarry(L.ballSpeed, L.launch, L.spin); }; const a = f(); barClubs(0); const b = f(); barClubs(); return a / b; }); check('the ball flies 3 % farther', Math.abs(fly - 1.03) < .002, fly);
+  const fly = await q(() => { const f = () => { const L = computeLaunch(0, { p: 1, Tb: .45, Td: .15 }, { h: 0, v: 0 }, S.TEE, 0, 1, true); return flatCarry(L.ballSpeed, L.launch, L.spin); }; const a = f(); barClubs(0); const b = f(); barClubs(); return a / b; }); check('the ball flies 5 % farther', Math.abs(fly - 1.05) < .002, fly);
   await q(() => { quitToMain(true); }); check('quit: clubs back to normal', await q(() => near(full(), c0, 1) && $('barTag').hidden)); await q(() => { titleOff(); resumeRound('woodbine'); });
-  check('resumed: same rolls', await q(() => G.hole === 9 && G.bar.hot_dog === 5 && G.bar.beer === 2 && near(full(), c0, 1.03)));
+  check('resumed: same rolls', await q(() => G.hole === 9 && G.bar.hot_dog === 5 && G.bar.beer === 2 && near(full(), c0, 1.05)));
   const holes = await q(() => { const r = []; for (let h = 9; h < 18; h++) { G.hole = h; barClubs(); r.push([barSign('hot_dog'), barSign('beer'), near(full(), c0, 1)]); } return r; });
   check('holes 10 to 12 only', holes.every((r, i) => JSON.stringify(r) === JSON.stringify(i < 3 ? [1, -1, false] : [0, 0, true])), holes);
   const mull = await q(() => { const t = (a, b, pp) => { G.bar = { p: pp }; if (a) G.bar.hot_dog = a; if (b) G.bar.beer = b; let n = 0; for (let h = 9; h < 18; h++) { G.hole = h; n += Math.abs(barSign('hot_dog')) + Math.abs(barSign('beer')); } return [mullMax(0), mullMax(1), n]; };

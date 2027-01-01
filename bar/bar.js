@@ -7,11 +7,11 @@
   /* ---------- tables: what there is. Ids are for good (they will be saved and sent). ---------- */
   const W = 272, H = 589;   // the room's own pixels
   // icon: the column in icons.webp and small.webp; pose: the bartender's while making it; dice: the game rolls for it
-  // (at the turn for real, in the admin's test for show). The Choker is the hot dog: its id stays hot_dog
+  // (at the turn for real, in the admin's test for show). The Choker is the hot dog: its id stays hot_dog. Off the menu for now, its
+  // pictures kept: { id: 'burger', name: 'Burger', kind: 'food', icon: 2, pose: 'chat' }
   const MENU = [
     { id: 'hot_dog', name: 'Choker', kind: 'food', icon: 0, pose: 'chat', dice: true },
     { id: 'beer', name: 'Beer', kind: 'drink', icon: 1, pose: 'serve', dice: true },
-    { id: 'burger', name: 'Burger', kind: 'food', icon: 2, pose: 'chat' },
     { id: 'whiskey', name: 'Whiskey', kind: 'drink', icon: 3, pose: 'pour' },
     { id: 'soda', name: 'Soda', kind: 'drink', icon: 4, pose: 'reach' },
     { id: 'pretzel', name: 'Pretzel', kind: 'food', icon: 5, pose: 'chat' }
