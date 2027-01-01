@@ -6,10 +6,11 @@
 
   /* ---------- tables: what there is. Ids are for good (they will be saved and sent). ---------- */
   const W = 272, H = 589;   // the room's own pixels
-  // icon: the column in icons.webp and small.webp; pose: the bartender's while making it
+  // icon: the column in icons.webp and small.webp; pose: the bartender's while making it; dice: the game rolls for it
+  // (at the turn for real, in the admin's test for show). The Choker is the hot dog: its id stays hot_dog
   const MENU = [
-    { id: 'hot_dog', name: 'Hot dog', kind: 'food', icon: 0, pose: 'chat' },
-    { id: 'beer', name: 'Beer', kind: 'drink', icon: 1, pose: 'serve' },
+    { id: 'hot_dog', name: 'Choker', kind: 'food', icon: 0, pose: 'chat', dice: true },
+    { id: 'beer', name: 'Beer', kind: 'drink', icon: 1, pose: 'serve', dice: true },
     { id: 'burger', name: 'Burger', kind: 'food', icon: 2, pose: 'chat' },
     { id: 'whiskey', name: 'Whiskey', kind: 'drink', icon: 3, pose: 'pour' },
     { id: 'soda', name: 'Soda', kind: 'drink', icon: 4, pose: 'reach' },
@@ -42,6 +43,18 @@
     { npc: 'rachel', when: 'cheers', face: 'happy', text: 'Cheers! May your next one find the short grass!' },
     { npc: 'rachel', when: 'cheers', face: 'laugh', text: 'Cheers! To the ones that stayed in bounds!' },
     { npc: 'debra', when: 'cheers', face: 'chat', text: 'Cheers. To your scorecard, may it rest in peace.' },
+    { npc: 'rachel', when: 'good', face: 'laugh', text: 'Look at you! I knew it. I had my fingers crossed and everything.' },
+    { npc: 'rachel', when: 'good', face: 'happy', text: 'Ooh, that is a good one! Go show that tenth tee who is boss.' },
+    { npc: 'rachel', when: 'good', face: 'wink', text: 'See? I gave you the lucky one.' },
+    { npc: 'debra', when: 'good', face: 'eyeroll', text: 'Great. Now you have no excuses.' },
+    { npc: 'debra', when: 'good', face: 'grump', text: 'Even a blind squirrel finds a fairway.' },
+    { npc: 'rachel', when: 'bad', face: 'shock', text: 'Oh no. Oh, honey. Maybe walk it off?' },
+    { npc: 'rachel', when: 'bad', face: 'think', text: 'That one had been sitting there a while. I should have said something.' },
+    { npc: 'rachel', when: 'bad', face: 'calm', text: 'Well, it builds character. You are about to have so much character.' },
+    { npc: 'debra', when: 'bad', face: 'laugh', text: 'Ha! Made my whole shift.' },
+    { npc: 'debra', when: 'bad', face: 'happy', text: 'Restroom is on 14. Good luck getting there.' },
+    { npc: 'rachel', when: 'limit', face: 'calm', text: 'One of those per round, hon. House rule.' },
+    { npc: 'debra', when: 'limit', face: 'grump', text: 'You had yours. Live with it.' },
     { npc: 'rachel', when: 'chat', face: 'think', text: 'You know what I love about your swing? There is just so much of it.' },
     { npc: 'rachel', when: 'chat', face: 'calm', text: 'Somebody left a 7 iron in the restroom again. I do not ask.' },
     { npc: 'rachel', when: 'chat', face: 'happy', text: 'You look like somebody who is about to par something.' },
@@ -52,14 +65,15 @@
     { npc: 'debra', when: 'chat', face: 'think', text: 'You ever think about bowling? It has gutters. You would feel at home.' },
     { npc: 'debra', when: 'chat', face: 'happy', text: 'I like you. You make everybody else feel good about their game.' }
   ];
-  const TEXT = { test: 'Leave (test)', before: 'Leave', after: 'Leave', turn: 'To the 10th tee', menu: 'Menu', cheers: 'Cheers', tab: 'Your tab', none: 'Nothing on your tab yet.',
+  const TEXT = { roll: 'Roll it', never: 'Never mind', gamble: 'This one is a gamble. It could help your back nine, or wreck it.', show: 'Test roll: it will not touch any round.', rolling: 'Rolling...',
+    test: 'Leave (test)', before: 'Leave', after: 'Leave', turn: 'To the 10th tee', menu: 'Menu', cheers: 'Cheers', tab: 'Your tab', none: 'Nothing on your tab yet.',
     chat: 'Chat', send: 'Send', say: 'Say something', pub: 'Chat is public', off: 'No connection. Trying again...', quiet: 'Nobody has said anything yet.',
     unsent: 'Not sent. Try again in a moment.', muted: 'You have been muted.', del: 'Delete', mute: 'Mute', unmute: 'Unmute', more: 'more standing', close: 'Close',
     hint: 'Tap a stool to move, a bartender to talk, or your food to finish it.',
     fail: 'The bar is closed for a moment. Try again later.', sorry: 'The kitchen lost that one. Try again.' };
   const QUICK = ['Cheers!', 'Nice shot', 'Next round?', '🍺', '🌭', '⛳', '😂'];
   const SHIRTS = ['#6f8fb8', '#a8574f', '#5f9a68', '#b08a3c', '#8a6fb0', '#4f9a9a', '#b06f92', '#8f8f8f'];   // whoever has no likeness yet: a shirt by player
-  const FILES = ['room', 'front', 'stools', 'bartenders', 'faces', 'icons', 'small', 'guest'];
+  const FILES = ['room', 'front', 'stools', 'bartenders', 'faces', 'icons', 'small', 'guest', 'dice'];
 
   const CSS = `
     :host{all:initial}
@@ -110,6 +124,9 @@
     .tabl{margin:12px 2px;font:400 15px/1.5 "Courier Prime",monospace;color:#f3dfbd}
     .tabl b{display:block;font:600 14px Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#f2b632}
     .panel>button{width:100%}
+    .ask{text-align:center}.ask i{display:block;width:96px;height:80px;margin:0 auto 6px;image-rendering:pixelated}.ask b{font:600 20px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#f2b632}
+    .ask p{margin:6px 0 14px;font-size:16px}
+    .say .out{display:block;margin:0 0 6px;padding-bottom:6px;border-bottom:2px solid #4a2c1b;font-size:15px}.out.good strong{color:#8fd06a}.out.bad strong{color:#ff8a6b}
   `;
 
   function mount(root, host) {
@@ -119,7 +136,7 @@
     const url = n => host.assetBase + 'img/' + n + '.webp' + (host.assetQuery || '');
     const saved = (host.load && host.load()) || {}, img = {};
     const st = {
-      dead: false, paused: false, ready: false, seat: SEATS[saved.seat] ? saved.seat : 5, plate: null, lifts: new Map(), bubs: new Map(), unread: 0, sat: new Map(), busy: false, orders: 0,
+      dead: false, paused: false, ready: false, seat: SEATS[saved.seat] ? saved.seat : 5, plate: null, lifts: new Map(), bubs: new Map(), rolls: new Map(), unread: 0, sat: new Map(), busy: false, orders: 0,
       pose: STAFF.map((s, i) => ({ p: 'idle', i: i * 3, until: 0 })), used: {}
     };
 
@@ -143,7 +160,10 @@
     talk.hidden = true; talk.setAttribute('role', 'dialog'); talk.setAttribute('aria-label', TEXT.chat); log.setAttribute('aria-live', 'polite');
     Object.assign(inp, { maxLength: 200, placeholder: TEXT.say, autocomplete: 'off', enterKeyHint: 'send' }); inp.setAttribute('aria-label', TEXT.say); bSend.type = 'submit';
     top.append(el('b', '', TEXT.chat), note, cShut); write.append(inp, bSend); talk.append(top, log, quick, write);
-    scene.append(cv, over); all.append(scene, dock, exit, panel, talk); sh.replaceChildren(style, all);
+    // the dice: a warning first, never the odds
+    const ask = el('div', 'panel ask'), aPic = el('i'), aName = el('b'), aText = el('p'), aRow = el('div', 'row'), bRoll = el('button', '', TEXT.roll), bNever = el('button', '', TEXT.never);
+    ask.hidden = true; ask.setAttribute('role', 'alertdialog'); ask.setAttribute('aria-label', TEXT.gamble); aRow.append(bNever, bRoll); ask.append(aPic, aName, aText, aRow);
+    scene.append(cv, over); all.append(scene, dock, exit, panel, talk, ask); sh.replaceChildren(style, all);
     who.textContent = 'The bar'; line.textContent = '...'; bMenu.disabled = bCheers.disabled = true;
     const low = document.createElement('canvas'); low.width = W; low.height = H;   // the room at its own size, scaled up whole
 
@@ -181,9 +201,15 @@
         c.drawImage(guest(p), q[0] - 18, q[1] - 46 - up); if (up) c.drawImage(img.small, m.icon * 22, 0, 22, 18, q[0] + (k > 6 ? -34 : 12), q[1] - 52, 22, 18);
         const t = el('div', p.id === ME ? 'tag me' : 'tag', p.name); place(t, q[0], q[1] + (k % 2 ? 9 : 22), 30); names.push(t);
       }
-      for (const k of order_) { const p = st.sat.get(k), b = st.bubs.get(p.id); if (b) { const e = b.el = el('div', 'bub', b.text); place(e, SEATS[k][0], SEATS[k][1] - 50, 92); names.push(e); } }
+      for (const k of order_) { const p = st.sat.get(k), b = st.bubs.get(p.id); if (b) { const e = b.el = el('div', 'bub', b.text); place(e, SEATS[k][0], SEATS[k][1] - (st.rolls.has(p.id) ? 82 : 50), 92); names.push(e); } }
       if (st.over) { const e = el('div', 'more', `+${st.over} ${TEXT.more}`); e.style.top = (325 - oy) * scale + 'px'; names.push(e); }
       c.drawImage(img.stools, 0, 205);
+      // a die over the head of whoever rolled: tumbling, then the game's number
+      for (const k of order_) {
+        const q = st.rolls.get(st.sat.get(k).id); if (!q) continue;
+        const spin = performance.now() < q.land; if (spin) q.face = (q.face + 1 + (Math.random() * 4 | 0)) % 6;
+        c.drawImage(img.dice, (spin ? q.face : q.v - 1) * 28, 0, 28, 28, Math.max(0, Math.min(W - 28, SEATS[k][0] - 14)), SEATS[k][1] - 77 - (spin ? q.face : 0), 28, 28);
+      }
       const d = cv.getContext('2d'); d.imageSmoothingEnabled = false; d.drawImage(low, 0, 0, cv.width, cv.height);
       over.replaceChildren(...names);
       // bubbles side by side would cover each other: the newest hangs lowest, older ones move up clear of it
@@ -206,7 +232,7 @@
       const k = Math.max(1, Math.min(6, Math.ceil(scale * (window.devicePixelRatio || 1))));
       if (cv.width !== W * k) { cv.width = W * k; cv.height = H * k; }
       Object.assign(cv.style, { width: W * scale + 'px', height: H * scale + 'px', left: -ox * scale + 'px', top: -oy * scale + 'px' });
-      dock.style.bottom = panel.style.bottom = 12 + sf.bottom + 'px'; st.sf = sf; lift(); panel.style.maxHeight = vh - sf.top - sf.bottom - 24 + 'px'; exit.style.top = sf.top + 10 + 'px';
+      dock.style.bottom = panel.style.bottom = ask.style.bottom = 12 + sf.bottom + 'px'; st.sf = sf; lift(); panel.style.maxHeight = vh - sf.top - sf.bottom - 24 + 'px'; exit.style.top = sf.top + 10 + 'px';
       redraw();
     }
 
@@ -220,7 +246,7 @@
 
     /* ---------- what happens ---------- */
     function speak(when, npc) {
-      const h = words.querySelector('small'); if (h) h.remove();   // (the hint goes with the first thing said after the greeting)
+      for (const h of words.querySelectorAll('small, .out')) h.remove();   // (the hint goes with the first thing said after the greeting)
       const all_ = LINES.filter(l => l.when === when && (npc ? l.npc === npc : working(STAFF.find(q => q.id === l.npc)))), used = st.used[when + (npc || '')] || (st.used[when + (npc || '')] = []);
       let pool = all_.filter(l => !used.includes(l)); if (!pool.length) { used.length = 0; pool = all_; }
       const l = pool[Math.random() * pool.length | 0]; if (!l) return null;
@@ -234,10 +260,14 @@
     // the one timer: to whichever comes first, a bartender's next move or a glass coming down
     function wait() {
       clearTimeout(timer); timer = 0; if (st.dead || st.paused || !st.ready || document.hidden) return;
-      const next = Math.min(...st.pose.filter((q, i) => working(STAFF[i])).map(q => q.until), ...st.lifts.values(), ...[...st.bubs.values()].map(b => b.until));
+      const next = Math.min(...st.pose.filter((q, i) => working(STAFF[i])).map(q => q.until), ...st.lifts.values(), ...[...st.bubs.values()].map(b => b.until),
+        ...[...st.rolls.values()].map(q => (q.land > performance.now() ? performance.now() + 90 : q.until)));
       timer = setTimeout(() => {
         const now = performance.now() + 20;
         for (const [k, t] of st.lifts) if (t <= now) { st.lifts.delete(k); redraw(); }
+        for (const [k, q] of st.rolls) {
+          if (q.until <= now) { st.rolls.delete(k); redraw(); } else if (!q.down) { redraw(); if (q.land <= now) { q.down = true; q.land = 0; if (q.then) q.then(); } }
+        }
         for (const [k, b] of st.bubs) if (b.until <= now) { st.bubs.delete(k); redraw(); }
         for (const q of st.pose) {
           if (q.until > now) continue;
@@ -253,13 +283,32 @@
       for (const q of t) { const m = MENU.find(x => x.id === q.itemId); if (m) tabl.append(el('div', '', `${q.count} x ${m.name}`)); }
     }
     function open() { showTab(); panel.hidden = false; }
-    function back() { if (!talk.hidden) { inp.blur(); talk.hidden = true; dock.hidden = false; return true; } if (panel.hidden) return false; panel.hidden = true; return true; }
+    function back() {
+      if (!ask.hidden) { ask.hidden = true; return true; }
+      if (!talk.hidden) { inp.blur(); talk.hidden = true; dock.hidden = false; return true; }
+      if (panel.hidden) return false; panel.hidden = true; return true;
+    }
+    const gamble = m => m.dice && (where === 'turn' || where === 'test');
+    function dare(m) {
+      aPic.style.cssText = `background:url("${url('icons')}") ${-96 * m.icon}px 0/576px 80px no-repeat`; aName.textContent = m.name; aText.textContent = TEXT.gamble + (where === 'test' ? ' ' + TEXT.show : '');
+      bRoll.onclick = () => { ask.hidden = true; order(m); }; panel.hidden = true; ask.hidden = false;
+    }
+    function toss(id, v, then) { const n = performance.now(); st.rolls.set(id, { v, face: v - 1, land: n + (calm ? 1 : 1400), until: n + 9000, down: false, then }); redraw(); wait(); }
     async function order(m) {
       if (st.busy) return; st.busy = true; for (const b of grid.children) b.disabled = true;
       let r = null; try { r = await host.order(m.id); } catch (e) { r = null; }
       if (st.dead) return;
       st.busy = false; for (const b of grid.children) b.disabled = false;
-      back(); if (!r || !r.ok) { who.textContent = TEXT.menu; line.textContent = TEXT.sorry; return; }
+      back(); if (r && r.error === 'limit') { speak('limit'); return; }
+      if (!r || !r.ok) { who.textContent = TEXT.menu; line.textContent = TEXT.sorry; return; }
+      if (r.roll) {   // (the game rolled and has already kept it: this only shows it)
+        st.orders++; st.plate = m; seating(); const i = speak('order'); who.textContent = m.name; line.textContent = TEXT.rolling; if (i != null) pose(i, m.pose, 1400);
+        if (host.room) host.room.send(`roll:${m.id}:${r.roll.value}`);
+        toss(ME, r.roll.value, () => {
+          const o = r.outcome, k = speak(o.good ? 'good' : 'bad'), e = el('span', 'out ' + (o.good ? 'good' : 'bad')); e.append(el('strong', '', o.title), ' ' + o.text); words.prepend(e); if (k != null) pose(k, 'chat', 3500);
+        });
+        return;
+      }
       const i = speak(++st.orders > 3 && st.orders % 2 === 0 ? 'many' : 'order'); if (i != null) pose(i, m.pose, 3500);
       st.plate = m; seating(); redraw();
     }
@@ -317,13 +366,15 @@
     }
     for (const m of MENU) {
       const b = el('button'), i = el('i'); i.style.cssText = `background-image:url("${url('icons')}");background-size:576px 80px;background-position:${-96 * m.icon}px 0`;
-      b.append(i, m.name); b.onclick = () => order(m); grid.append(b);
+      b.append(i, m.name); b.onclick = () => (gamble(m) && !(host.had && host.had(m.id)) ? dare(m) : order(m)); grid.append(b);
     }
-    bMenu.onclick = open; bCheers.onclick = cheers; shut.onclick = back; exit.onclick = () => host.exit(); scene.onclick = tap;
+    bMenu.onclick = open; bCheers.onclick = cheers; shut.onclick = bNever.onclick = back; exit.onclick = () => host.exit(); scene.onclick = tap;
     const vis = () => { if (!document.hidden) { redraw(); wait(); } else { clearTimeout(timer); timer = 0; } };
     // people come and go: with the fourth the second bartender comes in, and she goes again after
     const crowd = () => { const n = people(); if (!st.ready) return; seating(); redraw(); if (n !== st.people) { st.people = n; wait(); } };
-    const undo = []; if (host.room) undo.push(host.room.subscribe(crowd), host.room.onEvent(e => { if (e.type === 'cheers') raise(e.from); }));
+    const undo = []; if (host.room) undo.push(host.room.subscribe(crowd), host.room.onEvent(e => { if (e.type === 'cheers') raise(e.from);
+      const q = /^roll:(\w+):([1-6])$/.exec(e.type), m = q && item(q[1]); if (m && m.dice) toss(e.from, +q[2], () => { st.bubs.set(e.from, { text: `${m.name}: rolled a ${q[2]}!`, until: performance.now() + 7500 }); });
+    }));
     if (host.chat) undo.push(host.chat.subscribe(chatFill), host.chat.onStatus(() => chatNote()));
     const vv = window.visualViewport; if (vv) { vv.addEventListener('resize', lift); vv.addEventListener('scroll', lift); undo.push(() => { vv.removeEventListener('resize', lift); vv.removeEventListener('scroll', lift); }); }
     // (watches its own size: an iPhone's resize event comes before the turned page has its new size)

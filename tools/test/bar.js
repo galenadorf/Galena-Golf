@@ -14,7 +14,7 @@ const { open } = require('./browser'), path = require('path');
   const q = f => p.evaluate(f); await shot('portrait');
   check('open and greeted', await q(() => !!BAR.h && !$('bar').shadowRoot.querySelector('.tag.me').hidden && $('bar').shadowRoot.querySelector('p').textContent.length > 10));
   const btn = async (sel, n = 0) => p.locator('#bar ' + sel).nth(n).tap();
-  await btn('.row button'); await p.waitForTimeout(300); await shot('menu'); await btn('.grid button', 1); await p.waitForTimeout(400); await shot('beer');
+  await btn('.row button'); await p.waitForTimeout(300); await shot('menu'); await btn('.grid button', 1); await btn('.ask button', 1); await p.waitForTimeout(2200); await shot('beer');
   await btn('.row button', 1); await p.waitForTimeout(200); await shot('cheers');
   await btn('.row button'); check('tab counts', /1 x Beer/.test(await q(() => $('bar').shadowRoot.querySelector('.tabl').textContent)));
   await btn('.panel > button'); await p.touchscreen.tap(128, 400); check('stool moved and kept', (await q(() => lsGet('ssg-bar', {}).seat)) === 2, await q(() => lsGet('ssg-bar', {}).seat));

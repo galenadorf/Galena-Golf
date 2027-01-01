@@ -197,7 +197,7 @@ Ambient
     with the "EAGLE!" effect, twice (the second lower and later) with "ALBATROSS!". Follows the Sound setting; until the file has loaded a plain falling tone plays instead.
   - Rainbow jingle (synthesised): a rising run of bell tones ending in a held sparkle, about 2 s. Plays once each time a rainbow appears, only once it
     is well faded in and only while the camera is facing it (it sits low in the east).
-  - Heard, not seen: one of 19 recordings (sounds/fart1-19.mp3, picked at random). At least once per round: the round is dealt one of its 18 holes where it is
+  - Heard, not seen: one of 19 recordings (sounds/fart1-19.mp3, picked at random). (Woodbine: a bad Choker roll at the bar adds one on the first swing of holes 10-12.) At least once per round: the round is dealt one of its 18 holes where it is
     certain and every other hole has a 1 in 18 chance (practice: 1 in 18 per hole, no dealt hole). It plays only during a swing, the moment you start the backswing,
     on the 1st, 2nd or 3rd swing of that hole (picked at random; putts count). A dealt hole that ends first is dealt again later in the round. Loudness is the same as
     the hole-7 song at Med whatever the Song setting; only the Sound switch silences it. Much rarer than the balloon.

@@ -781,6 +781,8 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
 /* the Graphics switch (gfxFill) over the title screen's buttons, on the left, 60 % of the card's width */
 #gfxRow{display:flex;gap:12px;margin:3px 3px 10px}#gfxRow[hidden]{display:none}
 #gfxRow>div{flex:0 0 auto;width:calc(60% - 7px);min-width:0}#gfxRow>#barDoor{flex:1 1 0;width:auto}#barDoor[hidden]{display:none}
+#barTag{position:fixed;left:calc(var(--sl) + 8px);top:calc(var(--st) + 72px);padding:6px 11px;border-radius:12px;color:#fff;font:600 13px/1.45 var(--cond);letter-spacing:.03em;white-space:pre-line;text-shadow:var(--tsh);pointer-events:none}
+#barTag[hidden],body.pg #barTag,body.spec #barTag{display:none}
 #bar{position:fixed;inset:0;z-index:13;background:#211916}
 #gfxRow .scLbl{display:block;margin-bottom:4px;font-size:12px}
 #gfxRow .seg{gap:0;padding:0;border:1.5px solid var(--g1);border-radius:4px;background:var(--paper);overflow:hidden}
@@ -846,6 +848,7 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
   <div class="card" id="readout"></div>
   <button class="glass" id="skipBtn" aria-label="Skip to the next shot">Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
       stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
+  <div class="glass" id="barTag" hidden></div>
   <button class="glass" id="mullBtn" aria-label="Take a mulligan">Mulligan</button>
   <div class="card" id="tempo">
     <div class="clubSel">
@@ -916,7 +919,7 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
     id="icPar">4</b></div><div>Length<b id="icLen">390 yd</b></div><div>Wind<b id="icWind">5 mph</b></div><div>Ground<b
     id="icWx">Fine</b></div></div></div><button class="btn ic-go" id="icGo">Play hole</button></div></div></div>
 <div class="layer" id="done"><div class="card dcard"><div class="d1" id="d1">Birdie</div><div class="d2" id="d2">Hole 1 · 3 strokes · Par 4</div><div
-    class="dstats" id="dstats"></div><button class="btn" id="dNext" style="width:100%">Next hole</button><button class="mbtn dark" id="dReplay"
+    class="dstats" id="dstats"></div><button class="btn" id="dStop" style="width:100%;margin-bottom:8px;display:none">Stop at the bar</button><button class="btn" id="dNext" style="width:100%">Next hole</button><button class="mbtn dark" id="dReplay"
     style="width:100%;margin-top:8px">▶ Replay last shot</button><button class="mbtn dark" id="dChange"
     style="width:100%;margin-top:8px;display:none">⛳ Change practice</button></div></div>
 <div class="layer" id="quitAsk"><div class="card qcard" role="alertdialog" aria-labelledby="qT"><div class="qt"
@@ -10851,6 +10854,7 @@ function fartSwing() {
   if (G.hole !== FART.hole) { FART.hole = G.hole; FART.n = 0; FART.at = ((G.fartHole === G.hole && !G.fartDone) || Math.random() < 1 / HOLE_DEFS.length) ? 1 + Math.floor(Math.random() * 3) : 0; }
   FART.n++;
   if (outhouseSwing()) { if (FART.at && FART.n >= FART.at) { FART.at = 0; if (G.hole === G.fartHole) G.fartDone = true; } return; }   // (the outhouse takes the fart's place on this swing)
+  if (FART.n === 1 && barSign('hot_dog') < 0) FART.at = 1;   // (a gut bomb: the first swing of every hole it lasts)
   if (!FART.at || FART.n < FART.at || !settings.sound || document.hidden) return;
   const fk = poolReady(FART_POOL);
   if (fk && play(fk, 1, 1)) { poolUsed(FART_POOL); FART.at = 0; if (G.hole === G.fartHole) G.fartDone = true; } // (a chance one on another hole does not use up the dealt one)
@@ -11798,7 +11802,7 @@ function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch 
 const G = {
   state: 'title', hole: 0, C: null, strokes: 0, scores: HOLE_DEFS.map(() => null), putts: HOLE_DEFS.map(() => 0), fir: HOLE_DEFS.map(() => null), gir: HOLE_DEFS.map(() => null), pens: HOLE_DEFS.map(() => 0),
   ball: { x: 0, y: 0, z: 0 }, prev: null, surf: S.TEE, teed: true, yaw: 0, club: 0, suggested: 0, wind: [0, 0], shot: null, puttRange: 10,
-  xr: {}, mull: [0, 0], snap: null, camLook: new THREE.Vector3(), introT: 0, holedT: 0, playT: 0, carry: 0, carryKey: '', shake: 0, target: null
+  xr: {}, mull: [0, 0], bar: null, snap: null, camLook: new THREE.Vector3(), introT: 0, holedT: 0, playT: 0, carry: 0, carryKey: '', shake: 0, target: null
 };
 const SW = {
   phase: 'idle', p: 0, pMax: 0, t0: 0, tTop: 0, startY: 0, lastY: 0, lastT: 0, vel: 0, speedN: 0, id: null, sid: null,
@@ -11823,6 +11827,7 @@ function finishRound() {
   { const best = myBest(); if (!best || tp.s < best) lsSet(BEST_KEY, tp.s); }
   statsRound(); const e = { name: playerName(), strokes: tp.s, toPar: tp.d, holes: HOLE_DEFS.length, course: COURSE.key, at: Date.now(), v: 1, hs: roundHoles() };
   if (G.mull[0] + G.mull[1] > 0) e.mu = G.mull[0] + G.mull[1]; // mulligans taken (PALS Rules)
+  if (G.bar) e.bar = BAR_ITEMS.map(k => G.bar[k] || 0); // the dice at the turn: [Choker, beer], 0 = none
   if (G.xr && Object.keys(G.xr).length) e.x = G.xr; // the round's longest drive, holed shot and putt, signed with it
   histAdd(e); submitRound(e); recCheck(e);
 }
@@ -11841,7 +11846,7 @@ function saveRound() {
     shot: flying ? { L: sh.L, x: G.prev.x, z: G.prev.z, teed: !!G.prev.teed, playT: Math.max(0, G.playT), summary: sh.summary } : null
   } : null;
   if (!mid && G.scores.every(v => v == null)) return;   // nothing played yet: there is nothing to save, and an empty record must never replace a round that is saved
-  const r = { v: 1, course: COURSE.key, hole: h, scores: G.scores, putts: G.putts, fir: G.fir, gir: G.gir, pens: G.pens, pins: G.pins, planes: G.planes, fh: G.fartHole, fd: !!G.fartDone, xr: G.xr, ml: G.mull, bag: BAG_NOW, at: Date.now(), mid };
+  const r = { v: 1, course: COURSE.key, hole: h, scores: G.scores, putts: G.putts, fir: G.fir, gir: G.gir, pens: G.pens, pins: G.pins, planes: G.planes, fh: G.fartHole, fd: !!G.fartDone, xr: G.xr, ml: G.mull, bar: G.bar || undefined, bag: BAG_NOW, at: Date.now(), mid };
   lsSet(saveKey(COURSE.key), r);
   refreshResume();
 }
@@ -11890,6 +11895,7 @@ function resumeRound(course) {
   if (r.xr && Number.isInteger(r.xr.l) && r.xr.l > 0) G.xr.l = Math.min(60, r.xr.l);
   if (r.xr && Array.isArray(r.xr.a)) { const a = r.xr.a.filter(q => Array.isArray(q) && q.length === 2 && q.every(Number.isInteger) && q[0] >= 1 && q[0] <= 18).slice(0, 18); if (a.length) G.xr.a = a; }
   G.mull = Array.isArray(r.ml) && r.ml.length === 2 ? r.ml.map(v => v | 0) : [0, 0]; G.snap = null;
+  { const b = r.bar, ok = v => Number.isInteger(v) && v >= 1 && v <= 6; G.bar = null; if (b && BAR_ITEMS.some(k => ok(b[k]))) { G.bar = { p: b.p ? 1 : 0 }; for (const k of BAR_ITEMS) if (ok(b[k])) G.bar[k] = b[k]; } }
   G.fartDone = !!r.fd; // (a round saved before this existed has none: it falls back to the plain chance)
   G.scores = arr(r.scores, null); G.putts = arr(r.putts, 0); G.fir = arr(r.fir, null); G.gir = arr(r.gir, null); G.pens = arr(r.pens, 0); G.pins = arr(r.pins, 0);
   const h = resumeHole(r), mid = r.mid && h === r.hole ? r.mid : null, pu = G.putts[h], pe = G.pens[h];
@@ -11977,7 +11983,7 @@ function beginRound() {
   }
   blankCard();
   G.pins = pinSheet(); // the day's pin sheet, the same for everyone in the same lobby
-  G.fartHole = Math.floor(Math.random() * HOLE_DEFS.length); G.fartDone = false; G.xr = {}; G.mull = [0, 0]; G.snap = null; // the hole where this round's rare sound plays (fartSwing)
+  G.fartHole = Math.floor(Math.random() * HOLE_DEFS.length); G.fartDone = false; G.xr = {}; G.mull = [0, 0]; G.bar = null; G.snap = null; // the hole where this round's rare sound plays (fartSwing)
   startHole(0);
 }
 function startHole(i) {
@@ -11986,7 +11992,7 @@ function startHole(i) {
   closeSheets(); $('done').classList.remove('on'); $('readout').classList.remove('on'); UI.readT = 0;
   document.body.classList.remove('flight', 'swing');
   if (i !== G.hole && G.fartHole === G.hole && !G.fartDone && i + 1 < HOLE_DEFS.length) G.fartHole = i + 1 + Math.floor(Math.random() * (HOLE_DEFS.length - i - 1)); // the dealt hole went by without it: deal it again, further on
-  G.hole = i; FART.hole = -1; OUT.hole = -1; if (G.rig) G.rig.arr = null; songHole(i);
+  G.hole = i; barClubs(); barTag(); FART.hole = -1; OUT.hole = -1; if (G.rig) G.rig.arr = null; songHole(i);
   if (G.practice && G.pins) G.pins[i] = ((G.pins[i] | 0) + 1 + Math.floor(Math.random() * 3)) % 4; // practice: a different pin every time the hole is played
   G.C = courseFor(i);
   buildHole(G.C);
@@ -12437,7 +12443,7 @@ function advanceDrift(dt) {
   dt = Math.min(dt, .05) * DRIFT_RATE;
   const sN = clamp(SW.vel / (SW.fullPx / .3), 0, 2.2);
   SW.speedN = lerp(SW.speedN, sN, clamp(dt * 20, 0, 1));
-  const k = WOBBLE * (isPutt() ? .35 : 1) * SURF[G.surf].lie.wig, s = SW.speedN;
+  const k = WOBBLE * (isPutt() ? .35 : 1 - BAR_WOB * barSign('beer')) * SURF[G.surf].lie.wig, s = SW.speedN;
   SW.tau += dt * (.8 + 5.5 * s);
   SW.dH += noise1(SW.tau, SW.seed) * 2.7 * s * dt * k;
   SW.dV += noise1(SW.tau, SW.seed + 11) * 1.9 * s * dt * k;
@@ -12554,7 +12560,7 @@ function updateSkipBtn() {
 // with it): the ball goes back to where that shot was played from, the stroke and everything the shot counted (putts, flags, stats, the round's shot records)
 // are undone. The signed round carries how many were taken (`mu`) and the board marks it. Only with PALS Rules on.
 const nineOf = h => h < HOLE_DEFS.length / 2 ? 0 : 1;
-function mulliganOk() { const s = G.snap; return !!(pals() && !G.practice && !G.pg && !MP.spec && G.state === 'address' && s && s.h === G.hole && G.mull[nineOf(G.hole)] < 1 && SW.phase === 'idle'); }
+function mulliganOk() { const s = G.snap; return !!(pals() && !G.practice && !G.pg && !MP.spec && G.state === 'address' && s && s.h === G.hole && G.mull[nineOf(G.hole)] < mullMax(nineOf(G.hole)) && SW.phase === 'idle'); }
 function updateMullBtn() {
   const b = $('mullBtn'), want = mulliganOk() && !sheetOpen();
   if (want && !b.classList.contains('on')) { const r = $('tempo').getBoundingClientRect(); b.style.left = (r.left + r.width / 2) + 'px'; b.style.top = (r.top - 50) + 'px'; }
@@ -12580,7 +12586,7 @@ function mulliganTap() {
   mullAsk = 0; mulligan();
 }
 function mulligan() {
-  const s = G.snap, h = s.h; G.snap = null; G.mull[nineOf(h)]++;
+  const s = G.snap, h = s.h; G.snap = null; G.mull[nineOf(h)]++; barTag();
   G.strokes = s.strokes; G.putts[h] = s.putts; G.pens[h] = s.pens; G.fir[h] = s.fir; G.gir[h] = s.gir; G.xr = s.xr; Object.assign(ST, s.st); saveStats();
   placeBall(s.ball.x, s.ball.z, s.ball.teed); G.prev = s.prev; G.club = s.club; G.yaw = s.yaw; G.target = s.target; G.carryKey = ''; G.suggested = s.sug;
   if (isPutt()) { if (s.pr) G.puttRange = s.pr; else pickPuttRange(); }   // the tempo bar's putting range goes back with the putt (it had been re-picked for the lie the shot left)
@@ -14072,7 +14078,7 @@ function quitToMain(save) {
   document.body.classList.remove('flight', 'swing', 'replay', 'spec', 'pg');
   ['done', 'intro', 'readout', 'skipBtn'].forEach(id => $(id).classList.remove('on')); UI.readT = 0;
   if (save !== true && !prac) clearRound();
-  blankCard(); useBag(PROF.set);
+  blankCard(); G.bar = null; barClubs(0); barTag(); useBag(PROF.set);
   showTitleHole(); $('title').classList.add('on'); showBest(); refreshResume(); MP.panelT = 0; dropAudio();   // (the home screens are silent: audio())
 }
 function totalToPar() { let s = 0, p = 0; G.scores.forEach((v, i) => { if (v != null) { s += v; p += HOLE_DEFS[i].par; } }); return { s, p, d: s - p }; }
@@ -14132,7 +14138,7 @@ function showDone(pickedUp) {
   $('d2').textContent = `${G.practice ? 'Practice · ' : ''}Hole ${h + 1} · ${s} strokes · Par ${par}`;
   $('dstats').innerHTML =
     `<div><b>${G.putts[h]}</b>Putts</div><div><b>${par >= 4 ? (G.fir[h] ? 'Yes' : 'No') : G.gir[h] ? 'Yes' : 'No'}</b>${par >= 4 ? 'Fairway' : 'Green'}</div><div><b>${G.practice ? 'Practice' : fmtToPar(tp.d)}</b>${G.practice ? 'Mode' : 'Round'}</div>`;
-  $('dNext').textContent = G.practice ? 'Play again' : last ? 'Final scorecard' : 'Next hole'; $('dChange').style.display = G.practice ? '' : 'none';
+  $('dNext').textContent = G.practice ? 'Play again' : last ? 'Final scorecard' : barTurn() ? 'On to 10' : 'Next hole'; $('dStop').style.display = barTurn() ? '' : 'none'; $('dChange').style.display = G.practice ? '' : 'none';
   $('done').classList.add('on');
   // an eagle or albatross: feathers float down instead of the confetti (a hole in one keeps its confetti: it has its own card)
   if (!pickedUp && d <= -2 && s !== 1) burstFeathers(d <= -3);
@@ -15408,7 +15414,7 @@ async function signRound(r) {
   return pidSign(
     Object.assign(
       {
-        v: r.x || r.mu ? 3 : 2,
+        v: r.x || r.mu || r.bar ? 3 : 2,
         pid: PID.reg.pid,
         course: COURSES[r.course] ? r.course : COURSE.key,
         strokes: r.strokes,
@@ -15418,7 +15424,8 @@ async function signRound(r) {
         hs: r.hs
       },
       r.x ? { x: r.x } : {},
-      r.mu ? { mu: r.mu } : {}
+      r.mu ? { mu: r.mu } : {},
+      r.bar ? { bar: r.bar } : {}
     )
   );
 }
@@ -15442,17 +15449,67 @@ async function pidRounds(force) {
 // Woodbine's bar: a pixel-art scene of its own (bar/bar.js, pictures in bar/img, made by tools/bar/build_art.py), loaded the first time it is opened from the
 // title screen. It knows nothing of the game: everything it needs comes through the host object below. The golf scene is not drawn while it is open (sceneStill).
 const BAR = { h: null, net: null, ld: false };
+// The dice at the turn (Woodbine, between 9 and 10): the Choker (id hot_dog) and a beer each roll once per round. G.bar = { hot_dog: 1-6, beer: 1-6, p: 1 with
+// PALS Rules on when it was rolled }, saved with the round the moment it is rolled, so closing the game never earns another. 4-5 good, 2-3 bad, on holes 10-12: the
+// Choker changes every full swing's carry by BAR_DIST, the beer the strike dot's wobble by BAR_WOB (never a putt's). 6 is one more mulligan on the back nine and 1
+// one fewer; with PALS Rules off there are none, and they are the good or bad effect for six holes instead. The round is posted with its rolls (`bar`).
+const BAR_DIST = .03, BAR_WOB = .25, BAR_ITEMS = ['hot_dog', 'beer'], BAR_ICON = { hot_dog: '🌭', beer: '🍺' };
+const barOn = () => !!(G.bar && !G.practice && !G.pg);   // (quitToMain clears G.bar)
+const barSpan = v => (v === 1 || v === 6 ? (G.bar.p ? 0 : 6) : 3);   // how many holes from the 10th its effect lasts
+function barSign(id, h = G.hole) { const v = barOn() && G.bar[id]; return v && h >= 9 && h < 9 + barSpan(v) ? (v > 3 ? 1 : -1) : 0; }
+function barMulls() { let n = 0; if (barOn() && G.bar.p) for (const id of BAR_ITEMS) n += (G.bar[id] === 6) - (G.bar[id] === 1); return n; }
+const mullMax = n => Math.max(0, 1 + (n ? barMulls() : 0));
+// the Choker's distance goes into the clubs themselves, so the yardages, the aim ring and the caddie all have it
+function barClubs(want = barSign('hot_dog')) {
+  if ((BAR.k || 0) === want) return; BAR.k = want;
+  for (const c of CLUB_ALL) {
+    if (c.type === 'putter' || !c.ballSpeed) continue; if (!c.ball0) { c.ball0 = c.ballSpeed; c.club0 = c.clubSpeed; }
+    const d0 = flatCarry(c.ball0, c.launch, c.spin), aim = d0 * (1 + BAR_DIST * want); let v = c.ball0;
+    if (want) for (let i = 0; i < 4; i++) v *= Math.pow(aim / flatCarry(v, c.launch, c.spin), .6);
+    c.ballSpeed = v; c.clubSpeed = c.club0 * v / c.ball0;
+  }
+  clubTables(); G.carryKey = ''; G.rt = null;
+}
+function barOutcome(id, v, p) {
+  const big = v === 1 || v === 6, good = v > 3, dog = id === 'hot_dog', on = big ? 'holes 10 to 15' : 'holes 10, 11 and 12', pct = dog ? BAR_DIST * 100 : BAR_WOB * 100;
+  const title = v === 6 ? 'Jackpot!' : v === 1 ? 'Disaster!' : dog ? (good ? 'Fueled up!' : 'Gut bomb!') : good ? 'Loosened up!' : 'One too many!';
+  const text = big && p ? (good ? 'One extra mulligan on the back nine.' : 'One less mulligan on the back nine.')
+    : dog ? `${pct}% ${good ? 'more' : 'less'} distance on ${on}.` : `Strike dot ${pct}% ${good ? 'steadier' : 'wobblier'} on ${on}.`;
+  return { title, text, good };
+}
+// the tag under the top bar: what is still working, and for how long
+function barTag() {
+  const t = []; if (barOn() && G.hole >= 9) {
+    for (const id of BAR_ITEMS) {
+      const s = barSign(id), left = s ? 9 + barSpan(G.bar[id]) - G.hole : 0;
+      if (s) t.push(`${BAR_ICON[id]} ${id === 'beer' ? (s > 0 ? 'Steadier' : 'Wobblier') : (s > 0 ? '+' : '-') + BAR_DIST * 100 + '% distance'} · ${left > 1 ? left + ' holes' : 'this hole'}`);
+    }
+    const m = barMulls(), ic = BAR_ITEMS.filter(id => G.bar[id] === (m > 0 ? 6 : 1)).map(id => BAR_ICON[id]).join('');
+    if (m > 0 && pals() && G.mull[1] < mullMax(1)) t.push(`${ic} ${mullMax(1) - G.mull[1]} mulligan${mullMax(1) - G.mull[1] > 1 ? 's' : ''} left`); else if (m < 0 && pals()) t.push(`${ic} No mulligan`);
+  }
+  const e = $('barTag'), s = t.join('\n'); if (e.textContent !== s) e.textContent = s; e.hidden = !s;
+}
+const barTurn = () => isAdmin() && COURSE.key === 'woodbine' && !G.practice && !G.pg && !MP.spec && G.hole === 8 && G.scores[8] != null && G.scores.slice(9).every(v => v == null);
+function barRoll(id) {
+  const v = 1 + crypto.getRandomValues(new Uint32Array(1))[0] % 6;
+  if (BAR.turn) {
+    G.bar = Object.assign({ p: pals() ? 1 : 0 }, G.bar); G.bar[id] = v;
+    saveRound(); const k = saveKey(COURSE.key), r = lsGet(k); if (r) { r.bar = G.bar; lsSet(k, r); }   // (saveRound skips after a replay: the roll is kept all the same)
+  }
+  return v;
+}
 function barDoor() { $('barDoor').hidden = !isAdmin(); }
 function barClose() {
   if (!BAR.h) return;
   const h = BAR.h; BAR.h = null; h.unmount(); if (BAR.net) { BAR.net.stop(); BAR.net = null; } const el = $('bar'); if (el) el.remove();
   W.stillDrawn = false; stillWake(); SFX.blip();
 }
-async function barOpen() {
-  if (!isAdmin() || BAR.h || BAR.ld) return;
+async function barOpen(turn) {
+  turn = turn === true; if (!isAdmin() || BAR.h || BAR.ld || (turn && !barTurn())) return;
   BAR.ld = true;
   try { if (!window.GalenaBar) await Promise.all([loadScript('bar/bar.js'), loadScript('bar/net.js')]); } catch (e) { console.warn(e); } finally { BAR.ld = false; }
-  if (!window.GalenaBar || !$('title').classList.contains('on')) return;
+  if (!window.GalenaBar || !$(turn ? 'done' : 'title').classList.contains('on')) return;
+  BAR.turn = turn;
   const el = document.createElement('div'), tab = {}; el.id = 'bar'; document.body.appendChild(el);
   const num = v => parseFloat(v) || 0, rows = () => Object.keys(tab).map(itemId => ({ itemId, count: tab[itemId] }));
   const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;padding:var(--st) var(--sr) var(--sb) var(--sl)'; el.appendChild(probe);
@@ -15460,9 +15517,15 @@ async function barOpen() {
   BAR.net = window.barNet();   // (who else is there, and the chat: bar/net.js)
   BAR.h = window.GalenaBar.mount(el, {
     room: BAR.net.room, chat: BAR.net.chat,
-    assetBase: 'bar/', assetQuery: '?v=' + BUILD, context: { where: 'test', courseName: 'Woodbine' }, player: { id: PID.reg.pid, name: PID.reg.name }, safe,
-    load: () => lsGet('ssg-bar', null), save: o => lsSet('ssg-bar', o), exit: barClose, tab: rows,
-    order: async id => { tab[id] = (tab[id] || 0) + 1; return { ok: true, error: '', roll: null, outcome: null, tab: rows() }; }   // (the dice come later)
+    assetBase: 'bar/', assetQuery: '?v=' + BUILD, context: { where: turn ? 'turn' : 'test', courseName: 'Woodbine' }, player: { id: PID.reg.pid, name: PID.reg.name }, safe,
+    load: () => lsGet('ssg-bar', null), save: o => lsSet('ssg-bar', o), tab: rows,
+    exit: () => { barClose(); if (turn) $('dNext').click(); },   // (to the 10th tee)
+    had: id => turn && !!(G.bar && G.bar[id]),
+    order: async id => {
+      const dice = BAR_ITEMS.includes(id); if (dice && turn && G.bar && G.bar[id]) return { ok: false, error: 'limit', roll: null, outcome: null, tab: rows() };
+      const v = dice ? barRoll(id) : 0; tab[id] = (tab[id] || 0) + 1;
+      return { ok: true, error: '', roll: v ? { sides: 6, value: v } : null, outcome: v ? barOutcome(id, v, turn ? G.bar.p : pals()) : null, tab: rows() };
+    }
   });
   SFX.blip();
 }
@@ -15644,7 +15707,7 @@ async function loadWorld(force, key) {
     Board.gh[key] = Array.isArray(a)
       ? a
           .filter(x => x && typeof x.name === 'string' && Number.isFinite(x.strokes) && Number.isFinite(x.toPar) && Number.isFinite(x.at) && x.holes === 18)
-          .map(x => ({ name: String(x.name).slice(0, 14), strokes: x.strokes, toPar: x.toPar, at: x.at, holes: 18, pid: x.pid, mu: x.mu | 0 }))
+          .map(x => ({ name: String(x.name).slice(0, 14), strokes: x.strokes, toPar: x.toPar, at: x.at, holes: 18, pid: x.pid, mu: x.mu | 0, bar: Array.isArray(x.bar) ? x.bar : null }))
       : []; // (a 404 is an empty board: no round posted on this course yet)
   } catch (e) { if (!Board.gh[key]) Board.gh[key] = null; }
   refreshBoards();
@@ -15894,6 +15957,7 @@ function fillBoard(el, limit, key, pick) {
     dt.textContent =
       new Date(r.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) +
       (r.mu ? ' · ' + (r.mu > 1 ? r.mu + ' mulligans' : 'mulligan') : '') +
+      (Array.isArray(r.bar) && r.bar.some(v => v > 0) ? ' · ' + BAR_ITEMS.map((k, j) => (r.bar[j] > 0 ? BAR_ICON[k] : '')).join('') : '') +
       (r.pending ? ' · posting…' : '');
     nm.appendChild(dt);
     const tp = document.createElement('span');
@@ -16539,6 +16603,7 @@ function initSheets() {
 }
 // the hole-done card, the start screens and their rounds
 function initRoundButtons() {
+  $('dStop').onclick = () => barOpen(true);
   $('dNext').onclick = () => {
     SFX.blip();
     $('done').classList.remove('on');
