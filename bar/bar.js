@@ -268,6 +268,7 @@
 
     /* ---------- the chat ---------- */
     let known = null, acting = '';
+    const bubEnd = t => performance.now() + 12000 + Math.max(0, t.length - 60) * 60;   // 12 s, a long one up to 20
     const clock = t => {
       const d = new Date(t), day = d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ';
       return day + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -276,7 +277,7 @@
       const l = host.chat.history(), stuck = log.scrollHeight - log.scrollTop - log.clientHeight < 40, was = known; known = new Set(l.map(m => m.id));
       for (const m of l) {
         if (!was || was.has(m.id) || m.from === ME || Date.now() - m.at > 60000) continue;   // (what was said before I came in makes no bubbles)
-        st.bubs.set(m.from, { text: m.text, until: performance.now() + 6500 }); if (talk.hidden) st.unread++;
+        st.bubs.set(m.from, { text: m.text, until: bubEnd(m.text) }); if (talk.hidden) st.unread++;
       }
       fresh.hidden = !st.unread || !talk.hidden; fresh.textContent = Math.min(99, st.unread); redraw(); wait(); if (talk.hidden) return;
       log.replaceChildren(...l.map(m => {
@@ -296,7 +297,7 @@
     function chatOpen() { talk.hidden = false; dock.hidden = true; st.unread = 0; chatNote(); chatFill(); lift(); log.scrollTop = log.scrollHeight; }
     async function chatSend(text) {
       if (!text.trim()) return true; let q = null; try { q = await host.chat.send(text); } catch (e) { q = null; } if (st.dead) return false;
-      if (q && q.ok) { st.bubs.set(ME, { text: text.trim(), until: performance.now() + 6500 }); log.scrollTop = log.scrollHeight; chatNote(); redraw(); wait(); return true; }
+      if (q && q.ok) { st.bubs.set(ME, { text: text.trim(), until: bubEnd(text) }); log.scrollTop = log.scrollHeight; chatNote(); redraw(); wait(); return true; }
       chatNote(q && q.error === 'muted' ? TEXT.muted : TEXT.unsent); return false;
     }
     write.onsubmit = async e => { e.preventDefault(); const t = inp.value; inp.value = ''; if (!await chatSend(t) && !inp.value) inp.value = t; };
