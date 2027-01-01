@@ -361,7 +361,6 @@ body.pg.swing #pgBar,body.pg.flight #pgBar{opacity:0;pointer-events:none}
 #pgBar button{height:36px;padding:0 6px;border-radius:14px;background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);color:#fff;font:700 14px var(--cond);letter-spacing:.06em;text-transform:uppercase}
 #pgBar button:active{background:rgba(255,255,255,.34)}
 #pgBar button:disabled{opacity:.4}
-@media (orientation:landscape){body.rg #pgBar{left:50%;transform:translateX(-50%);top:calc(var(--st) + 66px);width:auto;flex-direction:row;align-items:center;gap:8px;padding:6px 10px}body.rg #pgBar button{padding:0 12px}}
 /* the range: the club picker lives on the left, so the bar moves to the top centre */
 .pracGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .pracGrid button{
@@ -582,18 +581,9 @@ td:first-child,th:first-child{text-align:left;font:600 11px var(--cond);letter-s
 @keyframes feSway{from{transform:translateX(-28px) rotate(-34deg)}to{transform:translateX(28px) rotate(26deg)}}
 @media (prefers-reduced-motion:reduce){#confetti b.fe{display:none}}
 @media (max-width:430px){.pb-n{display:none}}
-@media (max-width:370px){.hl1{font-size:13.5px}.hl2{font-size:12px}.sv{font-size:16px}.tb-seg{padding:0 7px}.pb-n{max-width:52px}.tb-map{width:40px}}
-@media (orientation:landscape){
-  #readout{top:calc(var(--st) + 76px)}
-  #tempo{height:calc(100% - var(--st) - var(--sb) - 110px);max-height:340px;width:134px}
-  #strike{width:min(220px,28vw);right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 10px)}
-  body.rev #strike{right:auto;left:calc(var(--sl) + 10px)}
-  /* the practice panel: beside the tempo tile at the bottom, which the portrait spot would overlap */
-  #pgBar{top:auto;bottom:calc(var(--sb) + 10px);left:calc(var(--sl) + 152px)}
-  body.rev #pgBar{left:auto;right:calc(var(--sr) + 152px)}
-  .icard{max-width:600px}
-}
-@media (orientation:landscape){#glb{flex-direction:column}}
+/* a phone on its side: the game is portrait only (not when Android's keyboard makes the page squat, hence the ratio) */
+#turn{display:none;position:fixed;inset:0;z-index:40;align-items:center;justify-content:center;padding:24px;background:var(--g1);color:#fff;font:700 26px/1.3 var(--cond);text-align:center}
+@media (min-aspect-ratio:13/9){#turn{display:flex}}
 /* ---------- SCORECARD: the title, play and Global leaderboard screens are a paper scorecard over the course scene (cream card stock with faint green
    rules, printed green headings, the player's writing in blue pen; birdies circled, bogeys boxed). The card keeps its foot (the buttons) and scrolls inside. */
 :root{--paper:#f6f1e3;--paper2:#e3dcc7;--pen:#1f3a8a;--pencil:#6b705f;--penred:#c0392b;--brass:#9a7b2f}
@@ -675,8 +665,7 @@ td:first-child,th:first-child{text-align:left;font:600 11px var(--cond);letter-s
 #glb .glbRow .nm small{color:var(--pencil);opacity:1;font-family:var(--body);font-weight:500;letter-spacing:0;text-transform:none;font-size:12px}
 #glb .glbRow .tp{color:var(--pen);font-style:italic;font-family:var(--body)}#glb .glbRow .st{color:var(--pencil)}
 #glb .glbMsg{color:var(--pencil);text-shadow:none}
-@media (max-height:700px) and (orientation:portrait){.scHead img{width:48px}.scHead h1{font-size:25px}.scPlayer{margin-top:8px}.scGrid{margin-top:8px}}
-@media (orientation:landscape){.scTitle{margin-top:42px}.scTop{margin-bottom:8px}.scTop .pcName{font-size:22px}}
+@media (max-height:700px){.scHead img{width:48px}.scHead h1{font-size:25px}.scPlayer{margin-top:8px}.scGrid{margin-top:8px}}
 /* ---------- PAPER SHEETS: every menu sheet (practice, settings, stats, boards, help, the round's scorecard, map and bag) and the confirmation cards
    are the same scorecard paper as the start screens: cream stock, green printed titles over a rule, outlined or stamped green buttons, pen for what the player writes */
 .sheet,#menuSheet,#practiceSheet{--ink:#16211c;--ink2:rgba(22,33,28,.7);--ink3:rgba(22,33,28,.5);--hair:rgba(47,107,53,.22);--soft:#fbf8ef;
@@ -791,16 +780,13 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
 #play .scStats div{text-align:center}
 /* the Graphics switch (gfxFill) over the title screen's buttons, on the left, 60 % of the card's width */
 #gfxRow{display:flex;gap:12px;margin:3px 3px 10px}#gfxRow[hidden]{display:none}
-#gfxRow>div{flex:0 0 auto;width:calc(60% - 7px);min-width:0}
+#gfxRow>div{flex:0 0 auto;width:calc(60% - 7px);min-width:0}#gfxRow>#barDoor{flex:1 1 0;width:auto}#barDoor[hidden]{display:none}
+#bar{position:fixed;inset:0;z-index:13;background:#211916}
 #gfxRow .scLbl{display:block;margin-bottom:4px;font-size:12px}
 #gfxRow .seg{gap:0;padding:0;border:1.5px solid var(--g1);border-radius:4px;background:var(--paper);overflow:hidden}
 #gfxRow .seg button{flex:1;height:31px;padding:0 4px;border-radius:0;color:var(--g1)}
 #gfxRow .seg button.sel{background:var(--g1);color:#fff;box-shadow:none}
 #gfxRow .seg button:disabled{opacity:.4}
-@media (orientation:landscape) and (max-height:500px){   /* a phone on its side: Continue and Tee off share a line, so the name stays in view */
-  #title .scFoot:has(#gfxRow:not([hidden])){display:flex;flex-flow:row wrap;gap:4px}#gfxRow{flex:1 1 100%;margin:0 3px 4px}
-  #title .scFoot:has(#gfxRow:not([hidden])) :is(.scBtn,.scStamp){flex:1 1 40%;width:auto;margin:3px;letter-spacing:.1em}
-}
 #play .scBtn small,#btnTitleResume small{font-family:var(--body);text-transform:none;letter-spacing:0;font-size:12px}
 .icard canvas{border-radius:0;background:none;box-shadow:none}   /* the hole picture alone, no frame */
 .ic-f{gap:10px}.ic-f b{white-space:nowrap;font-size:19px}
@@ -880,6 +866,7 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
 <div id="mpPanel" class="glass"></div><div id="mpTags"></div>
 <div id="specBar" class="glass"><span id="specInfo">Following</span><button class="btn" id="specResume">Resume play</button></div>
 <div id="ballTag" class="gtag"><div class="bt1"><span id="btD">0</span><small>YD</small></div><div class="bt2" id="btC"></div></div>
+<div id="turn">Turn your phone upright to play</div>
 <div class="layer on" id="title">
   <div class="scCard scTitle">
     <div class="scTabs"><span class="scTab on">Play</span><button class="scTab" id="btnPractice">Practice</button><button class="scTab"
@@ -895,7 +882,8 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
     </div>
     <div class="scFoot">
       <div id="gfxRow"><div><span class="scLbl">Graphics</span><div class="seg" id="segGfx"><button
-      data-v="std">Standard</button><button data-v="high">High</button></div></div></div>
+      data-v="std">Standard</button><button data-v="high">High</button></div></div><div id="barDoor" hidden><span
+      class="scLbl">Woodbine</span><div class="seg"><button id="btnBar">The bar</button></div></div></div>
       <button class="scBtn" id="btnTitleResume" style="display:none">Continue<small id="titleResumeInfo"></small></button>
       <button class="scStamp" id="btnPlay">Tee off ›</button>
     </div>
@@ -1036,7 +1024,6 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
       class="hSt2">left</span> of your thumb so it never hides, and where it lies on the club face is where the club will hit it. It wobbles, wilder the faster you swing. Keep it on the sweet spot. With no thumb on the dial the ball slips loose around the edge of the face and the strike is always a mishit. Toe hooks, heel slices. High on the face spins less and flies further, low spins more.</div>
   <div><b>Flagstick</b>The flag stays in for every shot but a putt. A firm ball running at the stick can't hop the hole: square on it drops in, a glancing hit ricochets away. Only a ball right on the edge of the cup can lip in or out.</div>
   <div><b>Rules</b>Water costs a penalty stroke and a drop. White stakes are out of bounds: one stroke and replay. Max score is par + 5 (double par + 1 with PALS Rules on).</div>
-  <div><b>Keyboard</b>Hold Space to swing back, release, press again to strike. Rest the mouse low on the right side to hold and steer the dot. Arrows aim and change clubs.</div>
   <div><b>The course</b><select class="boardSel" id="aboutSel" aria-label="Course"></select><span id="aboutCourse"></span></div>
 </div></div></div></div>
 <div id="recCard"></div>
@@ -7316,13 +7303,7 @@ function slopeShow(on) {
     e.left = b.left = q.left + 'px';
     e.width = b.width = q.width + 'px';
     e.bottom = window.innerHeight - q.top + 8 + 'px';
-    if (q.top > 180) {
-      b.bottom = window.innerHeight - q.top + 66 + 'px';
-    } else {
-      b.width = '168px';
-      b.left = (document.body.classList.contains('rev') ? q.right + 8 : q.left - 176) + 'px';
-      b.bottom = window.innerHeight - q.top + 16 + 'px';
-    } // (no room above in landscape: beside the chip, towards the middle)
+    b.bottom = window.innerHeight - q.top + 66 + 'px';
   } // (sits on the strike tile, clear of the flag)
 }
 // ---- hold the button to look down on the putt from above; the camera goes back when it is let go ----
@@ -11820,7 +11801,7 @@ const G = {
 };
 const SW = {
   phase: 'idle', p: 0, pMax: 0, t0: 0, tTop: 0, startY: 0, lastY: 0, lastT: 0, vel: 0, speedN: 0, id: null, sid: null,
-  tx: 0, ty: 0, thumb: false, mouseR: false, relT: -1e9, dH: 0, dV: 0, jH: 0, jV: 0, tau: 0, seed: 1, kb: false,
+  tx: 0, ty: 0, thumb: false, relT: -1e9, dH: 0, dV: 0, jH: 0, jV: 0, tau: 0, seed: 1,
   mark: null, last: null, resultT: 0, fullPx: 220, trail: [], hold: 0, left: false, adopt: () => { }, waiting: () => false
 };
 
@@ -12360,7 +12341,7 @@ function curMap() {
 }
 const trackToPower = (s, M) => { s = Math.max(s, 0); return M.pz ? M.pz * s : Math.pow(s, M.k); };
 const powerToTrack = (p, M) => M.pz ? p / M.pz : Math.pow(p, 1 / M.k);
-function swingBegin(x, y, t, kb) {
+function swingBegin(x, y, t) {
   Object.assign(SW, {
     phase: 'ready',
     p: 0,
@@ -12380,13 +12361,12 @@ function swingBegin(x, y, t, kb) {
     jV: 0,
     tau: Math.random() * 50,
     seed: (Math.random() * 1e6) | 0,
-    kb: !!kb,
     mark: null,
     resultT: 0,
     trail: []
   });
   SW.map = curMap(); SW.hist = []; SW.fullPx = UI.trackPx || 220; SW.path = []; SW.topI = 0; SW.pathDeg = 0; SW.pathAt = 0;
-  if (SW.sid == null && !SW.mouseR) SW.thumb = false;
+  if (SW.sid == null) SW.thumb = false;
   if (!settings.coached) { settings.coached = true; saveSettings(); }
 }
 // The upstroke's sideways drift sets the starting line: the average direction of the thumb's path from the bottom of the swing, measured from
@@ -12466,9 +12446,9 @@ function advanceDrift(dt) {
 // The ball rides up-left of the right thumb (never hidden under it); the swing's wobble is added on top.
 // Strike location = dot position relative to the sweet spot on the dial. h>0 toe, v>0 high.
 const THUMB_OFF = { x: -44, y: -62 }, THUMB_CLEAR = 52;
-// The right side counts as held while a thumb (on desktop: the mouse) is on it; a lift just before impact is forgiven.
+// The right side counts as held while a thumb is on it; a lift just before impact is forgiven.
 const THUMB_GRACE = 150; // ms
-function rightHeld() { return SW.thumb && (SW.sid != null || SW.mouseR || performance.now() - SW.relT < THUMB_GRACE); }
+function rightHeld() { return SW.thumb && (SW.sid != null || performance.now() - SW.relT < THUMB_GRACE); }
 // Nobody on the right: the dot is loose. It drifts out on the toe or the heel (side picked at random for each shot)
 // and the swing's wobble can't bring it back in, so an unheld strike is always a clear mishit.
 const LOOSE_SEED = (Math.random() * 1e6) | 0, LOOSE_MIN = .65;
@@ -13122,7 +13102,7 @@ function nearAddress() {
 function setFlags(on) { for (const f of W.flags || []) f.flag.visible = f.pole.visible = on || !!G.pg; }
 function enterAddress() {
   saveRound(); mpState(true); cornGo();
-  if (G.rig) G.rig.arr = null; G.state = 'address'; if (SW.sid == null && !SW.mouseR) SW.thumb = false; SW.mark = null; SW.looseSide = Math.random() < .5 ? -1 : 1; W.aim.visible = W.ring.visible = true; W.ball.visible = true;
+  if (G.rig) G.rig.arr = null; G.state = 'address'; if (SW.sid == null) SW.thumb = false; SW.mark = null; SW.looseSide = Math.random() < .5 ? -1 : 1; W.aim.visible = W.ring.visible = true; W.ball.visible = true;
   setFlags(!isPutt());
   slopeShow(isPutt() && (G.surf === S.GREEN || G.surf === S.FRINGE));
   if (!settings.aimed) $('aimHint').classList.add('on');
@@ -13175,7 +13155,7 @@ if (window.visualViewport) {
   visualViewport.addEventListener('resize', pinViewport);
   visualViewport.addEventListener('scroll', pinViewport);
 }
-document.addEventListener('touchmove', e => { if (!e.target.closest || !e.target.closest('.sheet, input, .scBody')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (!e.target.closest || !e.target.closest('.sheet, input, .scBody, #bar')) e.preventDefault(); }, { passive: false });
 // SH() is the 3D canvas height (equal to the viewport height).
 let FILL = false; try { localStorage.removeItem('ssg-fill'); } catch (e) { } // (the optional Fill view moved the touch areas on iOS and is gone)
 let SHV = 0;
@@ -13200,7 +13180,7 @@ function onResize() {
   const w = window.innerWidth, h = VH(), gap = fillGap(); SHV = gap ? h + gap : 0;
   const gl = $('gl'); gl.style.bottom = gap ? 'auto' : ''; gl.style.height = gap ? (h + gap) + 'px' : '';
   W.ren.setSize(w, h + gap, false);
-  W.cam.aspect = w / h; W.cam.fov = h > w ? 58 : 46;
+  W.cam.aspect = w / h; W.cam.fov = 58;
   if (gap) W.cam.setViewOffset(w, h, 0, 0, w, h + gap); else W.cam.clearViewOffset();
   W.cam.updateProjectionMatrix(); resizeTiltShift();
   sizeCanvases();
@@ -15339,7 +15319,7 @@ async function pidSync(force) { // resolves to 'reg', 'guest' (the roster answer
     } catch (e) { res = 'fail'; }
   }
   pidUi(); try { syncMenu(); showBest(); updateHUD(); gfxFill(); } catch (e) { }
-  hcpFill(); loadHcp();
+  hcpFill(); loadHcp(); barDoor();
   return res;
 }
 // "Check now": the button says Checking..., then shows the answer for a moment
@@ -15451,6 +15431,32 @@ async function pidRounds(force) {
     if (r.ok) { const a = await r.json(), old = PID.stats; PID.stats = a && a.courses ? a : null; return !old || !PID.stats || old.rounds !== PID.stats.rounds || old.last !== PID.stats.last; }
   } catch (e) { }
   return false;
+}
+/* ===== THE BAR (admin only, first test version) ===== */
+// Woodbine's bar: a pixel-art scene of its own (bar/bar.js, pictures in bar/img, made by tools/bar/build_art.py), loaded the first time it is opened from the
+// title screen. It knows nothing of the game: everything it needs comes through the host object below. The golf scene is not drawn while it is open (sceneStill).
+const BAR = { h: null, ld: false };
+function barDoor() { $('barDoor').hidden = !isAdmin(); }
+function barClose() {
+  if (!BAR.h) return;
+  const h = BAR.h; BAR.h = null; h.unmount(); const el = $('bar'); if (el) el.remove();
+  W.stillDrawn = false; stillWake(); SFX.blip();
+}
+async function barOpen() {
+  if (!isAdmin() || BAR.h || BAR.ld) return;
+  BAR.ld = true;
+  try { if (!window.GalenaBar) await loadScript('bar/bar.js'); } catch (e) { console.warn(e); } finally { BAR.ld = false; }
+  if (!window.GalenaBar || !$('title').classList.contains('on')) return;
+  const el = document.createElement('div'), tab = {}; el.id = 'bar'; document.body.appendChild(el);
+  const num = v => parseFloat(v) || 0, rows = () => Object.keys(tab).map(itemId => ({ itemId, count: tab[itemId] }));
+  const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;padding:var(--st) var(--sr) var(--sb) var(--sl)'; el.appendChild(probe);
+  const safe = () => { const c = getComputedStyle(probe); return { top: num(c.paddingTop), right: num(c.paddingRight), bottom: num(c.paddingBottom), left: num(c.paddingLeft) }; };
+  BAR.h = window.GalenaBar.mount(el, {
+    assetBase: 'bar/', assetQuery: '?v=' + BUILD, context: { where: 'test', courseName: 'Woodbine' }, player: { id: PID.reg.pid, name: PID.reg.name }, safe,
+    load: () => lsGet('ssg-bar', null), save: o => lsSet('ssg-bar', o), exit: barClose, tab: rows,
+    order: async id => { tab[id] = (tab[id] || 0) + 1; return { ok: true, error: '', roll: null, outcome: null, tab: rows() }; }   // (the dice come later)
+  });
+  SFX.blip();
 }
 /* ===== COMPETITIONS (admin only, foundation) ===== */
 // Events, tournaments and seasons are made by the admin (a player marked "admin": true in players.json) in Settings > Competitions, which nobody else sees.
@@ -16171,7 +16177,6 @@ function initInput() {
   applyReverse();
   tlogInit();
   initTouch();
-  initKeys();
   initClubPicker();
   initSheets();
   initRoundButtons();
@@ -16270,15 +16275,6 @@ function initTouch() {
   document.addEventListener(
     'pointermove',
     e => {
-      // desktop: the mouse resting low on the right half holds the strike dot like a thumb (not while it drags the swing or the aim)
-      if (e.pointerType === 'mouse') {
-        SW.mouseR = SW.sid == null && e.pointerId !== SW.id && e.pointerId !== aim.id && !swingSide(e.clientX) && e.clientY > strikeTop();
-        if (SW.mouseR) {
-          SW.tx = e.clientX;
-          SW.ty = e.clientY;
-          SW.thumb = true;
-        }
-      }
       tlogMove(e);
       const q = early.get(e.pointerId);
       if (q) {
@@ -16368,72 +16364,18 @@ function initTouch() {
     if (document.hidden) lost(null, 'app hidden');
   });
   window.addEventListener('blur', () => lost(null, 'window lost focus'));
-  document.addEventListener('pointerout', e => {
-    if (e.pointerType === 'mouse' && !e.relatedTarget) SW.mouseR = false;
-  });
   document.addEventListener(
     'touchmove',
     e => {
       const t = e.target;
-      if (!(t && t.closest && t.closest('.sheet, .scBody'))) e.preventDefault();
+      if (!(t && t.closest && t.closest('.sheet, .scBody, #bar'))) e.preventDefault();
     },
     { passive: false }
   );
   document.addEventListener('gesturestart', e => e.preventDefault());
 }
-function initKeys() {
-  // keyboard: hold Space = backswing, release = top, press again = strike
-  let kbHeld = false;
-  const typing = e => e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
-  document.addEventListener('keydown', e => {
-    if (typing(e)) return;
-    if (e.code === 'Space') {
-      e.preventDefault();
-      if (e.repeat) return;
-      if (G.state === 'intro') {
-        beginHole();
-        return;
-      }
-      if (!canSwing()) return;
-      if (SW.phase === 'idle' || SW.phase === 'done') {
-        audio();
-        swingBegin(0, 0, e.timeStamp, true);
-        SW.phase = 'back';
-        SW.t0 = e.timeStamp;
-        kbHeld = true;
-        document.body.classList.add('swing');
-        fartSwing();
-      } else if (SW.kb && SW.phase === 'down') impact(e.timeStamp);
-    }
-    if (G.state === 'address' && !sheetOpen()) {
-      if (e.code === 'ArrowLeft') {
-        G.yaw -= isPutt() ? .004 : .012;
-        G.target = null;
-        updateAim();
-      }
-      if (e.code === 'ArrowRight') {
-        G.yaw += isPutt() ? .004 : .012;
-        G.target = null;
-        updateAim();
-      }
-      if (e.code === 'ArrowUp') changeClub(-1);
-      if (e.code === 'ArrowDown') changeClub(1);
-    }
-    if (e.code === 'Escape') sheetBack();
-  });
-  document.addEventListener('keyup', e => {
-    if (typing(e)) return;
-    if (e.code === 'Space' && kbHeld && SW.kb && SW.phase === 'back') {
-      kbHeld = false;
-      SW.tTop = e.timeStamp;
-      SW.pMax = Math.max(SW.p, .04);
-      SW.phase = 'down';
-    }
-  });
-  // club picker: a tap (a few mm at most) opens the bag, a sideways swipe steps through clubs, and a press that travels downward is a swing attempt
-  // (the selector sits right on top of the swing bar, so it must hand the gesture over instead of eating it)
-}
-// the club selector sits on the swing bar, so it hands a gesture over to the swing
+// club picker: a tap (a few mm at most) opens the bag, a sideways swipe steps through clubs, and a press that travels downward is a swing attempt
+// (the selector sits right on top of the swing bar, so it must hand the gesture over instead of eating it)
 function initClubPicker() {
   const TAP_PX = 16,
     mm = () => Math.max(TAP_PX, Math.round(window.innerWidth * .04)); // ~3 mm
@@ -16507,7 +16449,7 @@ function initClubPicker() {
     b.onclick = e => {
       if (e.detail !== 0) return;
       changeClub(dir);
-    }; // keyboard activation (detail 0) only; touch and mouse go through the gesture above
+    }; // VoiceOver's activation (detail 0) only; a thumb goes through the gesture above
   }
 }
 // the menu, map and sheets
@@ -16735,6 +16677,7 @@ function initSettings() {
     sg.appendChild(bx);
   }
   segRow('segHand', v => (settings.hand = +v), () => { if (G.C) { G.carryKey = ''; updateAim(true); } });
+  $('btnBar').onclick = barOpen; barDoor();
   segRow('segSnd', v => (settings.sound = v === '1'), () => { if (!settings.sound) dropAudio(); else wakeAudio(true); musicTick(); });
   $('pidSend').onclick = pidSend;
   $('pidReq').onclick = pidCopy;
@@ -16944,6 +16887,7 @@ function syncClouds() {
 }
 // a sheet is open and nothing in the scene is on the move: the last frame stays on screen and the scene is not drawn again until it closes
 function sceneStill() {
+  if (BAR.h) return true;   // (the bar covers the whole screen)
   if (!sheetOpen() || cobFlying()) return false;
   if (G.state === 'title') return !document.querySelector('.sheet.page.on');   // (Settings and Practice are pages over the live title scene, like Play and Boards)
   if (G.state === 'holed') return G.holedT > 3;
@@ -16971,7 +16915,7 @@ function frameGap0(now) {
   if (G.state === 'intro') return introDone() && now - UI.touchT >= 700 ? rest : active;
   if (G.state === 'spec') return specBusy(now) ? active : rest;
   if (G.state !== 'address' || cobFlying()) return active;
-  if (SW.phase !== 'idle' || SW.id != null || SW.sid != null || SW.thumb || SW.mouseR || now - UI.touchT < 700) return active;
+  if (SW.phase !== 'idle' || SW.id != null || SW.sid != null || SW.thumb || now - UI.touchT < 700) return active;
   const R = G.rig; if (R && (R.pv.length() > .03 || R.lv.length() > .03)) return active;
   return rest;
 }
@@ -17007,21 +16951,7 @@ function frame(now) {
   if (G.state === 'flight') { updateFlight(dt); if ((G.savedT = (G.savedT || 0) + dt) > 1.5) { G.savedT = 0; saveRound(); } } // the round, with how far the ball has flown
   else if (G.state === 'holed') { G.holedT += dt; if (G.shot && G.shot.res.holed && G.holedT < 3) updateFlight(dt); }
   refreshMapLive(now);
-  if (SW.kb && (SW.phase === 'back' || SW.phase === 'down')) {
-    const t = performance.now();
-    if (SW.phase === 'back') {
-      SW.p = clamp((t - SW.t0) / 600, 0, 1);
-      SW.pMax = SW.p;
-      SW.vel = SW.fullPx / .6;
-    } else {
-      const tb = (SW.tTop - SW.t0) / 1000,
-        ideal = Math.max(.08, tb / (isPutt() ? 2 : 3));
-      SW.p = SW.pMax * clamp(1 - (t - SW.tTop) / 1000 / ideal, 0, 1);
-      SW.vel = (SW.fullPx * SW.pMax) / ideal;
-      if (t - SW.tTop > ideal * 2600) impact(t);
-    }
-  }
-  if (SW.phase === 'back' || SW.phase === 'down') { advanceDrift(dt); if (!SW.kb && SW.id != null) SW.vel *= Math.exp(-dt * 6); }
+  if (SW.phase === 'back' || SW.phase === 'down') { advanceDrift(dt); if (SW.id != null) SW.vel *= Math.exp(-dt * 6); }
   const C = G.C;
   // at rest the ball sits on the drawn facets (groundY), not the smooth physics surface, so it never floats over a hummock
   const restY = C && G.state !== 'flight' && G.state !== 'holed' && G.state !== 'spec' ? groundY(G.ball.x, G.ball.z) : 0;
@@ -17114,7 +17044,7 @@ function frame(now) {
   if (!hudOff) {
     if (G.state === 'spec') mpDrawRemote(now);
     else { // the three HUD canvases: every frame while a thumb is down or a swing is on, otherwise 15 fps standing over the ball and 10 fps while the ball is away (dimmed)
-      const busy = SW.phase === 'ready' || SW.phase === 'back' || SW.phase === 'down' || SW.id != null || SW.sid != null || SW.thumb || SW.mouseR || now - UI.touchT < 700;
+      const busy = SW.phase === 'ready' || SW.phase === 'back' || SW.phase === 'down' || SW.id != null || SW.sid != null || SW.thumb || now - UI.touchT < 700;
       if (busy || now - UI.hudT >= (G.state === 'address' ? 62 : 96)) { UI.hudT = now; drawTempo(now); drawStrike(now); drawFx(now); }
     }
   } else if (UI.fxc) UI.fxc.clearRect(0, 0, UI.fxc.canvas.width, UI.fxc.canvas.height);

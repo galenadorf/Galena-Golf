@@ -38,7 +38,7 @@ const PROPS = ['display', 'position', 'top', 'left', 'width', 'height', 'margin'
   }
   await p.fill('#nameIn', 'T').catch(() => {});
   await p.click('#btnPlay').catch(() => {});
-  await p.mouse.click(200, 400);   // (a touch: the audio may start)
+  await p.touchscreen.tap(200, 400);   // (a touch: the audio may start)
   await p.waitForTimeout(2500);
   await p.evaluate(() => { settings.sound = true; audio(); });
   await p.waitForTimeout(2500);

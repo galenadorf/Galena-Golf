@@ -2,7 +2,7 @@
 const { open } = require('./browser');
 (async () => {
   const { browser, p, errors } = await open();
-  await p.mouse.click(200, 400);
+  await p.touchscreen.tap(200, 400);
   const r = await p.evaluate(async () => {
     await courseLoad('woodbine'); if (COURSE.key !== 'woodbine') setCourse('woodbine');
     startHole(0); for (let i = 0; i < 40 && G.state !== 'address'; i++) await new Promise(z => setTimeout(z, 500));

@@ -1,4 +1,5 @@
-// browser.js: the shared start of every browser test: headless Chromium (swiftshader), the network blocked but localhost, the page's
+// browser.js: the shared start of every browser test: headless Chromium (swiftshader), an iPhone 15's screen (portrait, touch: the only
+// kind of device the game is made for; its 3x pixels are left out, Swiftshader is slow), the network blocked but localhost, the page's
 // errors collected (MQTT and blocked requests are expected), and the player name filled in so the game is past its first screen.
 const { chromium } = require('playwright');
 
@@ -7,7 +8,7 @@ const ignorable = t => /WebSocket|mqtt|ERR_|net::|Failed to load resource/i.test
 
 async function open(page = 'index.html', o = {}) {
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
-  const p = await browser.newPage({ viewport: { width: 420, height: 860 } });
+  const p = await browser.newPage({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
   if (process.env.GFX) await p.addInitScript(g => localStorage.setItem('ssg-gfx', g), process.env.GFX);   // '{"g":"high"}': Graphics High
   const errors = [];
   p.on('pageerror', e => errors.push('pageerror: ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' ')));

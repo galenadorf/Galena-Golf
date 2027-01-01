@@ -12,6 +12,8 @@ const coreLine0 = html.slice(0, si).split('\n').length - 1;   // (to report inde
 const scenes = fs.readdirSync(path.join(R, 'scenes')).filter(f => f.endsWith('.js')).map(f => ['scenes/' + f, fs.readFileSync(path.join(R, 'scenes', f), 'utf8')]);
 scenes.push(['gfx/high.js', fs.readFileSync(path.join(R, 'gfx/high.js'), 'utf8')]);   // (Graphics: High shares the game's scope the same way)
 
+scenes.push(['bar/bar.js', fs.readFileSync(path.join(R, 'bar/bar.js'), 'utf8')]);
+
 const topNames = src => {
   const out = [];
   for (const n of acorn.parse(src, { ecmaVersion: 2022 }).body) {

@@ -7,7 +7,7 @@ const { open } = require('./browser');
 (async () => {
   const list = (process.argv[2] || 'augusta:1,augusta:18,woodbine:7,stonehenge:18').split(',').map(s => { const [k, h] = s.split(':'); return [k, +h - 1]; });
   const { browser, p, errors } = await open();
-  await p.mouse.click(200, 400);   // a touch: wakes the audio
+  await p.touchscreen.tap(200, 400);   // a touch: wakes the audio
   let bad = 0;
   for (const [key, h] of list) {
     const r = await p.evaluate(async ([key, h]) => {

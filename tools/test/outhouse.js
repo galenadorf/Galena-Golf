@@ -3,7 +3,7 @@
 const { open } = require('./browser');
 (async () => {
   const { browser, p, errors } = await open();
-  await p.mouse.click(200, 400);
+  await p.touchscreen.tap(200, 400);
   const r = await p.evaluate(async () => {
     await courseLoad('woodbine'); if (COURSE.key !== 'woodbine') setCourse('woodbine');
     const out = {}; 

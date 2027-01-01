@@ -2,7 +2,7 @@
 const { open } = require('./browser');
 (async () => {
   const { browser, p, errors } = await open();
-  await p.setViewportSize({ width: 1100, height: 620 }); await p.mouse.click(200, 400);
+  await p.touchscreen.tap(200, 400);
   const out = {};
   const r = await p.evaluate(async () => {
     await courseLoad('maxwelton'); if (COURSE.key !== 'maxwelton') setCourse('maxwelton');

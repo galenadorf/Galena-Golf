@@ -1,11 +1,11 @@
 ---
 name: mobile-ui
-description: Mobile app interface design rules for Galena!!! Pocket Edition (the game's HUD, sheets, cards, layers, buttons, safe areas, touch, portrait and landscape, battery). Use when adding or changing any screen, sheet, card, button, HUD element or other UI in index.html.
+description: Mobile app interface design rules for Galena!!! Pocket Edition (the game's HUD, sheets, cards, layers, buttons, safe areas, touch, iPhone portrait only, battery). Use when adding or changing any screen, sheet, card, button, HUD element or other UI in index.html.
 ---
 
 # Mobile interface design (Galena!!! Pocket Edition)
 
-The game is a phone-first installable PWA played one-handed in portrait, often outdoors, but also in landscape and on a desktop browser. `index.html` holds the UI; this is how it is built and how new UI should be. Look at the nearest existing element before inventing anything: copy its classes and tokens.
+The game is a phone-first installable PWA played in portrait on a recent iPhone (15 or later), by touch, often outdoors; that is the only device and orientation it is designed or tested for (no landscape, desktop, mouse or keyboard). `index.html` holds the UI; this is how it is built and how new UI should be. Look at the nearest existing element before inventing anything: copy its classes and tokens.
 
 ## Principles
 1. **The scene is the product.** A golf hole is drawn full screen (`#gl`); UI floats over it as small glass pieces and stays out of the ball, the target and the player's thumb. Never cover the centre of the screen during aim or flight. Sheets pause the scene (`sceneStill`).
@@ -19,7 +19,7 @@ The game is a phone-first installable PWA played one-handed in portrait, often o
 - **Safe areas.** Every fixed element offsets by the tokens `--st --sb --sl --sr` (`env(safe-area-inset-*)`): `top:calc(var(--st) + 8px)`, side padding `calc(var(--sl) + 16px)`. The viewport meta has `viewport-fit=cover`. Gutter 8 px for floating pieces, 16 px for sheet content.
 - **Layers.** Full screens are `.layer` (fixed, `z-index:6`, fade with `.on`, `opacity` + `pointer-events`); the HUD is `z-index:2`, sheets `z-index:8`. Reuse these instead of new z-index values.
 - **Sheets.** Bottom sheets: `.sheet` (28 px top radius, `.grab` handle, spring-slide in, `max-height:88vh`, content scrolls inside). Use `.sht` for the title and `.sht small` for its count or hint. Add the close and back buttons the same way the others do.
-- **Orientation.** Design portrait first, then check `@media (orientation:landscape)` (side-by-side layouts: see `#play`, `#glb`, `#pgBar`) and short screens (`max-height:780px` and `670px`: an iPhone in Safari has only about 680 px). Nothing may need a horizontal scroll; lists scroll vertically in their own container.
+- **Orientation.** Portrait only. Check the short page too (`max-height:780px` and `670px`: an iPhone in Safari has only about 660-680 px). Nothing may need a horizontal scroll; lists scroll vertically in their own container. Never add a landscape or wide-screen layout.
 - **Scroll and touch.** The page itself never scrolls (`overflow:hidden`, `overscroll-behavior:none`, `touch-action:none`). A scrolling element must be allowed explicitly: it goes in the `touchmove` guards' `closest('.sheet, input, .scBody')` list (two places in index.html), or the scroll is blocked. Buttons use `touch-action:manipulation` (no 300 ms delay, no double-tap zoom); inputs set `user-select:text`.
 
 ## Look
@@ -35,8 +35,8 @@ The game is a phone-first installable PWA played one-handed in portrait, often o
 ## Building a screen: checklist
 1. Find the closest existing screen and copy its markup and classes; add CSS next to its rules, using tokens.
 2. Safe-area offsets on every fixed edge; a 44 px minimum target; text no smaller than 12 px.
-3. Portrait, landscape and a 670 px-high portrait all look right; no horizontal scroll.
+3. Every size in `tools/test/phone.js` (390-440 px wide; 660 px high in Safari to 956 px) looks right; no horizontal scroll.
 4. Opens and closes through the existing helpers (`closeSheets`, `titleOff`, a `.layer.on` toggle), and the back button or swipe leaves no state behind.
 5. Works with the network off and with no data yet (empty state in one line: "No rounds posted yet.").
 6. Any new thing a player can see or hear is added to `on_course_objects_and_sounds.txt` if it is on the course, and new files go into `sw.js` `CORE` and `pages.yml`.
-7. After editing: `node --check` on the extracted script, then a headless run (see CLAUDE.md, Browser testing) with a screenshot at 390 x 844 portrait and 844 x 390 landscape; look at it.
+7. After editing: `node --check` on the extracted script, then a headless run (see CLAUDE.md, Browser testing) `run.sh phone.js <outdir>`, and a screenshot of the new screen at 393 x 852 and 393 x 660; look at it.
