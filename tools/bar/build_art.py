@@ -73,7 +73,52 @@ def room_layers():
     rim = np.interp(np.arange(W), [0, 34, 35, 55, 100, 133, 170, 200, 238, 240, W], [0, 0, 222, 224, 228, 229, 227, 224, 216, 0, 0])
     keep &= yy > rim[None, :]                      # the counter's rim, a hair apart in the two pictures
     keep &= ~((xx > 265) & (yy < 235)) & (yy > 210)     # the far booth
-    return bg, st, keep
+    return straight_floor(bg, st, keep)
+
+
+# the floor's tiles: both sets of grout lines run to a point on the horizon (x, in the room's pixels), a tile is this far apart along each
+HORIZON, VANISH, TILE = 183.7, (324.3, -1666.7), (.181, .605)
+
+
+def straight_floor(bg, st, keep):
+    """The drawn floor's grout lines are bent: the same tiles again with straight ones, the stools' shadows painted on."""
+    def reddish(c, lo):
+        return (c.mean(2) > lo) & (c[..., 0] - c[..., 2] > 20)
+    ok = reddish(bg, 62)
+    ok[:232] = False
+    lab = measure.label(ok, connectivity=1)
+    floor = nd.binary_closing(np.pad(lab == lab[450, W // 2], 2, mode='edge'), iterations=1)[2:-2, 2:-2]
+    yy, xx = np.mgrid[:H, :W].astype(float)
+    deep = np.maximum(yy - HORIZON, 1)
+    rng = np.random.default_rng(7)
+    f = floor.astype(float)
+    shade = nd.gaussian_filter(bg.mean(2) * f, 22) / np.maximum(nd.gaussian_filter(f, 22), 1e-3)
+    shade = .6 * shade + .4 * np.median(bg.mean(2)[floor])
+    a, b = ((xx - VANISH[i]) / deep / TILE[i] for i in (0, 1))
+    far = np.clip((deep * deep * TILE[1] / (xx - VANISH[1]) - 1.6) / 1.6, 0, 1)     # rows too close together to draw fade out
+    tone = rng.normal(0, 1, (400, 400)).clip(-1.6, 1.6)
+    lum = shade * (1 + .055 * far * tone[np.floor(a).astype(int) % 400, np.floor(b).astype(int) % 400])
+    lum = lum * (1 + rng.normal(0, .028, (H, W)))
+    hue = bg[floor].mean(0) / bg[floor].mean()
+    new = lum[..., None] * hue
+    # a line is one pixel wide: the pixel nearest to it along the row or the column, whichever it crosses more squarely
+    da = np.abs(a - np.round(a)) * TILE[0] * deep / np.maximum(1, np.abs(xx - VANISH[0]) / deep)
+    db = np.abs(b - np.round(b)) * TILE[1] * deep * deep / (xx - VANISH[1])
+    for line in (da <= .5, db <= .5):
+        new = np.where(line[..., None], new * (1 + .27 * far[..., None]), new)
+    # the shadows: how much darker the picture with the stools is, where it still shows floor
+    seen = (floor & reddish(st, 40)).astype(float)
+    k = nd.gaussian_filter(st.mean(2) * seen, 2.2) / np.maximum(nd.gaussian_filter(bg.mean(2) * seen, 2.2), 1e-3)
+    k = np.where(nd.gaussian_filter(seen, 2.2) > .04, k, 1).clip(.45, 1)
+    k = np.where((yy > 232) & (yy < 322), np.where(k > .93, 1, k), 1)
+    out = np.where(floor[..., None], new * k[..., None], bg).clip(0, 255)
+    keep = keep & ~(floor & reddish(st, 40) & (yy > 250))
+    keep &= st[..., 0] - st[..., 2] < 62              # the counter's wood round a stool: it is in the room already
+    lab = measure.label(keep, connectivity=2)
+    for q in measure.regionprops(lab):
+        if q.area < 12:
+            keep[lab == q.label] = False
+    return out, st, keep
 
 
 def counter_mask(bg):

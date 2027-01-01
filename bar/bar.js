@@ -16,29 +16,38 @@
     { id: 'pretzel', name: 'Pretzel', kind: 'food', icon: 5, pose: 'chat' }
   ];
   const POSES = ['idle', 'pour', 'serve', 'shake', 'wipe', 'reach', 'restock', 'chat'];
-  // row: in bartenders.webp and faces.webp; x: where she stands; faces: the columns of faces.webp
+  // row: in bartenders.webp and faces.webp; x: where she stands; from: how many people at the bar bring her in; faces: the columns of faces.webp
   const STAFF = [
-    { id: 'rachel', name: 'Rachel', row: 0, x: 131, faces: { happy: 0, laugh: 1, calm: 2, shock: 3, wink: 4, think: 5 } },
-    { id: 'debra', name: 'Debra', row: 1, x: 88, faces: { happy: 0, laugh: 1, grump: 2, eyeroll: 3, think: 4, chat: 5 } }
+    { id: 'rachel', name: 'Rachel', row: 0, x: 131, from: 0, faces: { happy: 0, laugh: 1, calm: 2, shock: 3, wink: 4, think: 5 } },
+    { id: 'debra', name: 'Debra', row: 1, x: 88, from: 4, faces: { happy: 0, laugh: 1, grump: 2, eyeroll: 3, think: 4, chat: 5 } }
   ];
   const IDLE = ['idle', 'chat', 'idle', 'wipe', 'idle', 'restock', 'shake'];
   // the eight stools: x, the top of the back, and where a plate or glass stands on the counter
   const SEATS = [[20, 217, 44, 217], [47, 230, 70, 219], [83, 234, 104, 221], [119, 236, 138, 222], [156, 236, 176, 221], [196, 232, 213, 218], [229, 228, 208, 217], [254, 213, 232, 213]];
   const LINES = [
     { npc: 'rachel', when: 'greet', face: 'happy', text: 'Look who it is! Best swing in Stockton. Sit anywhere, hon.' },
+    { npc: 'rachel', when: 'greet', face: 'laugh', text: 'You made it! I was this close to talking to the pretzels.' },
+    { npc: 'rachel', when: 'greet', face: 'wink', text: 'Hey, you! I saved you every stool.' },
     { npc: 'debra', when: 'greet', face: 'grump', text: 'Spikes off the stool. I just wiped that.' },
     { npc: 'debra', when: 'greet', face: 'eyeroll', text: 'Oh good. Another golfer with a story.' },
     { npc: 'rachel', when: 'order', face: 'wink', text: 'Coming right up. You earned it, whatever you shot.' },
     { npc: 'rachel', when: 'order', face: 'laugh', text: 'Great choice! I say that to everybody, but I mean it with you.' },
+    { npc: 'rachel', when: 'order', face: 'happy', text: 'Ooh, yes. That pairs beautifully with a three-putt.' },
+    { npc: 'rachel', when: 'order', face: 'calm', text: 'One of those, and zero judgment. Okay, a little judgment.' },
     { npc: 'debra', when: 'order', face: 'grump', text: 'Fine. But you carry that the way you putt and I am not mopping.' },
     { npc: 'debra', when: 'order', face: 'think', text: 'That should help your back nine. Nothing else has.' },
     { npc: 'debra', when: 'many', face: 'eyeroll', text: 'Another one? You know the cart has a weight limit.' },
     { npc: 'rachel', when: 'many', face: 'shock', text: 'Wow! Somebody came hungry!' },
+    { npc: 'rachel', when: 'many', face: 'laugh', text: 'I am going to need a bigger tab!' },
+    { npc: 'rachel', when: 'cheers', face: 'happy', text: 'Cheers! May your next one find the short grass!' },
     { npc: 'rachel', when: 'cheers', face: 'laugh', text: 'Cheers! To the ones that stayed in bounds!' },
     { npc: 'debra', when: 'cheers', face: 'chat', text: 'Cheers. To your scorecard, may it rest in peace.' },
     { npc: 'rachel', when: 'chat', face: 'think', text: 'You know what I love about your swing? There is just so much of it.' },
     { npc: 'rachel', when: 'chat', face: 'calm', text: 'Somebody left a 7 iron in the restroom again. I do not ask.' },
     { npc: 'rachel', when: 'chat', face: 'happy', text: 'You look like somebody who is about to par something.' },
+    { npc: 'rachel', when: 'chat', face: 'shock', text: 'You hit it WHERE? No, no, that is impressive. In its way.' },
+    { npc: 'rachel', when: 'chat', face: 'wink', text: 'That was not a bad shot. The hole was just in the wrong place.' },
+    { npc: 'rachel', when: 'chat', face: 'laugh', text: 'Is it a lost ball if you know exactly which pond it is in?' },
     { npc: 'debra', when: 'chat', face: 'eyeroll', text: 'I have seen better lies in a marriage.' },
     { npc: 'debra', when: 'chat', face: 'think', text: 'You ever think about bowling? It has gutters. You would feel at home.' },
     { npc: 'debra', when: 'chat', face: 'happy', text: 'I like you. You make everybody else feel good about their game.' }
@@ -89,13 +98,18 @@
       pose: STAFF.map((s, i) => ({ p: 'idle', i: i * 3, until: 0 })), used: {}
     };
 
+    // everyone at the bar, me included; just me while the host has no room of others
+    const people = () => { let n = 1; try { if (host.room) n = Math.max(1, host.room.list().length); } catch (e) { n = 1; } return n; };
+    const working = s => st.people >= s.from;
+    st.people = people();
+
     /* ---------- the page ---------- */
     const style = el('style'); style.textContent = CSS;
     const all = el('div', 'all'), scene = el('div', 'scene'), cv = el('canvas'), tag = el('div', 'tag', (host.player && host.player.name) || 'Player');
     const exit = el('button', 'exit', TEXT[where] || TEXT.before), dock = el('div', 'dock'), say = el('div', 'say'), face = el('i'), words = el('div');
     const who = el('b'), line = el('p'), row = el('div', 'row'), bMenu = el('button', '', TEXT.menu), bCheers = el('button', '', TEXT.cheers);
     const panel = el('div', 'panel'), grid = el('div', 'grid'), tabl = el('div', 'tabl'), shut = el('button', '', TEXT.close);
-    cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'The bar: eight stools, two bartenders'); line.setAttribute('aria-live', 'polite');
+    cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'The bar: eight stools, the bartender'); line.setAttribute('aria-live', 'polite');
     words.append(who, line); say.append(face, words); row.append(bMenu, bCheers); dock.append(say, row);
     panel.append(grid, tabl, shut); panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', TEXT.menu);
     scene.append(cv, tag); all.append(scene, dock, exit, panel); sh.replaceChildren(style, all);
@@ -108,7 +122,7 @@
     function draw() {
       raf = 0; if (st.dead || st.paused || !st.ready || document.hidden) return;
       const c = low.getContext('2d'); c.drawImage(img.room, 0, 0);
-      STAFF.forEach((s, i) => c.drawImage(img.bartenders, POSES.indexOf(st.pose[i].p) * 46, s.row * 62, 46, 62, s.x - 23, 215 - 62, 46, 62));
+      STAFF.forEach((s, i) => working(s) && c.drawImage(img.bartenders, POSES.indexOf(st.pose[i].p) * 46, s.row * 62, 46, 62, s.x - 23, 215 - 62, 46, 62));
       c.drawImage(img.front, 0, 180);
       const s = SEATS[st.seat], up = st.lift;
       if (st.plate && !up) { const [x, y] = plateBox(); c.drawImage(img.small, st.plate.icon * 22, 0, 22, 18, x, y, 22, 18); }
@@ -137,7 +151,7 @@
     /* ---------- what happens ---------- */
     function speak(when, npc) {
       const h = words.querySelector('small'); if (h) h.remove();   // (the hint goes with the first thing said after the greeting)
-      const all_ = LINES.filter(l => l.when === when && (!npc || l.npc === npc)), used = st.used[when + (npc || '')] || (st.used[when + (npc || '')] = []);
+      const all_ = LINES.filter(l => l.when === when && (npc ? l.npc === npc : working(STAFF.find(q => q.id === l.npc)))), used = st.used[when + (npc || '')] || (st.used[when + (npc || '')] = []);
       let pool = all_.filter(l => !used.includes(l)); if (!pool.length) { used.length = 0; pool = all_; }
       const l = pool[Math.random() * pool.length | 0]; if (!l) return null;
       used.push(l); const s = STAFF.find(q => q.id === l.npc);
@@ -150,7 +164,7 @@
     // the one timer: to whichever comes first, a bartender's next move or a glass coming down
     function wait() {
       clearTimeout(timer); timer = 0; if (st.dead || st.paused || !st.ready || document.hidden) return;
-      const next = Math.min(...st.pose.map(q => q.until), st.liftTo || Infinity);
+      const next = Math.min(...st.pose.filter((q, i) => working(STAFF[i])).map(q => q.until), st.liftTo || Infinity);
       timer = setTimeout(() => {
         const now = performance.now() + 20;
         if (st.liftTo && st.liftTo <= now) { st.lift = 0; st.liftTo = 0; redraw(); }
@@ -183,7 +197,7 @@
       if (!st.ready) return;
       const b = scene.getBoundingClientRect(), x = (e.clientX - b.left) / scale + ox, y = (e.clientY - b.top) / scale + oy;
       if (st.plate) { const [px, py] = plateBox(); if (Math.abs(x - px - 11) < 13 && Math.abs(y - py - 9) < 12) { st.plate = null; redraw(); return; } }
-      const s = STAFF.findIndex(q => Math.abs(x - q.x) < 21 && y > 150 && y < 212);
+      const s = STAFF.findIndex(q => working(q) && Math.abs(x - q.x) < 21 && y > 150 && y < 212);
       if (s >= 0) { speak('chat', STAFF[s].id); pose(s, 'chat', 3000); return; }
       if (y < 205 || y > 320) return;
       let k = 0; SEATS.forEach((q, i) => { if (Math.abs(q[0] - x) < Math.abs(SEATS[k][0] - x)) k = i; });
@@ -196,6 +210,9 @@
     bMenu.onclick = open; bCheers.onclick = cheers; shut.onclick = back; exit.onclick = () => host.exit(); scene.onclick = tap;
     const vis = () => { if (!document.hidden) { redraw(); wait(); } else { clearTimeout(timer); timer = 0; } };
     // (watches its own size: an iPhone's resize event comes before the turned page has its new size)
+    // people come and go: with the fourth the second bartender comes in, and she goes again after
+    const crowd = () => { const n = people(); if (n === st.people) return; st.people = n; redraw(); wait(); };
+    const unroom = host.room ? host.room.subscribe(crowd) : null;
     const ro = new ResizeObserver(layout); ro.observe(root); document.addEventListener('visibilitychange', vis);
 
     Promise.all(FILES.map(n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(img[n] = i); i.onerror = no; i.src = url(n); }))).then(() => {
@@ -209,7 +226,7 @@
     return {
       unmount() {
         if (st.dead) return; st.dead = true; cancelAnimationFrame(raf); clearTimeout(timer);
-        ro.disconnect(); document.removeEventListener('visibilitychange', vis); sh.replaceChildren();
+        ro.disconnect(); if (unroom) unroom(); document.removeEventListener('visibilitychange', vis); sh.replaceChildren();
       },
       pause() { st.paused = true; clearTimeout(timer); timer = 0; },
       resume() { if (st.paused) { st.paused = false; redraw(); wait(); } },
