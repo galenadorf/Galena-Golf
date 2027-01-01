@@ -5,6 +5,7 @@ const { open } = require('./browser'), path = require('path');
   const out = process.argv[2], { browser, p, errors } = await open('index.html', { play: false });
   let bad = 0; const check = (w, ok, x) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', w, x === undefined ? '' : JSON.stringify(x)); };
   const shot = n => (out ? p.screenshot({ path: path.join(out, `bar_${n}.png`), timeout: 60000 }) : null);
+  await p.evaluate(() => { window.addEventListener('resize', e => { if (window.noRs) e.stopImmediatePropagation(); }, true); });   // (added before the bar's own)
   check('guest sees no door', await p.evaluate(() => { barDoor(); return $('barDoor').hidden; }));
   await p.evaluate(() => barOpen()); check('guest cannot open it', await p.evaluate(() => !BAR.h));
   await p.evaluate(() => { PID.reg = { pid: 'P001', name: 'Test', admin: true }; barDoor(); });
@@ -20,6 +21,14 @@ const { open } = require('./browser'), path = require('path');
   const draws = await q(async () => { let n = 0; const r = W.renderer || W.ren; if (!r) return -1; const a = r.info.render.frame; await new Promise(z => setTimeout(z, 1500)); n = r.info.render.frame - a; return n; });
   check('golf scene not drawn', draws === 0, draws);
   for (const [n, w, h] of [['safari', 393, 660], ['i16e', 390, 844], ['promax', 440, 956]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(400); await shot(n); }
+  // turned on its side and back, as an iPhone does it: the resize event comes while the page still has the old size, and none after
+  await p.setViewportSize({ width: 393, height: 852 }); await p.waitForTimeout(400);
+  const wide = () => q(() => { const r = $('bar').shadowRoot.querySelector('canvas').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.left)]; }), w0 = await wide();
+  await p.setViewportSize({ width: 852, height: 393 }); await p.waitForTimeout(400);
+  await q(() => { window.noRs = true; });
+  await p.setViewportSize({ width: 393, height: 852 }); await p.waitForTimeout(600); const w1 = await wide();
+  await q(() => { window.noRs = false; });
+  check('turned and back: same size', w0.join() === w1.join(), [w0, w1]); await shot('turned');
   await btn('.exit'); check('left', await q(() => !BAR.h && !document.getElementById('bar')));
   const leak = await q(async () => {
     const add = EventTarget.prototype.addEventListener, rem = EventTarget.prototype.removeEventListener; let n = 0;

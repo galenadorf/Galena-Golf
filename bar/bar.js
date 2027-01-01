@@ -195,7 +195,8 @@
     }
     bMenu.onclick = open; bCheers.onclick = cheers; shut.onclick = back; exit.onclick = () => host.exit(); scene.onclick = tap;
     const vis = () => { if (!document.hidden) { redraw(); wait(); } else { clearTimeout(timer); timer = 0; } };
-    window.addEventListener('resize', layout); document.addEventListener('visibilitychange', vis);
+    // (watches its own size: an iPhone's resize event comes before the turned page has its new size)
+    const ro = new ResizeObserver(layout); ro.observe(root); document.addEventListener('visibilitychange', vis);
 
     Promise.all(FILES.map(n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(img[n] = i); i.onerror = no; i.src = url(n); }))).then(() => {
       if (st.dead) return;
@@ -208,7 +209,7 @@
     return {
       unmount() {
         if (st.dead) return; st.dead = true; cancelAnimationFrame(raf); clearTimeout(timer);
-        window.removeEventListener('resize', layout); document.removeEventListener('visibilitychange', vis); sh.replaceChildren();
+        ro.disconnect(); document.removeEventListener('visibilitychange', vis); sh.replaceChildren();
       },
       pause() { st.paused = true; clearTimeout(timer); timer = 0; },
       resume() { if (st.paused) { st.paused = false; redraw(); wait(); } },

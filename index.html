@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><style>
 :root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
 .cfList{display:flex;flex-direction:column;gap:6px;max-height:48vh;overflow:auto}
@@ -6928,7 +6928,8 @@ function initThree() {
   initParticles();
   window.addEventListener('resize', onResize);
   onResize();
-  window.addEventListener('orientationchange', () => [150, 500, 1200].forEach(ms => setTimeout(onResize, ms))); // the rotated layout settles after the event
+  window.addEventListener('orientationchange', () => [150, 500, 1200].forEach(ms => setTimeout(() => { unzoom(); onResize(); }, ms))); // the rotated layout settles after the event
+  new ResizeObserver(() => { if (window.innerWidth !== UI.rsW || VH() !== UI.rsH) onResize(); }).observe(document.documentElement); // (and whenever it does)
 }
 
 /* ---------- particles ---------- */
@@ -13174,10 +13175,15 @@ function fillGap() {
     return 0;
   }
 }
+// a phone turned on its side and back can keep the page zoomed in: writing the viewport rule again makes iOS go back to its scale of 1
+function unzoom() {
+  const vv = window.visualViewport, m = document.querySelector('meta[name=viewport]'); if (!vv || !m || Math.abs(vv.scale - 1) < .01) return;
+  const c = m.content; m.content = c + ',minimum-scale=1'; requestAnimationFrame(() => { m.content = c; window.scrollTo(0, 0); });
+}
 function onResize() {
   W.stillDrawn = false;
   UI.pcT = -1e9; if (UI.pt) UI.pt.w = 0; UI.btWH = null;   // re-measure the HUD tags
-  const w = window.innerWidth, h = VH(), gap = fillGap(); SHV = gap ? h + gap : 0;
+  const w = UI.rsW = window.innerWidth, h = UI.rsH = VH(), gap = fillGap(); SHV = gap ? h + gap : 0;
   const gl = $('gl'); gl.style.bottom = gap ? 'auto' : ''; gl.style.height = gap ? (h + gap) + 'px' : '';
   W.ren.setSize(w, h + gap, false);
   W.cam.aspect = w / h; W.cam.fov = 58;

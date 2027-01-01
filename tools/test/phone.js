@@ -29,6 +29,8 @@ const SIZES = [['safari', 393, 660], ['i16e', 390, 844], ['i15', 393, 852], ['i1
   await send('touchEnd', []); check('two thumbs: backswing', back[0] === 'back' && back[1] > .2 && back[2], back); check('two thumbs: struck', st[1] && (st[0] === 'flight' || st[2] > n0), st);
   check('upright: no notice', await p.evaluate(() => getComputedStyle($('turn')).display === 'none'));
   await p.setViewportSize({ width: 852, height: 393 }); await p.waitForTimeout(300); check('on its side: notice', await p.evaluate(() => getComputedStyle($('turn')).display === 'flex'));
+  await p.setViewportSize({ width: 393, height: 852 }); await p.waitForTimeout(500);
+  const back2 = await p.evaluate(() => [W.cam.aspect.toFixed(3), (innerWidth / innerHeight).toFixed(3), visualViewport.scale]); check('turned back: fits again', back2[0] === back2[1] && back2[2] === 1, back2);
   await p.setViewportSize({ width: 393, height: 380 }); check('Android keyboard: no notice', await p.evaluate(() => getComputedStyle($('turn')).display === 'none'));
   check('page errors', !errors.length, errors.slice(0, 5)); await browser.close(); process.exit(bad ? 1 : 0);
 })();
