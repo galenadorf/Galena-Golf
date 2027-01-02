@@ -45,7 +45,7 @@
       'Each round’s points cancel out: only the better player scores, and only the difference. First to 21 wins.'
     ],
     darts: [
-      'Hold your thumb on the picture: the sight sits above it, and it sways. Let go to throw.',
+      'Hold your thumb on the picture: the sight sits above it, and it wanders. Let go to throw, and don’t take too long.',
       'Three darts a turn. Start at 301 and get down to exactly nothing.',
       'The thin outer ring counts double, the thin inner ring triple. Green round the middle is 25, red is 50.',
       'Go below nothing and the turn is a bust: you are back where it started.'
@@ -66,6 +66,7 @@
     bets: ['Bet peanuts on the game on TV. Everybody here sees the same game at the same time.', 'Pick how many, then what happens next. Each button says what it pays, your own peanuts included.'],
     juke: ['It’s been broken since 1994. Kick it. That’s the game.']
   };
+  const WANDER = 0.22; // how far the darts' sight strays from the thumb (the board is 1 from middle to edge)
   const START = 50,
     PITY = 20,
     TABCOST = 4,
@@ -1602,7 +1603,11 @@
           const R = dartR(p.H),
             high = (80 / c.getBoundingClientRect().width) * 240,   // (so many of the phone's pixels above the thumb)
             at = q => [(q[0] - 120) / R, (q[1] - high - p.H / 2) / R];
-          let t = Math.random() * 9,
+          // (the sight drifts after one spot near the thumb, then another, so there is no rhythm to learn; after three seconds it strays farther)
+          const w = [0, 0],
+            v = [0, 0];
+          let to = [0, 0],
+            next = 0,
             held = 0;
           aim = { p: at(p.at(e)), s: [0, 0] };
           c.onpointermove = m => {
@@ -1610,10 +1615,19 @@
           };
           run(dt => {
             if (!aim || !aim.p) return false;
-            t += dt;
             held += dt;
-            const k = 0.075 + Math.max(0, held - 2.5) * 0.03;
-            aim.s = [aim.p[0] + k * (Math.sin(t * 2.3) + 0.6 * Math.sin(t * 5.1)), aim.p[1] + k * (Math.sin(t * 2.9 + 1) + 0.6 * Math.sin(t * 4.3))];
+            next -= dt;
+            if (next <= 0) {
+              next = rnd(0.25, 0.7);
+              const a = rnd(0, 6.283),
+                q = WANDER * (1 + Math.min(2, Math.max(0, held - 3) * 0.25)) * rnd(0.35, 1);
+              to = [Math.cos(a) * q, Math.sin(a) * q];
+            }
+            for (const j of [0, 1]) {
+              v[j] += ((to[j] - w[j]) * 26 - v[j] * 6.5) * dt;
+              w[j] += v[j] * dt;
+            }
+            aim.s = [aim.p[0] + w[0], aim.p[1] + w[1]];
             p.draw();
           });
         };
