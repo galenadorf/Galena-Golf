@@ -220,6 +220,115 @@
     c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   };
 
+  // a stack of beer mats at any tilt, l: [x, y, odd] from the back: cardboard, printed rim, and a flag on the green once there is room for it
+  const mats = (c, l, r, ry) => {
+    ry = Math.floor(Math.max(2, ry)) + 0.4;
+    for (const [x, y] of l) {
+      disc(c, x, y + 1, r + 1, ry + 1, '#14100e');
+      disc(c, x, y, r + 1, ry + 1, '#14100e');
+    }
+    for (const [x, y, odd] of l) {
+      const ink = odd ? '#2c6a3c' : '#c04028';
+      disc(c, x, y + 1, r, ry, odd ? '#8f6a40' : '#b98d58');
+      disc(c, x, y, r, ry, '#f6e9d2');
+      if (ry < 3) {
+        box(c, x - r * 0.7, y, r * 1.4, 1, ink);
+        continue;
+      }
+      disc(c, x, y, r - 1.5, ry * 0.87, ink);
+      disc(c, x, y, r - 4, ry * 0.68, '#f6e9d2');
+      if (ry < 7) continue;
+      const q = ry / 12;
+      disc(c, x, y + 5 * q, 5, 1.4, '#4c9a3c');
+      box(c, x, y - 6 * q, 1, 11 * q, '#14100e');
+      box(c, x + 1, y - 6 * q, 5, 4 * q, ink);
+    }
+  };
+  // the hand that catches them, seen from the thumb's side: every part is its joints, [x, y, radius] from root to tip; lit while a catch would count
+  const HAND = {
+    palm: [[92, 34, 7], [70, 31, 7.5], [56, 25, 10.5]],
+    open: [
+      [[55, 16, 4], [45, 7, 3.3], [37, 6, 2.9], [31, 9, 2.5]],
+      [[53, 17, 4.4], [39, 6, 3.6], [29, 7, 3.1], [22, 12, 2.7]],
+      [[51, 19, 4.6], [35, 9, 3.8], [23, 11, 3.3], [15, 17, 2.9]],
+      [[50, 23, 4.8], [34, 15, 3.9], [23, 17, 3.4], [16, 22, 3]],
+      [[62, 34, 7.5], [52, 41, 5.6], [43, 42, 4.7], [35, 38, 3.8]]
+    ],
+    shut: [
+      [[55, 16, 4], [45, 8, 3.3], [37, 9, 2.9], [32, 14, 2.5]],
+      [[53, 17, 4.4], [39, 7, 3.6], [29, 10, 3.1], [23, 17, 2.7]],
+      [[51, 19, 4.6], [35, 10, 3.8], [25, 15, 3.3], [21, 24, 2.9]],
+      [[50, 23, 4.8], [35, 16, 3.9], [27, 21, 3.4], [25, 29, 3]],
+      [[62, 34, 7.5], [52, 41, 5.6], [42, 41, 4.7], [34, 36, 3.8]]
+    ]
+  };
+  const HANDS = {};
+  function flipHand(shut, lit) {
+    const key = (shut ? 's' : 'o') + (lit ? 'l' : '');
+    if (HANDS[key]) return HANDS[key];
+    const o = (HANDS[key] = el('canvas')),
+      W = 104,
+      H = 54,
+      c = ((o.width = W), (o.height = H), o.getContext('2d')),
+      [hi, mid, low, line, nail] = lit ? ['#ffe6c0', '#ffd09a', '#eaa468', '#a8623a', '#fff3e4'] : ['#f6c594', '#e0a06c', '#b8744a', '#74401f', '#fbdcc4'];
+    // how far a point is outside a part, and how far down its side (-1 top, 1 bottom)
+    const near = (l, x, y) => {
+      let g = 99,
+        v = 0;
+      for (let i = 1; i < l.length; i++) {
+        const [ax, ay, ar] = l[i - 1],
+          [bx, by, br] = l[i],
+          u = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1),
+          r = ar + (br - ar) * u,
+          dy = y - ay - (by - ay) * u,
+          d = Math.hypot(x - ax - (bx - ax) * u, dy) - r;
+        if (d < g) {
+          g = d;
+          v = dy / r;
+        }
+      }
+      return [g, v];
+    };
+    const done = new Set();
+    const paint = (l, finger) => {
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++) {
+          const [g, v] = near(l, x, y);
+          if (g >= 1) continue;
+          const inside = finger && near(HAND.palm, x, y)[0] < -2.5;   // (a finger's root runs into the hand without a line)
+          if (g > -0.01) {
+            if (!inside) box(c, x, y, 1, 1, done.has(y * W + x) ? line : '#14100e');   // (brown between the fingers, black all round)
+          } else box(c, x, y, 1, 1, v < -0.3 && !inside ? hi : v > 0.45 && !inside ? low : mid);
+        }
+      for (let i = 0; i < W * H; i++) if (near(l, i % W, Math.floor(i / W))[0] < 0) done.add(i);
+    };
+    paint(HAND.palm, false);
+    (shut ? HAND.shut : HAND.open).forEach((l, i) => {
+      paint(l, true);
+      const thumb = i === 4,
+        [x, y] = l[3],
+        [kx, ky, kr] = l[1];
+      // the nail on the outside of the tip, and the creases of the knuckle
+      if (thumb) {
+        box(c, x - 2, y + 1, 5, 2, nail);
+        box(c, x - 1, y + 3, 4, 1, low);
+      } else {
+        box(c, x - 2, y - 2, 2, 3, nail);
+        box(c, x, y - 2, 1, 2, low);
+      }
+      box(c, kx, ky + (thumb ? 1 : 1 - kr), 1, 2, low);
+      box(c, kx + 2, ky + (thumb ? 1 : 1 - kr), 1, 2, low);
+    });
+    // a blue sleeve with a white cuff
+    box(c, 75, 22, 29, 24, '#14100e');
+    box(c, 76, 23, 4, 22, '#f6e9d2');
+    box(c, 76, 41, 4, 4, '#c9b794');
+    box(c, 81, 23, 23, 22, '#3454b0');
+    box(c, 81, 23, 23, 4, '#5676d2');
+    box(c, 81, 40, 23, 5, '#24397c');
+    return o;
+  }
+
   // the tiles' pictures, 24 x 20
   const TILE = {
     liar: c => {
@@ -2143,41 +2252,54 @@
         let n = 1,
           ph = 'set',
           t = 0,
+          held = 0,   // (how many the hand is still showing, just after a catch: a picture only, the next flip need not wait for it)
           bits = [];
         const best = () => int(save.rec.cf),
           note = el('div', 'wall'),
           AIR = 0.95,
           win = () => Math.max(0.035, 0.1 - n * 0.0042),
           p = stage(PW, (c, H) => {
+            const edge = Math.round(H * 0.74),
+              X = PW * 0.56;
             box(c, 0, 0, PW, H, '#3a2217');
             for (let i = 0; i < 9; i++) box(c, i * 20 + 9, 0, 1, H, '#2a1810');
-            const edge = Math.round(H * 0.72);
-            box(c, 0, edge, PW * 0.5, 7, '#c98d4a');
-            box(c, 0, edge + 7, PW * 0.5, H, '#7a4a28');
-            const X = PW * 0.58,
-              f = t / AIR,
-              y = ph === 'set' ? edge - 2 : edge - 6 - Math.sin(Math.min(1.1, f) * Math.PI) * (edge - 24),
-              a = ph === 'set' ? 0 : f * Math.PI,
-              k = Math.cos(a);
-            const good = ph === 'up' && Math.abs(t - AIR) < win();
-            box(c, X + 17, edge - 12, 26, 7, '#14100e');
-            box(c, X + 18, edge - 11, 30, 5, good ? '#ffd9a8' : '#d89a68');
-            box(c, X + 18, edge - 1, 30, 7, '#14100e');
-            box(c, X + 19, edge, 30, 5, '#d89a68');
-            box(c, X + 46, edge - 12, 40, 20, '#3454b0');
-            if (ph === 'down') {
-              for (const b of bits) {
-                disc(c, b.x, b.y, 7, Math.max(1, Math.abs(Math.cos(b.a)) * 5), '#14100e');
-                disc(c, b.x, b.y, 6, Math.max(1, Math.abs(Math.cos(b.a)) * 4), b.c);
-              }
-            } else {
-              const th = Math.min(3, 40 / n);
-              for (let i = 0; i < n; i++) {
-                const q = (i - (n - 1) / 2) * th;
-                disc(c, X, y - q * k - (ph === 'set' ? (n * th) / 2 : 0), 14, Math.max(1, Math.abs(Math.sin(a)) * 11 + 1.5), '#14100e');
-                disc(c, X, y - q * k - (ph === 'set' ? (n * th) / 2 : 0), 13, Math.max(0.8, Math.abs(Math.sin(a)) * 10 + 0.7), i % 2 ? '#d8a860' : '#c04028');
-              }
+            // the bar, its end under the coasters: glossy top, rounded lip, dark front with a panel
+            box(c, 0, edge - 5, X - 1, 16, '#14100e');
+            box(c, 0, edge - 4, X - 2, 8, '#f08a1c');
+            box(c, 0, edge - 4, X - 2, 1, '#ffc35a');
+            for (const [x, y, w] of [[6, 0, 20], [40, -2, 26], [70, 1, 14], [18, 2, 30]]) box(c, x, edge + y, w, 1, '#d06f10');
+            box(c, 0, edge + 4, X - 2, 2, '#ffb040');
+            box(c, 0, edge + 6, X - 2, 4, '#a84c10');
+            box(c, 0, edge + 11, X - 9, H, '#14100e');
+            box(c, 0, edge + 11, X - 10, H, '#6e3517');
+            box(c, 0, edge + 11, X - 10, 2, '#43200f');
+            for (const x of [8, 50]) {
+              box(c, x, edge + 17, 34, H, '#43200f');
+              box(c, x + 1, edge + 18, 33, H, '#7f401c');
             }
+            if (env.img && env.img.small) {
+              disc(c, 27, edge + 1, 11, 2, '#b85a10');
+              c.drawImage(env.img.small, 22, 0, 22, 18, 16, edge - 17, 22, 18);   // (somebody's beer)
+            }
+            const good = ph === 'up' && Math.abs(t - AIR) < win(),
+              shut = held > 0 || ph === 'down',
+              hx = held ? 80 : 101,
+              hy = edge - 36;
+            c.drawImage(flipHand(shut, good), hx, hy);
+            if (ph === 'down') {
+              for (const b of bits) mats(c, [[b.x, b.y, b.c]], 11, Math.abs(Math.cos(b.a)) * 9);
+              return;
+            }
+            const f = t / AIR,
+              up = ph === 'up',
+              a = up ? f * Math.PI : 0,
+              m = held || n,
+              th = held ? Math.min(3, 12 / m) : Math.min(3, 40 / m),   // (squeezed in the hand)
+              k = Math.cos(a),
+              y = held ? edge - 6 + ((m - 1) * th) / 2 : up ? edge - 6 - Math.sin(Math.min(1.1, f) * Math.PI) * (edge - 21) : edge - 2;
+            const l = Array.from({ length: m }, (v, i) => [held ? X + 2 : X, y - (up ? (i - (m - 1) / 2) * th * k : i * th), i % 2]);
+            mats(c, k < 0 ? l.reverse() : l, 14, Math.abs(Math.sin(a)) * 12);
+            if (held) c.drawImage(flipHand(true, false), 0, 0, 36, 32, hx, hy, 36, 32);   // (the fingers close over them)
           });
         const head = () => {
           note.replaceChildren(el('b', '', `Coasters: ${n}. `), `Your best: ${best()}.`);
@@ -2195,7 +2317,7 @@
             vx: rnd(-60, 60),
             vy: rnd(-110, -20),
             w: rnd(-14, 14),
-            c: i % 2 ? '#d8a860' : '#c04028'
+            c: i % 2
           }));
           ph = 'down';
           sound('clack');
@@ -2227,6 +2349,7 @@
         function tap() {
           if (ph === 'down') return;
           if (ph === 'set') {
+            held = 0;
             ph = 'up';
             t = 0;
             sound('whoosh');
@@ -2247,6 +2370,7 @@
             raf = 0;
             sound('clack');
             const got = n;
+            held = got;
             n++;
             t = 0;
             if (got > best()) {
@@ -2258,6 +2382,14 @@
             } else tell(`Caught ${got}.`);
             p.draw();
             head();
+            let s = 0;
+            run(
+              dt => (s += dt) < 0.6,
+              () => {
+                held = 0;
+                p.draw();
+              }
+            );
           } else miss();
         }
         body.prepend(note);
