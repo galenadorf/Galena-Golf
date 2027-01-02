@@ -227,6 +227,31 @@ def guest():
     return im
 
 
+def mend_stools(im):
+    """By hand, on the finished stools (272 x 115): the counter's far edge came along with them as a thin dark line and crossed the people's backs; the last
+    stool had a hole in its back and scraps beside it. Mending twice changes nothing."""
+    a = np.array(im.convert('RGBA'))
+    ink = (11, 10, 12, 255)
+    for y, x in {14: 22, 15: 23, 16: 23, 17: 24, 18: 24, 19: 24, 20: 24, 21: 25, 22: 27}.items():
+        a[y, x:112] = 0                                 # the line, right of the first stool's back
+    a[23, 46:60] = 0
+    a[18, 232:243] = a[19, 232:239] = a[20, 232:239] = 0        # and between the last two
+    a[7:9, 250:256] = 0
+    leather = (a[..., 3] > 0) & (a[..., :3].astype(int).sum(2) >= 130)
+    for y in range(7, 18):                              # the last stool's back: its outline on both sides, nothing beyond
+        x = np.nonzero(leather[y, 250:])[0] + 250
+        a[y, 244:x[0]] = a[y, x[-1] + 1:] = 0
+        a[y, x[0] - 1] = a[y, x[-1] + 1] = ink
+    for y in range(23, 34):                             # its hole: light as on the left of it, dark toward the edge
+        gap = [x for x in range(250, 261) if not a[y, x, 3]]
+        for n, x in enumerate(gap):
+            a[y, x] = a[y, gap[0] - 1] if n < len(gap) * .4 else a[20, 259]
+    for y, x in ((25, 30), (26, 31), (26, 32), (28, 32), (33, 129), (33, 130)):
+        if not a[y, x, 3]:
+            a[y, x] = a[y, x - 1]
+    return Image.fromarray(a)
+
+
 def main():
     bg, st, stm = room_layers()
     front = counter_mask(bg)
@@ -259,7 +284,7 @@ def main():
     fr[..., 3] = np.where(front, 255, 0)
     fr[300:, :, 3] = 0
     save(Image.fromarray(fr).crop((0, 180, W, 300)), 'front.webp')
-    save(img(st, stm).crop((0, 205, W, 320)), 'stools.webp')
+    save(mend_stools(img(st, stm).crop((0, 205, W, 320))), 'stools.webp')
     save(strip([bars[r, p] for r in (0, 1) for p in POSES], BW, BH, 8), 'bartenders.webp')
     save(strip(parts['faces'][0] + parts['faces'][1], 56, 60, 6), 'faces.webp')
     save(strip(parts['icons'], 48, 40, 6), 'icons.webp')
@@ -278,4 +303,5 @@ def main():
         o.resize((o.width * 3, o.height * 3), 0).convert('RGB').save(os.path.join(sys.argv[1], 'bar_art.png'))
 
 
-main()
+if __name__ == '__main__':
+    main()

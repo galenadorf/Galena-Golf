@@ -11,7 +11,7 @@ from scipy import ndimage as nd
 
 SRC = '/mnt/k/- Share/bar_demo/'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../bar/img/people.webp')
-SHEETS = [('P001', 'Calvin.webp')]
+SHEETS = [('P001', 'Calvin.webp'), ('P004', 'Smokey.webp'), ('P005', 'Wilson.webp')]
 CW, CH = 48, 56          # a cell; a seated figure is CH tall, its middle on the cell's
 FACE = 40                # the portrait, head and collar, this many pixels square
 COLOURS = 48             # a player

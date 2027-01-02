@@ -49,7 +49,7 @@
   const FILES = ['room', 'front', 'stools', 'bartenders', 'faces', 'icons', 'small', 'guest', 'people', 'dice'];
   // whoever has a likeness, by Player ID: the rows of people.webp (tools/bar/people.py), each three seated views and a portrait. VIEW: which one a stool takes,
   // minus = mirrored (the stools on the right are turned the other way)
-  const PEOPLE = ['P001'], VIEW = [3, 3, 2, 1, -1, -2, -3, -3];
+  const PEOPLE = ['P001', 'P004', 'P005'], VIEW = [3, 3, 2, 1, -1, -2, -3, -3];
 
   const CSS = `
     :host{all:initial}
@@ -160,7 +160,7 @@
     let raf = 0, timer = 0, scale = 1, oy = 0, ox = 0;
     // (the two in the middle share one gap: closer to their own when both have something)
     const fed = k => { const p = st.sat.get(k); return !!(p && item(p.plate)); };
-    const plateBox = k => { const q = SEATS[k], near = (k === MIDS - 1 || k === MIDS) && fed(MIDS - 1) && fed(MIDS); return [Math.max(0, q[0] + side(k) * (near ? 12 : 18) - PW / 2), q[2] - PH]; };
+    const plateBox = k => { const q = SEATS[k], near = (k === MIDS - 1 || k === MIDS) && fed(MIDS - 1) && fed(MIDS); return [Math.max(0, q[0] + side(k) * (near ? 12 : k === 0 || k === SEATS.length - 1 ? 13 : 18) - PW / 2), q[2] - PH]; };
     const plates = new Map();
     function plate(m, k) {
       const key = m.id + k; if (plates.has(key)) return plates.get(key);
@@ -198,15 +198,19 @@
       STAFF.forEach((s, i) => working(s) && c.drawImage(img.bartenders, POSES.indexOf(st.pose[i].p) * 46, s.row * 62, 46, 62, s.x - 23, 215 - 62, 46, 62));
       c.drawImage(img.front, 0, 180);
       const order_ = [...st.sat.keys()].sort((a, b) => SEATS[a][1] - SEATS[b][1]), names = [];
+      // (what is served stands on the counter before whoever it is for: behind all the people, so a neighbour may hide some of it and nothing floats by a head)
+      const serve_ = up_ => {
+        for (const k of order_) {
+          const p = st.sat.get(k), q = SEATS[k], up = st.lifts.has(p.id), m = item(p.plate) || (up ? MENU[1] : null), b = plateBox(k); if (!m || up !== up_) continue;
+          c.drawImage(plate(m, k), up ? Math.max(0, Math.min(W - PW, q[0] + side(k) * 20 - PW / 2)) : b[0], up ? q[1] - 56 : b[1] - 4);
+        }
+      };
+      serve_(false);
       for (const k of order_) {
         const p = st.sat.get(k), q = SEATS[k]; sitter(c, p, k, q[1] - 46 - (st.lifts.has(p.id) ? 4 : 0));
         const t = el('div', p.id === ME ? 'tag me' : 'tag', p.name); place(t, q[0], q[1] + (k % 2 ? 9 : 22), 30); names.push(t);
       }
-      // (over the people, so a neighbour's head never hides it; raised beside the head for a cheers)
-      for (const k of order_) {
-        const p = st.sat.get(k), q = SEATS[k], up = st.lifts.has(p.id), m = item(p.plate) || (up ? MENU[1] : null), b = plateBox(k);
-        if (m) c.drawImage(plate(m, k), up ? Math.max(0, Math.min(W - PW, q[0] + side(k) * 20 - PW / 2)) : b[0], up ? q[1] - 56 : b[1] - 4);
-      }
+      serve_(true);   // (raised for a cheers: beside the head, over everybody)
       for (const k of order_) { const p = st.sat.get(k), b = st.bubs.get(p.id); if (b) { const e = b.el = el('div', 'bub', b.text); place(e, SEATS[k][0], SEATS[k][1] - (st.rolls.has(p.id) ? 82 : 50), 92); names.push(e); } }
       if (st.over) { const e = el('div', 'more', `+${st.over} ${TEXT.more}`); e.style.top = (325 - oy) * scale + 'px'; names.push(e); }
       c.drawImage(img.stools, 0, 205);
