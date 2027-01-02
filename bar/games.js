@@ -20,9 +20,9 @@
       how: 'Five dice each, kept secret. Bid how many of a face are on the whole table, ones are wild. Raise it, or call the liar. Three strikes and you’re out.'
     },
     { id: 'bags', name: 'Bags', table: true, min: 2, max: 2, how: 'Flick a bag up the board. On the board 1, in the hole 3. First to 21.' },
-    { id: 'darts', name: 'Darts', table: true, min: 2, max: 4, how: 'Hold to aim, let go to throw. Get from 301 to exactly nothing. Too many, and the turn is a bust.' },
-    { id: 'pin', name: 'Closest', how: 'Tap to swing, tap to stop the power, tap to stop the line. Allow for the wind. One swing a day counts.' },
-    { id: 'putt', name: 'Glass putt', how: 'Flick the ball into the glass. The floor is never level.' },
+    { id: 'darts', name: 'Darts', table: true, min: 2, max: 4, how: 'Hold below the board to aim, let go to throw. Get from 301 to exactly nothing. Too many, and the turn is a bust.' },
+    { id: 'pin', name: 'Closest', how: 'Stop the line, then stop the spot. The wind moves the ball as far as its arrow. One swing a day counts.' },
+    { id: 'putt', name: 'Glass putt', how: 'Flick the ball into the glass. The floor is never level: aim against the arrows.' },
     { id: 'flip', name: 'Coasters', how: 'Tap to flip them, tap again to catch them as they come down. One more every time.' },
     { id: 'pull', name: 'Pull tabs', how: 'Swipe each strip open. Three of a kind across wins.' },
     { id: 'bets', name: 'Football', how: 'The game on TV, for peanuts. Everyone here sees the same plays.' },
@@ -104,7 +104,7 @@
     .gl{font-size:14px;line-height:19px;height:57px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;color:#f6e9d2}
     .gl p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}.gl b{font:600 13px Oswald,sans-serif;color:#e0894a;margin-right:6px}.gl .me b{color:#f2b632}.gc input{height:44px}
     .gc .write button{min-height:44px;font-size:15px}
-    .tight .gl{height:19px}.tight .wall.w{display:none}.typing .gb,.typing .gf,.typing .gq{display:none}.typing .gc{flex:1;border:0;padding:0;min-height:0}.typing .gl{flex:1;height:auto}.typing .gl p{white-space:normal}
+    .tight .gl{height:19px}.tight .wall.w{display:none}.typing .gb,.typing .gf,.typing .gq,.typing .bk{display:none}.typing .gc{flex:1;border:0;padding:0;min-height:0}.typing .gl{flex:1;height:auto}.typing .gl p{white-space:normal}
     .gq{min-height:38px;max-height:57px;overflow:hidden;font-size:15px;line-height:19px;color:#f6e9d2;flex:none}.gq b{color:#f2b632;font-weight:600}
     .gb{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;gap:7px}.gb.roll{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
     .gb canvas{position:static;width:100%;flex:1;min-height:0;image-rendering:pixelated;background:#14100e;touch-action:none}
@@ -567,9 +567,19 @@
     const ME = env.me,
       panel = el('div', 'panel play'),
       top = el('div', 'top'),
-      bBack = btn('‹', () => api.back(), ''),
+      bBack = btn('‹', () => (untype() ? 0 : api.back()), ''),
       title = el('b'),
-      bShut = btn('Close', () => env.close());
+      bShut = btn('Close', () => (untype() ? 0 : env.close()));
+    // (while the keyboard is up, or was when the finger came down, both buttons only put it away)
+    let typing = false,
+      typedAt = -1e9;
+    const untype = () => {
+      const was = typing || performance.now() - typedAt < 700;
+      typedAt = -1e9;
+      if (was) inp.blur();
+      return was;
+    };
+    panel.addEventListener('pointerdown', () => { if (typing) typedAt = performance.now(); }, true);
     const say = el('p', 'gq'),
       body = el('div', 'gb'),
       foot = el('div', 'gf');
@@ -601,6 +611,7 @@
       }
     };
     bBack.style.fontSize = '24px';
+    bBack.className = 'bk';
     bShut.style.marginLeft = 'auto';
     top.append(bBack, title, bShut);
     panel.append(top, say, body, foot, gc);
@@ -735,12 +746,14 @@
         if (!l) return;
         l.push([e.clientX, e.clientY, e.timeStamp]);
         const z = l[l.length - 1],
-          a = l.find(q => z[2] - q[2] <= 110) || l[0];
+          a = l.find(q => z[2] - q[2] <= 110) || l[0],
+          from = l[0],
+          up = from[1] - z[1];   // (the way is the whole swipe's: a thumb curls at the end of one)
         l = null;
         const dx = z[0] - a[0],
           dy = a[1] - z[1],
           ms = Math.max(8, z[2] - a[2]);
-        if (dy > 14) f(dx / dy, Math.hypot(dx, dy) / ms);
+        if (dy > 14 && up > 14) f((z[0] - from[0]) / up, Math.hypot(dx, dy) / ms);
       };
     }
 
@@ -1396,8 +1409,9 @@
         p.fit();
         if (!fresh) return;
         drawn = T.id + T.k;
+        const shown = aim && aim.own === s.b.length;
         if (!aim || !aim.busy) aim = { list: s.b };
-        if (s.f && s.b.length && !(aim.own === s.b.length))
+        if (s.f && s.b.length && !shown)
           fling(s.b.slice(0, -1), s.f, s.f[3], () => {
             aim = { list: T && T.s.b ? T.s.b : [] };
             p.draw();
@@ -1408,7 +1422,8 @@
         }
         flick(p.c, (dir, v) => {
           if (!T || T.ph !== 'play' || T.t !== me || T.s.end || pend || (aim && aim.busy)) return;
-          const q = [r1(clamp(dir * 62, -40, 40)), r1(18 + (v - 1.3) * 34), r1(clamp(dir * 33, -20, 20))],
+          const d = Math.sign(dir) * Math.max(0, Math.abs(dir) - 0.05);   // (nearly straight is straight)
+          const q = [r1(clamp(d * 26, -40, 40)), r1(clamp(20 + (v - 1.3) * 22, -12, 60)), r1(clamp(d * 14, -20, 20))],
             r = bagSim(T.s.b, q, me),
             n = T.s.b.length + 1;
           fling(T.s.b, q, me, () => {
@@ -1470,7 +1485,8 @@
             /* a test's finger */
           }
           const R = dartR(p.H),
-            at = q => [(q[0] - 120) / R, (q[1] - p.H / 2) / R - 0.5];
+            high = (105 / c.getBoundingClientRect().width) * 240,   // (so many of the phone's pixels above the thumb)
+            at = q => [(q[0] - 120) / R, (q[1] - high - p.H / 2) / R];
           let t = Math.random() * 9,
             held = 0;
           aim = { p: at(p.at(e)), s: [0, 0] };
@@ -1602,174 +1618,195 @@
 
     /* ---------- solo ---------- */
     const SOLO = {
+      // seen from above, the pin in the middle, in feet: a line sweeps across and is stopped, then a spot runs up and down it and is stopped; the ball comes down
+      // there, moved by the wind exactly as long as its arrow shows
       pin() {
         const d = day(),
           n = Math.floor(Date.parse(d) / 864e5),
           h = HOLES[n % HOLES.length],
-          seed = k => {
-            const v = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453;
-            return v - Math.floor(v);
-          },
-          practice = () => save.pin === d;
-        const wy = Math.round(seed(1) * 24 - 12),
-          wx = (seed(2) < 0.5 ? -1 : 1) * Math.round(2 + seed(3) * 8);
-        let ph = 'power',
+          key = d + '/2',
+          practice = () => save.pin === key;
+        const seed = k => {
+          const v = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453;
+          return v - Math.floor(v);
+        };
+        const wx = (seed(2) < 0.5 ? -1 : 1) * Math.round(8 + seed(3) * 18),
+          wz = Math.round(seed(1) * 32 - 16);
+        // ph: wait | line | spot | fly | done
+        let ph = 'wait',
           t = 0,
-          pw = 0,
-          ln = 0,
-          ball = null,
-          done = '';
+          ax = 0,
+          az = 0,
+          ball = null;
         const note = el('div', 'wall'),
-          p = stage(PW, (c, H) => scene(c, H)),
-          head = () => {
-            note.replaceChildren(
-              el('b', '', `${h.n}, ${h.yd} yards. `),
-              `Wind: ${wy ? `${Math.abs(wy)} yards ${wy > 0 ? 'short' : 'long'} and ` : ''}${Math.abs(wx)} yards ${wx > 0 ? 'right' : 'left'}.`
-            );
+          scaleOf = H => Math.min(1.1, (H - 8) / 104),
+          p = stage(PW, (c, H) => scene(c, H));
+        const scene = (c, H) => {
+          const s = scaleOf(H),
+            X = PW / 2,
+            Y = H / 2,
+            at = (x, z) => [X + x * s, Y - z * s];
+          for (let i = 0; i < 12; i++) box(c, i * 15, 0, 15, H, i % 2 ? '#3f8f3a' : '#45973f');
+          const sea = '#2f78b8';
+          if (h.kind === 'island') box(c, 0, 0, PW, H, sea);
+          if (h.kind === 'lake') box(c, 0, 0, X - (h.rx + 12) * s, H, sea);
+          if (h.kind === 'creek') {
+            box(c, 0, Y + h.rz * s + 2, PW, 18 * s, sea);
+            box(c, 0, Y + h.rz * s + 1, PW, 1, '#8a6a42');
+          }
+          disc(c, X, Y, (h.rx + 4) * s, (h.rz + 4) * s, '#57ab4b');
+          disc(c, X, Y, h.rx * s, h.rz * s, '#8fd66a');
+          if (h.kind === 'bunker' || h.kind === 'creek') {
+            disc(c, X - (h.rx + 11) * s, Y - 8 * s, 9 * s, 13 * s, '#f0dfae');
+            disc(c, X + (h.rx + 11) * s, Y + 6 * s, 9 * s, 10 * s, '#f0dfae');
+          }
+          // the wind, as long as it will move the ball
+          const word = (q, x, y, col) => {
+            c.lineJoin = 'round';
+            c.font = '600 9px Oswald,sans-serif';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.lineWidth = 3;
+            c.strokeStyle = '#14100e';
+            c.strokeText(q, x, y);
+            c.fillStyle = col;
+            c.fillText(q, x, y);
           };
+          const arrow = (x, y) => {
+            const u = x + wx * s,
+              v = y - wz * s,
+              a = Math.atan2(v - y, u - x);
+            for (const [w, col] of [
+              [4, '#14100e'],
+              [2, '#fff']
+            ]) {
+              c.strokeStyle = col;
+              c.lineWidth = w;
+              c.beginPath();
+              c.moveTo(x, y);
+              c.lineTo(u, v);
+              c.moveTo(u - 5 * Math.cos(a - 0.6), v - 5 * Math.sin(a - 0.6));
+              c.lineTo(u, v);
+              c.lineTo(u - 5 * Math.cos(a + 0.6), v - 5 * Math.sin(a + 0.6));
+              c.stroke();
+            }
+          };
+          const wy = 22 + Math.max(0, wz * s);
+          word('WIND', 22, 8, '#fff');
+          arrow(22 - (wx * s) / 2, wy);
+          box(c, X - 1, Y - 1, 3, 3, '#14100e');
+          box(c, X, Y - 16, 1, 16, '#fff');
+          box(c, X + 1, Y - 16, 8, 5, '#d83018');
+          const sight = ph === 'spot' || ph === 'fly' || ph === 'done';
+          if (ph === 'line' || ph === 'spot') {
+            box(c, X + ax * s - 1, 0, 3, H, 'rgba(20,16,14,.55)');
+            box(c, X + ax * s, 0, 1, H, '#f2b632');
+          }
+          if (sight) {
+            const [u, v] = at(ax, az);
+            for (const [w, col] of [
+              [3, '#14100e'],
+              [1.4, '#f2b632']
+            ]) {
+              c.strokeStyle = col;
+              c.lineWidth = w;
+              c.beginPath();
+              c.arc(u, v, 5, 0, 7);
+              c.moveTo(u - 8, v);
+              c.lineTo(u + 8, v);
+              c.moveTo(u, v - 8);
+              c.lineTo(u, v + 8);
+              c.stroke();
+            }
+          }
+          if (ball) {
+            const [u, v] = at(ball[0], ball[1]),
+              r = 2.2 + ball[2] * 4;
+            if (ball[2] > 0.02) disc(c, u + ball[2] * 7, v + ball[2] * 9, 2.2, 2.2, 'rgba(0,0,0,.4)');
+            disc(c, u, v, r + 1, r + 1, '#14100e');
+            disc(c, u, v, r, r, '#fff');
+          }
+          if (ph === 'wait' || ph === 'done') word(ph === 'done' || practice() ? 'TAP FOR A PRACTICE SWING' : 'TAP TO START', X, H - 9, '#f2b632');
+        };
         const board = () => {
-          const w = wall(r => (r.pn && r.pn[0] === d ? r.pn[1] : null), feet, true);
-          const o = body.querySelector('.wall.w');
+          const w = wall(r => (r.pn && r.pn[0] === d ? r.pn[1] : null), feet, true),
+            o = body.querySelector('.wall.w');
           w.classList.add('w');
           if (o) o.replaceWith(w);
           else body.append(w);
         };
-        const scene = (c, H) => {
-          const hz = Math.round(H * 0.26),
-            M = 30;
-          box(c, 0, 0, PW, hz, '#79b7dd');
-          for (let i = 0; i < 19; i++) disc(c, i * 10, hz - 1, 7, 5 + ((i * 7) % 5), i % 2 ? '#1f5a2a' : '#276a33');
-          const G = H - M;
-          box(c, 0, hz, PW, G - hz, '#3f8f3a');
-          const sz = z => {
-              const f = 40 / (40 + (z + 45) * 0.5);
-              return [hz + (G - hz - 8) * clamp(f, 0, 1.25) + 2, f];
-            },
-            at = (x, z) => {
-              const [y, f] = sz(z);
-              return [PW / 2 + x * f * 1.55, y, f];
-            };
-          if (h.kind === 'island') box(c, 0, hz + 3, PW, G - hz, '#2f78b8');
-          if (h.kind === 'lake') {
-            for (let y = hz; y < G; y++) box(c, 0, y, PW * (0.1 + ((y - hz) / (G - hz)) * 0.3), 1, '#2f78b8');
-          }
-          const g = at(0, 0),
-            a = at(0, h.rz),
-            b = at(0, -h.rz),
-            mid = (a[1] + b[1]) / 2,
-            ry = (b[1] - a[1]) / 2;
-          if (h.kind === 'creek') {
-            const y = at(0, -h.rz - 9)[1];
-            box(c, 0, y - 2, PW, 8, '#2f6f98');
-            box(c, 0, y - 3, PW, 1, '#8a6a42');
-          }
-          disc(c, PW / 2, mid + 1, h.rx * g[2] * 1.55 + 4, ry + 3, '#4fa544');
-          disc(c, PW / 2, mid, h.rx * g[2] * 1.55, ry, '#86cf62');
-          if (h.kind === 'bunker' || h.kind === 'creek') {
-            disc(c, PW / 2 - 24, b[1] + 2, 13, 3, '#f0dfae');
-            disc(c, PW / 2 + 40, a[1] + 1, 11, 2, '#f0dfae');
-          }
-          const pin = at(0, 0);
-          box(c, pin[0] - 1, pin[1], 3, 1, '#14100e');
-          box(c, pin[0], pin[1] - 24, 1, 24, '#fff');
-          box(c, pin[0] + 1, pin[1] - 24, 9, 6, '#d83018');
-          if (ball) {
-            const q = at(ball[0], ball[1]),
-              y = q[1] - ball[2] * 0.55;
-            if (ball[2] > 1) disc(c, q[0], q[1], 2, 1, 'rgba(0,0,0,.35)');
-            disc(c, q[0], y - 1, 2, 2, '#14100e');
-            disc(c, q[0], y - 1, 1.3, 1.3, '#fff');
-          }
-          box(c, 0, G, PW, M, '#14100e');
-          const bar = (y, v, l, on) => {
-            box(c, 14, y, 152, 8, on ? '#4a2c1b' : '#2a1a12');
-            for (let i = 0; i <= 10; i += 2) box(c, 14 + i * 15.1, y, 1, 8, '#8d7a62');
-            c.font = '600 7px Oswald,sans-serif';
-            c.textAlign = 'center';
-            c.textBaseline = 'middle';
-            c.fillStyle = '#fff';
-            for (const i of [1, 3, 5, 7, 9]) c.fillText(l(i), 14 + i * 15.1, y + 4.5);
-            if (v !== null) {
-              box(c, 14 + v * 152 - 2, y - 2, 4, 12, '#14100e');
-              box(c, 14 + v * 152 - 1, y - 2, 2, 12, '#f2b632');
-            }
-          };
-          bar(G + 4, ph === 'power' && !t ? null : pw, i => h.yd - 25 + i * 5, ph === 'power');
-          bar(G + 18, ph === 'line' || ph === 'fly' ? ln : null, i => (i === 5 ? '0' : Math.abs(i * 4 - 20) + (i < 5 ? 'L' : 'R')), ph === 'line');
-        };
-        const saw = v => 1 - Math.abs((v % 2) - 1),
-          sweep = () =>
-            run(dt => {
-              t += dt;
-              if (ph === 'power') pw = saw(t / 1.15);
-              else if (ph === 'line') ln = saw(t / 1.15);
-              p.draw();
-              return ph === 'power' || ph === 'line' ? undefined : false;
-            });
-        function tap() {
-          if (ph === 'fly') return;
-          if (ph === 'power' && !t) {
-            ball = null;
-            tell(practice() ? 'Practice. This one doesn’t count.' : 'This is the one that counts.');
-            sweep();
-            return;
-          }
-          if (ph === 'power') {
-            ph = 'line';
-            t = 0.5;
-            sound('blip');
-            return;
-          }
+        const saw = v => 1 - 2 * Math.abs((v % 2) - 1);   // (-1 to 1 and back)
+        function land() {
+          const counted = !practice();
           ph = 'fly';
           sound('hit');
-          const counted = !practice();
           if (counted) {
-            save.pin = d;
+            save.pin = key;
             keep();
           }
-          const z = (h.yd - 25 + pw * 50 - wy - h.yd) * 3,
-            x = (ln * 40 - 20 + wx) * 3,
+          const x = ax + wx,
+            z = az + wz,
             on = Math.hypot(x / h.rx, z / h.rz) <= 1,
-            wet = !on && ((h.kind === 'island' && Math.hypot(x / (h.rx + 3), z / (h.rz + 4)) > 1) || (h.kind === 'creek' && z < -h.rz && z > -h.rz - 24) || (h.kind === 'lake' && x < -h.rx - 12));
-          let s = 0;
+            wet =
+              !on &&
+              ((h.kind === 'island' && Math.hypot(x / (h.rx + 4), z / (h.rz + 4)) > 1) ||
+                (h.kind === 'creek' && z < -h.rz - 2 && z > -h.rz - 20) ||
+                (h.kind === 'lake' && x < -h.rx - 12)),
+            s = scaleOf(p.H),
+            from = -(p.H / 2 + 12) / s;
+          let q = 0;
+          // (it flies at the spot and is blown off it)
           run(
             dt => {
-              s += dt;
-              const f = Math.min(1, s / 1.7),
-                e = Math.min(1, Math.max(0, s - 1.7) / 0.6),
-                back = on ? 5 * (1 - e) : 0;
-              ball = [x * f, -45 + (z + 45 - (on ? 5 : 0)) * f + (on ? 5 - back : 0), Math.sin(f * Math.PI) * 62];
-              if (f === 1 && !done) {
-                done = 1;
-                sound(wet ? 'splash' : 'thud');
-              }
-              if (wet && f === 1) ball = null;
+              q += dt;
+              const f = Math.min(1, q / 1.6);
+              ball = [ax * f + wx * f * f, from + (az - from) * f + wz * f * f, Math.sin(f * Math.PI)];
               p.draw();
-              return s < 2.4;
+              return f < 1;
             },
             () => {
               const ft = Math.hypot(x, z),
-                cm = wet ? null : ft < 0.55 ? 0 : Math.round(ft * 30.48);
-              done = '';
-              ph = 'power';
-              t = 0;
-              ln = 0;
+                cm = wet ? null : ft < 1 ? 0 : Math.round(ft * 30.48);
+              ph = 'done';
+              sound(wet ? 'splash' : cm === 0 ? 'cup' : 'thud');
+              ball = wet ? null : cm === 0 ? [0, 0, 0] : [x, z, 0];
               if (cm !== null && counted) brag({ pn: [d, cm] });
-              const text = wet ? 'In the water.' : cm === 0 ? 'IN THE HOLE!' : `${feet(cm)} from the hole.`;
-              if (cm === 0) {
-                sound('cup');
-                if (ball) ball = [0, 0, 0];
-              }
-              const q = env.quote(wet || cm > 900 ? 'pin_bad' : 'pin_good');
-              tell(text + (q ? ` ${q.name}: “${q.text}”` : ''));
+              const say_ = wet ? 'In the water.' : cm === 0 ? 'IN THE HOLE!' : `${feet(cm)} from the hole.`,
+                l = env.quote(wet || cm > 760 ? 'pin_bad' : 'pin_good');
+              tell(say_ + (l ? ` ${l.name}: “${l.text}”` : ''));
               if (counted) env.bubble(ME, `Closest to the pin: ${wet ? 'in the water' : cm ? feet(cm) : 'ACE!'}`, true);
               board();
               p.fit();
             }
           );
         }
+        function tap() {
+          if (ph === 'fly') return;
+          if (ph === 'line') {
+            ph = 'spot';
+            t = 0.5;
+            sound('blip');
+            tell('Now tap to stop the spot. That’s where you hit it, then the wind moves it.');
+            return;
+          }
+          if (ph === 'spot') {
+            land();
+            return;
+          }
+          ph = 'line';
+          t = 0;
+          ball = null;
+          tell((practice() ? 'Practice. ' : 'This one counts. ') + 'Tap to stop the line.');
+          run(dt => {
+            t += dt;
+            if (ph === 'line') ax = saw(t / 1.5) * 72;
+            else if (ph === 'spot') az = saw(t / 1.5) * Math.min(50, (p.H / 2 - 4) / scaleOf(p.H));
+            else return false;
+            p.draw();
+          });
+        }
+        note.append(el('b', '', `${h.n}, ${h.yd} yards. `), `Aim ${Math.abs(wx)} ft ${wx > 0 ? 'left' : 'right'}${wz ? ` and ${Math.abs(wz)} ft ${wz > 0 ? 'short' : 'long'}` : ''} of the flag: the wind brings it back.`);
         body.prepend(note);
-        head();
         board();
         if (practice()) tell(`Your swing today: ${save.rec.pn && save.rec.pn[0] === d ? feet(save.rec.pn[1]) : 'in the water'}. Practice all you like.`);
         p.c.onpointerdown = tap;
@@ -1783,7 +1820,7 @@
           busy = false;
         const note = el('div', 'wall'),
           best = () => int(save.rec.pt),
-          W_ = 0.5,
+          W_ = 0.6,
           p = stage(PW, (c, H) => {
             box(c, 0, 0, PW, H, '#8a5a34');
             const at = (x, y) => {
@@ -1819,10 +1856,13 @@
               dir = Math.sign(sl);
             for (let i = 0; i < m; i++) for (let j = 0; j < 5; j++) box(c, PW / 2 + dir * (26 + i * 8 - Math.abs(j - 2) * 2), H - 30 + j, 2, 1, '#f2b632');
             const b = at(ball[0], ball[1]),
-              r = Math.max(1.6, 4 * b[2]);
+              r = Math.max(2, 4.6 * b[2]),
+              roll = Math.hypot(ball[0], ball[1]) * 2.6;
             disc(c, b[0], b[1] + 1, r + 1, r * 0.6, 'rgba(0,0,0,.4)');
             disc(c, b[0], b[1] - r + 1, r + 0.8, r + 0.8, '#14100e');
             disc(c, b[0], b[1] - r + 1, r, r, '#fff');
+            // (two marks that go round as it rolls)
+            for (const o of [0, Math.PI]) if (Math.cos(roll + o) > 0) box(c, b[0] - 1, b[1] - r + 0.5 - Math.sin(roll + o) * r * 0.75, 2, 1, '#8d8d8d');
           });
         const next = () => {
           D = rnd(7, 9) + Math.min(5, n * 0.35);
@@ -1845,12 +1885,14 @@
         flick(p.c, (dir, v) => {
           if (busy) return;
           busy = true;
-          const L = clamp(D + 3 + (v - 1.25) * 9, 2, D + 16),
-            A = 7;
+          // (it sets off on the screen just where the finger went: a foot across is 24 pixels here, a foot away fewer)
+          const L = clamp(D + 2.5 + (v - 1.1) * 4, 1.5, D + 14),
+            A = 4;
           let u = Math.sqrt(2 * A * L),
-            a = Math.atan(dir),
+            a = Math.atan((dir * (0.07 * (p.H - 22) * 2.05)) / 24),
             vx = Math.sin(a) * u,
             vy = Math.cos(a) * u,
+            by = '',
             res = '';
           sound('tap');
           run(
@@ -1859,15 +1901,16 @@
                 const s = Math.hypot(vx, vy),
                   h = dt / 4,
                   k = Math.max(0, s - A * h) / (s || 1);
-                vx = vx * k + sl * 1.1 * h;
+                vx = vx * k + sl * 1.8 * h;
                 vy *= k;
                 const y0 = ball[1];
                 ball[0] += vx * h;
                 ball[1] += vy * h;
                 if (y0 < D && ball[1] >= D) {
-                  if (Math.abs(ball[0]) < W_) res = vy > 14.5 ? 'out' : 'in';
+                  if (Math.abs(ball[0]) < W_) res = vy > 8.8 ? 'out' : 'in';
+                  else by = ball[0] < 0 ? 'left' : 'right';
                 }
-                if (vy < 0.3 || ball[1] > 17 || Math.abs(ball[0]) > 8) res = res || (ball[1] > D ? 'long' : Math.abs(ball[0]) > W_ * 2 ? 'wide' : 'short');
+                if (vy < 0.3 || ball[1] > 17 || Math.abs(ball[0]) > 8) res = res || by || (Math.abs(ball[0]) > W_ * 2 ? 'wide' : 'short');
               }
               p.draw();
               return !res;
@@ -1891,7 +1934,7 @@
                 return;
               }
               const q = env.quote('solo_miss');
-              tell(`${{ out: 'Too hard, it jumped out.', long: 'Past it.', wide: 'Wide.', short: 'Short.' }[res]}${n ? ` ${n} in a row.` : ''}${q ? ` ${q.name}: “${q.text}”` : ''}`);
+              tell(`${{ out: 'Too hard, it jumped out.', left: 'Missed left.', right: 'Missed right.', wide: 'Wide.', short: 'Short.' }[res]}${n ? ` ${n} in a row.` : ''}${q ? ` ${q.name}: “${q.text}”` : ''}`);
               n = 0;
               setTimeout(() => {
                 if (!dead && view === 'putt') next();
@@ -2414,9 +2457,11 @@
         );
       },
       // (typing: the keyboard is up, and the game makes way for the chat until it is gone)
-      look(tight, typing) {
+      look(tight, up) {
+        typing = up;
+        bShut.textContent = up ? 'Back to the game' : 'Close';
         panel.classList.toggle('tight', tight);
-        panel.classList.toggle('typing', typing);
+        panel.classList.toggle('typing', up);
       },
       // (bets still running are handed back)
       stop() {
