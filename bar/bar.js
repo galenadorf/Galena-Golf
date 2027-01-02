@@ -6,14 +6,14 @@
 
   /* ---------- tables: what there is. Ids are for good (they will be saved and sent). ---------- */
   const W = 272, H = 589;   // the room's own pixels
-  // icon: the column in icons.webp and small.webp; pose: the bartender's while making it; dice: the game rolls for it
-  // (at the turn for real, in the admin's test for show). The Choker is the hot dog: its id stays hot_dog. Off the menu for now, its
-  // pictures kept: { id: 'burger', name: 'Burger', kind: 'food', icon: 2, pose: 'chat' }
+  // icon: the column in icons.webp and small.webp; pose: the bartender's while making it; dice: the game rolls for it, after warn or TEXT.gamble
+  // (at the turn for real, in the admin's test for show). The Choker is the hot dog: its id stays hot_dog
   const MENU = [
     { id: 'hot_dog', name: 'Choker', kind: 'food', icon: 0, pose: 'chat', dice: true },
     { id: 'beer', name: 'Beer', kind: 'drink', icon: 1, pose: 'serve', dice: true },
-    { id: 'whiskey', name: 'Whiskey', kind: 'drink', icon: 3, pose: 'pour' },
+    { id: 'whiskey', name: 'Whiskey', kind: 'drink', icon: 3, pose: 'pour', dice: true, warn: 'This one is a bad idea. It will probably hurt your back nine.' },
     { id: 'soda', name: 'Soda', kind: 'drink', icon: 4, pose: 'reach' },
+    { id: 'burger', name: 'Burger', kind: 'food', icon: 2, pose: 'chat' },
     { id: 'pretzel', name: 'Pretzel', kind: 'food', icon: 5, pose: 'chat' }
   ];
   const POSES = ['idle', 'pour', 'serve', 'shake', 'wipe', 'reach', 'restock', 'chat'];
@@ -290,7 +290,7 @@
     }
     const gamble = m => m.dice && (where === 'turn' || where === 'test');
     function dare(m) {
-      aPic.style.cssText = `background:url("${url('icons')}") ${-96 * m.icon}px 0/576px 80px no-repeat`; aName.textContent = m.name; aText.textContent = TEXT.gamble + (where === 'test' ? ' ' + TEXT.show : '');
+      aPic.style.cssText = `background:url("${url('icons')}") ${-96 * m.icon}px 0/576px 80px no-repeat`; aName.textContent = m.name; aText.textContent = (m.warn || TEXT.gamble) + (where === 'test' ? ' ' + TEXT.show : '');
       bRoll.onclick = () => { ask.hidden = true; order(m); }; panel.hidden = true; ask.hidden = false;
     }
     function toss(id, v, then) { const n = performance.now(); st.rolls.set(id, { v, face: v - 1, land: n + (calm ? 1 : 1400), until: n + 9000, down: false, then }); redraw(); wait(); }

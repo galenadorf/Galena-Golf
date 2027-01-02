@@ -10854,7 +10854,7 @@ function fartSwing() {
   if (G.hole !== FART.hole) { FART.hole = G.hole; FART.n = 0; FART.at = ((G.fartHole === G.hole && !G.fartDone) || Math.random() < 1 / HOLE_DEFS.length) ? 1 + Math.floor(Math.random() * 3) : 0; }
   FART.n++;
   if (outhouseSwing()) { if (FART.at && FART.n >= FART.at) { FART.at = 0; if (G.hole === G.fartHole) G.fartDone = true; } return; }   // (the outhouse takes the fart's place on this swing)
-  if (FART.n === 1 && barSign('hot_dog') < 0) FART.at = 1;   // (a gut bomb: the first swing of every hole it lasts)
+  if (FART.n === 1 && (barNow('hot_dog') || {}).d < 0) FART.at = 1;   // (a gut bomb: the first swing of every hole it lasts)
   if (!FART.at || FART.n < FART.at || !settings.sound || document.hidden) return;
   const fk = poolReady(FART_POOL);
   if (fk && play(fk, 1, 1)) { poolUsed(FART_POOL); FART.at = 0; if (G.hole === G.fartHole) G.fartDone = true; } // (a chance one on another hole does not use up the dealt one)
@@ -11827,7 +11827,7 @@ function finishRound() {
   { const best = myBest(); if (!best || tp.s < best) lsSet(BEST_KEY, tp.s); }
   statsRound(); const e = { name: playerName(), strokes: tp.s, toPar: tp.d, holes: HOLE_DEFS.length, course: COURSE.key, at: Date.now(), v: 1, hs: roundHoles() };
   if (G.mull[0] + G.mull[1] > 0) e.mu = G.mull[0] + G.mull[1]; // mulligans taken (PALS Rules)
-  if (G.bar) e.bar = BAR_ITEMS.map(k => G.bar[k] || 0); // the dice at the turn: [Choker, beer], 0 = none
+  if (G.bar) e.bar = BAR_ITEMS.map(k => G.bar[k] || 0); // the dice at the turn: [Choker, beer, whiskey], 0 = none
   if (G.xr && Object.keys(G.xr).length) e.x = G.xr; // the round's longest drive, holed shot and putt, signed with it
   histAdd(e); submitRound(e); recCheck(e);
 }
@@ -12443,7 +12443,7 @@ function advanceDrift(dt) {
   dt = Math.min(dt, .05) * DRIFT_RATE;
   const sN = clamp(SW.vel / (SW.fullPx / .3), 0, 2.2);
   SW.speedN = lerp(SW.speedN, sN, clamp(dt * 20, 0, 1));
-  const k = WOBBLE * (isPutt() ? .35 : 1 - BAR_WOB * barSign('beer')) * SURF[G.surf].lie.wig, s = SW.speedN;
+  const k = WOBBLE * (isPutt() ? .35 : 1 + barSum('w')) * SURF[G.surf].lie.wig, s = SW.speedN;
   SW.tau += dt * (.8 + 5.5 * s);
   SW.dH += noise1(SW.tau, SW.seed) * 2.7 * s * dt * k;
   SW.dV += noise1(SW.tau, SW.seed + 11) * 1.9 * s * dt * k;
@@ -15449,42 +15449,54 @@ async function pidRounds(force) {
 // Woodbine's bar: a pixel-art scene of its own (bar/bar.js, pictures in bar/img, made by tools/bar/build_art.py), loaded the first time it is opened from the
 // title screen. It knows nothing of the game: everything it needs comes through the host object below. The golf scene is not drawn while it is open (sceneStill).
 const BAR = { h: null, net: null, ld: false };
-// The dice at the turn (Woodbine, between 9 and 10): the Choker (id hot_dog) and a beer each roll once per round. G.bar = { hot_dog: 1-6, beer: 1-6, p: 1 with
-// PALS Rules on when it was rolled }, saved with the round the moment it is rolled, so closing the game never earns another. 4-5 good, 2-3 bad, on holes 10-12: the
-// Choker changes every full swing's carry by BAR_DIST, the beer the strike dot's wobble by BAR_WOB (never a putt's). 6 is one more mulligan on the back nine and 1
-// one fewer; with PALS Rules off there are none, and they are the good or bad effect for six holes instead. The round is posted with its rolls (`bar`).
-const BAR_DIST = .05, BAR_WOB = .25, BAR_ITEMS = ['hot_dog', 'beer'], BAR_ICON = { hot_dog: '🌭', beer: '🍺' };
+// The dice at the turn (Woodbine, between 9 and 10): the Choker (id hot_dog), a beer and a whiskey each roll once per round. G.bar = { hot_dog, beer, whiskey: 1-6,
+// p: 1 with PALS Rules on when it was rolled }, saved with the round the moment it is rolled, so closing the game never earns another. What a roll does is barFx: d
+// a share of every full swing's carry, w of the strike dot's wobble (+ is wobblier; never a putt's), for n holes from the 10th, m mulligans on the back nine.
+// Choker and beer: 4-5 good, 2-3 bad, 6 a mulligan more and 1 one fewer (with PALS Rules off there are none: the good or bad effect for six holes instead). Whiskey
+// is the bad idea: only 5 and 6 help, 2-4 hurt twice as much as a beer, 1 is worst of all. The round is posted with its rolls (`bar`).
+const BAR_DIST = .05, BAR_WOB = .25, BAR_ITEMS = ['hot_dog', 'beer', 'whiskey'], BAR_ICON = { hot_dog: '🌭', beer: '🍺', whiskey: '🥃' };
 const barOn = () => !!(G.bar && !G.practice && !G.pg);   // (quitToMain clears G.bar)
-const barSpan = v => (v === 1 || v === 6 ? (G.bar.p ? 0 : 6) : 3);   // how many holes from the 10th its effect lasts
-function barSign(id, h = G.hole) { const v = barOn() && G.bar[id]; return v && h >= 9 && h < 9 + barSpan(v) ? (v > 3 ? 1 : -1) : 0; }
-function barMulls() { let n = 0; if (barOn() && G.bar.p) for (const id of BAR_ITEMS) n += (G.bar[id] === 6) - (G.bar[id] === 1); return n; }
+function barFx(id, v, p) {
+  const f = (title, d, w, n, m = 0) => ({ title, d, w, n, m }), big = v === 1 || v === 6, up = v > 3 ? 1 : -1;
+  if (id === 'whiskey') {
+    return v === 6 ? f('Liquid courage!', BAR_DIST, -BAR_WOB, 3) : v === 5 ? f('Smooth!', 0, -BAR_WOB, 3)
+      : v > 1 ? f('Seeing double!', 0, 2 * BAR_WOB, 3) : f('Blackout!', -2 * BAR_DIST, 2 * BAR_WOB, 6);
+  }
+  const dog = id === 'hot_dog', title = v === 6 ? 'Jackpot!' : v === 1 ? 'Disaster!' : dog ? (v > 3 ? 'Fueled up!' : 'Gut bomb!') : v > 3 ? 'Loosened up!' : 'One too many!';
+  return big && p ? f(title, 0, 0, 0, up) : f(title, dog ? BAR_DIST * up : 0, dog ? 0 : -BAR_WOB * up, big ? 6 : 3);
+}
+const barOf = id => (barOn() && G.bar[id] ? barFx(id, G.bar[id], G.bar.p) : null);
+const barNow = id => { const f = barOf(id); return f && G.hole >= 9 && G.hole < 9 + f.n ? f : null; };   // what an item still does on this hole
+const barSum = k => BAR_ITEMS.reduce((a, id) => a + ((barNow(id) || {})[k] || 0), 0);
+const barMulls = () => BAR_ITEMS.reduce((a, id) => a + ((barOf(id) || {}).m || 0), 0);
 const mullMax = n => Math.max(0, 1 + (n ? barMulls() : 0));
-// the Choker's distance goes into the clubs themselves, so the yardages, the aim ring and the caddie all have it
-function barClubs(want = barSign('hot_dog')) {
-  if ((BAR.k || 0) === want) return; BAR.k = want;
+// the distance goes into the clubs themselves, so the yardages, the aim ring and the caddie all have it
+function barClubs(want = barSum('d')) {
+  if (Math.abs((BAR.k || 0) - want) < 1e-9) return; BAR.k = want;
   for (const c of CLUB_ALL) {
     if (c.type === 'putter' || !c.ballSpeed) continue; if (!c.ball0) { c.ball0 = c.ballSpeed; c.club0 = c.clubSpeed; }
-    const d0 = flatCarry(c.ball0, c.launch, c.spin), aim = d0 * (1 + BAR_DIST * want); let v = c.ball0;
-    if (want) for (let i = 0; i < 4; i++) v *= Math.pow(aim / flatCarry(v, c.launch, c.spin), .6);
+    const d0 = flatCarry(c.ball0, c.launch, c.spin), aim = d0 * (1 + want); let v = c.ball0;
+    if (want) for (let i = 0; i < 5; i++) v *= Math.pow(aim / flatCarry(v, c.launch, c.spin), .6);
     c.ballSpeed = v; c.clubSpeed = c.club0 * v / c.ball0;
   }
   clubTables(); G.carryKey = ''; G.rt = null;
 }
+const barPct = v => Math.round(Math.abs(v) * 100) + '%';
 function barOutcome(id, v, p) {
-  const big = v === 1 || v === 6, good = v > 3, dog = id === 'hot_dog', on = big ? 'holes 10 to 15' : 'holes 10, 11 and 12', pct = Math.round((dog ? BAR_DIST : BAR_WOB) * 100);
-  const title = v === 6 ? 'Jackpot!' : v === 1 ? 'Disaster!' : dog ? (good ? 'Fueled up!' : 'Gut bomb!') : good ? 'Loosened up!' : 'One too many!';
-  const text = big && p ? (good ? 'One extra mulligan on the back nine.' : 'One less mulligan on the back nine.')
-    : dog ? `${pct}% ${good ? 'more' : 'less'} distance on ${on}.` : `Strike dot ${pct}% ${good ? 'steadier' : 'wobblier'} on ${on}.`;
-  return { title, text, good };
+  const f = barFx(id, v, p), t = [];
+  if (f.d) t.push(`${barPct(f.d)} ${f.d > 0 ? 'more' : 'less'} distance`); if (f.w) t.push(`strike dot ${barPct(f.w)} ${f.w > 0 ? 'wobblier' : 'steadier'}`);
+  const s = t.join(', '), text = f.m ? `One ${f.m > 0 ? 'extra' : 'less'} mulligan on the back nine.` : `${s[0].toUpperCase() + s.slice(1)} on holes ${f.n > 3 ? '10 to 15' : '10, 11 and 12'}.`;
+  return { title: f.title, text, good: f.m > 0 || f.d > 0 || f.w < 0 };
 }
 // the tag under the top bar: what is still working, and for how long
 function barTag() {
   const t = []; if (barOn() && G.hole >= 9) {
     for (const id of BAR_ITEMS) {
-      const s = barSign(id), left = s ? 9 + barSpan(G.bar[id]) - G.hole : 0;
-      if (s) t.push(`${BAR_ICON[id]} ${id === 'beer' ? (s > 0 ? 'Steadier' : 'Wobblier') : (s > 0 ? '+' : '-') + Math.round(BAR_DIST * 100) + '% distance'} · ${left > 1 ? left + ' holes' : 'this hole'}`);
+      const f = barNow(id), left = f ? 9 + f.n - G.hole : 0, q = []; if (!f) continue;
+      if (f.d) q.push((f.d > 0 ? '+' : '-') + barPct(f.d) + ' distance'); if (f.w) q.push(f.w < 0 ? 'Steadier' : f.w > BAR_WOB ? 'Much wobblier' : 'Wobblier');
+      t.push(`${BAR_ICON[id]} ${q.join(', ')} · ${left > 1 ? left + ' holes' : 'this hole'}`);
     }
-    const m = barMulls(), ic = BAR_ITEMS.filter(id => G.bar[id] === (m > 0 ? 6 : 1)).map(id => BAR_ICON[id]).join('');
+    const m = barMulls(), ic = BAR_ITEMS.filter(id => ((barOf(id) || {}).m || 0) * m > 0).map(id => BAR_ICON[id]).join('');
     if (m > 0 && pals() && G.mull[1] < mullMax(1)) t.push(`${ic} ${mullMax(1) - G.mull[1]} mulligan${mullMax(1) - G.mull[1] > 1 ? 's' : ''} left`); else if (m < 0 && pals()) t.push(`${ic} No mulligan`);
   }
   const e = $('barTag'), s = t.join('\n'); if (e.textContent !== s) e.textContent = s; e.hidden = !s;

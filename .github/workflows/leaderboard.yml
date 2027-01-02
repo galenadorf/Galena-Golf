@@ -58,9 +58,9 @@ jobs:
                   && (!X.d || PARS[r.course][X.d[1] - 1] >= 4) && (!X.p || (X.h && X.h[0] >= X.p[0]));
                 if (!xok) return finish(issue, false, 'The shot records do not add up.');
               }
-              // bar = the dice at Woodbine's bar at the turn, [Choker, beer], 1-6 each or 0 for none; a 6 is one more mulligan on the back nine
-              if (r.bar != null && !(r.course === 'woodbine' && Array.isArray(r.bar) && r.bar.length === 2 && r.bar.every(v => int(v) && v >= 0 && v <= 6) && r.bar.some(v => v > 0))) return finish(issue, false, 'The dice do not add up.');
-              const mullMax = 2 + (r.bar || []).filter(v => v === 6).length;
+              // bar = the dice at Woodbine's bar at the turn, [Choker, beer, whiskey] (two before the whiskey rolled), 1-6 each or 0 for none; a Choker's or beer's 6 is one more mulligan on the back nine
+              if (r.bar != null && !(r.course === 'woodbine' && Array.isArray(r.bar) && (r.bar.length === 2 || r.bar.length === 3) && r.bar.every(v => int(v) && v >= 0 && v <= 6) && r.bar.some(v => v > 0))) return finish(issue, false, 'The dice do not add up.');
+              const mullMax = 2 + (r.bar || []).slice(0, 2).filter(v => v === 6).length;
               if (r.mu != null && !(int(r.mu) && r.mu >= 1 && r.mu <= mullMax)) return finish(issue, false, 'The mulligan count is not valid.'); // PALS Rules: one per nine holes
               if (!int(r.at) || r.at > Date.now() + 10 * 60e3 || r.at < Date.now() - 3 * 864e5) return finish(issue, false, 'The round is too old (or from the future).');
               const file = `leaderboard/${r.course}.json`; let rows = [];
