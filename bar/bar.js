@@ -8,7 +8,7 @@
   /* ---------- tables: what there is. Ids are for good (they will be saved and sent). ---------- */
   const W = 272, H = 589;   // the room's own pixels
   // icon: the column in icons.webp and small.webp; pose: the bartender's while making it; dice: the game rolls for it, after warn or TEXT.gamble
-  // (at the turn for real, in the admin's test for show). The Choker is the hot dog: its id stays hot_dog
+  // (at the turn only). The Choker is the hot dog: its id stays hot_dog
   const MENU = [
     { id: 'hot_dog', name: 'Choker', kind: 'food', icon: 0, pose: 'chat', dice: true },
     { id: 'beer', name: 'Beer', kind: 'drink', icon: 1, pose: 'serve', dice: true },
@@ -37,7 +37,7 @@
     const k = q.indexOf('|'); return { npc, when, face: q.slice(0, k), text: q.slice(k + 1), id: mark(npc + q) };
   })));
   const LINES = flat(SAID), OWN = ['greet', 'turn', 'chat'];   // (OWN: when what they know about this player may come up)
-  const TEXT = { roll: 'Roll it', never: 'Never mind', gamble: 'This one is a gamble. It could help your back nine, or wreck it.', show: 'Test roll: it will not touch any round.', rolling: 'Rolling...',
+  const TEXT = { roll: 'Roll it', never: 'Never mind', gamble: 'This one is a gamble. It could help your back nine, or wreck it.', rolling: 'Rolling...',
     test: 'Leave (test)', before: 'Leave', after: 'Leave', turn: 'To the 10th tee', menu: 'Menu', cheers: 'Cheers', games: 'Games', tab: 'Your tab', none: 'Nothing on your tab yet.',
     chat: 'Chat', send: 'Send', say: 'Say something', pub: 'Chat is public', off: 'No connection. Trying again...', quiet: 'Nobody has said anything yet.',
     unsent: 'Not sent. Try again in a moment.', muted: 'You have been muted.', del: 'Delete', mute: 'Mute', unmute: 'Unmute', more: 'more standing', tv: 'Tap to close', close: 'Close',
@@ -46,7 +46,10 @@
     fail: 'The bar is closed for a moment. Try again later.', sorry: 'The kitchen lost that one. Try again.' };
   const QUICK = ['Cheers!', 'Nice shot', 'Next round?', '🍺', '🌭', '⛳', '😂'];
   const SHIRTS = ['#6f8fb8', '#a8574f', '#5f9a68', '#b08a3c', '#8a6fb0', '#4f9a9a', '#b06f92', '#8f8f8f'];   // whoever has no likeness yet: a shirt by player
-  const FILES = ['room', 'front', 'stools', 'bartenders', 'faces', 'icons', 'small', 'guest', 'dice'];
+  const FILES = ['room', 'front', 'stools', 'bartenders', 'faces', 'icons', 'small', 'guest', 'people', 'dice'];
+  // whoever has a likeness, by Player ID: the rows of people.webp (tools/bar/people.py), each three seated views and a portrait. VIEW: which one a stool takes,
+  // minus = mirrored (the stools on the right are turned the other way)
+  const PEOPLE = ['P001'], VIEW = [3, 3, 2, 1, -1, -2, -3, -3];
 
   const CSS = `
     :host{all:initial}
@@ -98,6 +101,7 @@
       box-shadow:inset 0 3px 0 #6d4429,inset 0 -3px 0 #301a0f}
     .grid i{width:96px;height:80px;background-repeat:no-repeat;image-rendering:pixelated;max-width:100%}
     .for{margin-bottom:10px}.for[hidden]{display:none}.for b{display:block;font:600 14px Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#f2b632;margin:0 2px 6px}
+    .for button i{display:inline-block;width:40px;height:40px;margin:2px 7px 0 -4px;vertical-align:middle;image-rendering:pixelated}
     .for button[aria-pressed=true]{background:#f2b632;color:#14100e;box-shadow:inset 0 -3px 0 #a87410}
     .tabl{margin:12px 2px;font:400 15px/1.5 "Courier Prime",monospace;color:#f3dfbd}
     .tabl b{display:block;font:600 14px Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#f2b632}
@@ -183,6 +187,10 @@
       let h = 0; for (const x of key) h = (h * 31 + x.charCodeAt(0)) >>> 0;
       d.globalCompositeOperation = 'source-atop'; d.globalAlpha = .55; d.fillStyle = SHIRTS[h % SHIRTS.length]; d.fillRect(8, 31, 21, 25); shirts.set(key, c); return c;
     }
+    function sitter(c, p, k, y) {
+      const row = PEOPLE.indexOf(p.pid || (p.id === ME ? me : '')), v = VIEW[k], x = SEATS[k][0]; if (row < 0) { c.drawImage(guest(p), x - 18, y); return; }
+      c.save(); c.translate(x, y); if (v < 0) c.scale(-1, 1); c.drawImage(img.people, (Math.abs(v) - 1) * 48, row * 56, 48, 56, -24, 0, 48, 56); c.restore();
+    }
     const place = (e, x, y, room) => { const px = (x - ox) * scale, w = root.clientWidth; e.style.left = Math.max(room, Math.min(w - room, px)) + 'px'; e.style.top = (y - oy) * scale + 'px'; };
     function draw() {
       raf = 0; if (st.dead || st.paused || !st.ready || document.hidden) return;
@@ -191,7 +199,7 @@
       c.drawImage(img.front, 0, 180);
       const order_ = [...st.sat.keys()].sort((a, b) => SEATS[a][1] - SEATS[b][1]), names = [];
       for (const k of order_) {
-        const p = st.sat.get(k), q = SEATS[k]; c.drawImage(guest(p), q[0] - 18, q[1] - 46 - (st.lifts.has(p.id) ? 4 : 0));
+        const p = st.sat.get(k), q = SEATS[k]; sitter(c, p, k, q[1] - 46 - (st.lifts.has(p.id) ? 4 : 0));
         const t = el('div', p.id === ME ? 'tag me' : 'tag', p.name); place(t, q[0], q[1] + (k % 2 ? 9 : 22), 30); names.push(t);
       }
       // (over the people, so a neighbour's head never hides it; raised beside the head for a cheers)
@@ -318,7 +326,10 @@
       const l = others(); if (st.to !== ME && st.to !== '*' && !l.some(p => p.id === st.to)) st.to = ME; if (!l.length) st.to = ME;
       whom.hidden = !l.length; const at = whoms.scrollLeft;
       whoms.replaceChildren(...[[ME, TEXT.forMe], ['*', TEXT.bar], ...l.map(p => [p.id, p.name])].map(([id, name]) => {
-        const b = el('button', '', name); b.type = 'button'; b.setAttribute('aria-pressed', String(st.to === id)); b.onclick = () => { st.to = id; forWhom(); }; return b;
+        const b = el('button', '', name); b.type = 'button'; b.setAttribute('aria-pressed', String(st.to === id)); b.onclick = () => { st.to = id; forWhom(); };
+        const row = PEOPLE.indexOf(id === ME ? me : (l.find(p => p.id === id) || {}).pid);
+        if (row >= 0) { const i = el('i'); i.style.cssText = `background:url("${url('people')}") -144px ${-56 * row}px no-repeat`; b.prepend(i); }
+        return b;
       })); whoms.scrollLeft = at;
     }
     function open(to) { st.to = typeof to === 'string' ? to : ME; showTab(); panel.hidden = false; forWhom(); const b = whoms.querySelector('[aria-pressed=true]'); if (b) whoms.scrollLeft = b.offsetLeft - whoms.offsetLeft - 60; }
@@ -363,9 +374,9 @@
         serve(id) { const m = item(id); if (m) { st.plate = m; seating(); redraw(); } }, buy(id, to) { st.to = to; buy(item(id)); }
       }); all.append(gm.el); gmFit(); calls();
     }
-    const gamble = m => m.dice && (where === 'turn' || where === 'test');
+    const gamble = m => m.dice && where === 'turn';
     function dare(m) {
-      aPic.style.cssText = `background:url("${url('icons')}") ${-96 * m.icon}px 0/576px 80px no-repeat`; aName.textContent = m.name; aText.textContent = (m.warn || TEXT.gamble) + (where === 'test' ? ' ' + TEXT.show : '');
+      aPic.style.cssText = `background:url("${url('icons')}") ${-96 * m.icon}px 0/576px 80px no-repeat`; aName.textContent = m.name; aText.textContent = (m.warn || TEXT.gamble);
       bRoll.onclick = () => { ask.hidden = true; order(m); }; panel.hidden = true; ask.hidden = false;
     }
     function toss(id, v, then) { const n = performance.now(); st.rolls.set(id, { v, face: v - 1, land: n + (calm ? 1 : 1400), until: n + 9000, down: false, then }); redraw(); wait(); }

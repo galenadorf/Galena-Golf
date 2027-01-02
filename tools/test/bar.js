@@ -14,10 +14,10 @@ const { open } = require('./browser'), path = require('path');
   const q = f => p.evaluate(f); await shot('portrait');
   check('open and greeted', await q(() => !!BAR.h && !$('bar').shadowRoot.querySelector('.tag.me').hidden && $('bar').shadowRoot.querySelector('p').textContent.length > 10));
   const btn = async (sel, n = 0) => p.locator('#bar ' + sel).nth(n).tap();
-  await btn('.row button'); await p.waitForTimeout(300); await shot('menu'); await btn('.grid button', 1); await btn('.ask button', 1); await p.waitForTimeout(2200); await shot('beer');
+  await btn('.row button'); await p.waitForTimeout(300); await shot('menu'); await btn('.grid button', 1); await p.waitForTimeout(2200); await shot('beer');
   const mine = () => q(() => BAR.net.room.list()[0].plate), had = await mine(); await p.touchscreen.tap(257, 298); check('served, and a tap on it (left of me, on the right half) finishes it', had === 'beer' && await mine() === '', [had, await mine()]);
   await btn('.row button', 1); await p.waitForTimeout(200); await shot('cheers');
-  await btn('.row button'); check('tab counts', /1 x Beer/.test(await q(() => $('bar').shadowRoot.querySelector('.tabl').textContent)));
+  await btn('.row button'); check('tab counts', /1 x Beer/.test(await q(() => $('bar').shadowRoot.querySelector('.tabl').textContent)), await q(() => { const s = $('bar').shadowRoot; return [s.querySelector('.tabl').textContent, s.querySelector('.panel').hidden, BAR.net.room.list()[0].plate, [...s.querySelectorAll('.row button')].map(b => b.textContent + b.disabled)]; }));
   await btn('.panel > button'); await p.touchscreen.tap(128, 400); check('stool moved and kept', (await q(() => lsGet('ssg-bar', {}).seat)) === 2, await q(() => lsGet('ssg-bar', {}).seat));
   const draws = await q(async () => { let n = 0; const r = W.renderer || W.ren; if (!r) return -1; const a = r.info.render.frame; await new Promise(z => setTimeout(z, 1500)); n = r.info.render.frame - a; return n; });
   check('golf scene not drawn', draws === 0, draws);
@@ -67,6 +67,18 @@ const { open } = require('./browser'), path = require('path');
     h.unmount(); el.remove(); return [res, off];
   });
   check('Rachel alone to 3, Debra from 4', JSON.stringify(staff) === JSON.stringify([[[1, false, false, true], [3, false, false, true], [4, true, true, true], [7, 'behind friends', true, true], [3, false, false, true]], true]), staff);
+  // the likenesses: on every stool whoever has one, turned the way the stool is; the others stay grey golfers
+  const like = async (pids, name) => { const r = await p.evaluate(async pids => {
+    const el = document.createElement('div'); el.id = 'like'; el.style.cssText = 'position:fixed;inset:0;z-index:99'; document.body.append(el);
+    const room = { me: 'p5', list: () => pids.map((pid, i) => ({ id: 'p' + i, pid, name: 'P' + i, seat: i, plate: i % 2 ? 'beer' : '', since: i })), update() {}, send() {}, onEvent: () => () => {}, onChange: () => () => {}, subscribe: () => () => {} };
+    window.lk = GalenaBar.mount(el, { assetBase: 'bar/', context: { where: 'before' }, player: { id: pids[5], name: 'P5' }, buy() {}, room, order: async () => ({ ok: true }) }); await new Promise(z => setTimeout(z, 900));
+    const cv = el.shadowRoot.querySelector('canvas'), k = cv.width / 272, d = cv.getContext('2d'), navy = [20, 47, 83, 119, 156, 196, 229, 254].map((x, i) => {
+      const y = [217, 230, 234, 236, 236, 232, 228, 213][i] - 41, q = d.getImageData((x - 12) * k, y * k, 24 * k, 8 * k).data; let n = 0; for (let j = 0; j < q.length; j += 4) if (q[j + 2] > q[j] + 30 && q[j] < 90 && q[j + 2] > 70) n++; return n / (q.length / 4) > .3; });
+    return navy; }, pids); await shot(name); return r; };
+  const all = await like(Array(8).fill('P001'), 'likeness'); check('Calvin on every stool', all.every(Boolean), all);
+  await p.evaluate(() => [...document.querySelector('#like').shadowRoot.querySelectorAll('.row button')].find(b => b.textContent === 'Menu').click()); await p.waitForTimeout(300); await shot('likeness_for');
+  const pics = await p.evaluate(() => { const n = document.querySelector('#like').shadowRoot.querySelectorAll('.for button i').length; lk.unmount(); document.querySelector('#like').remove(); return n; }); check('and his portrait by his name', pics === 8, pics);
+  const mix = await like(['P002', 'P003', 'P004', 'P005', 'P006', 'P001', 'P007', 'P008'], 'likeness_mix'); check('the others stay grey', mix.join() === 'false,false,false,false,false,true,false,false', mix); await p.evaluate(() => { lk.unmount(); document.querySelector('#like').remove(); });
   // the games in the real game: every one opens, its sounds play, and the peanuts are kept on the phone
   const played = await p.evaluate(async () => { const z = ms => new Promise(r => setTimeout(r, ms)); document.getElementById('bar') && barClose(); await z(200); $('title').classList.add('on'); await barOpen(); await z(900); if (!BAR.h) return 'no bar'; const g = BAR.h.games(), sh = $('bar').shadowRoot; [...sh.querySelectorAll('.row button')].find(q => /Games/.test(q.textContent)).click();
     for (const q of BarGames.GAMES) { g.home(); g.go(q.id); await z(120); if (sh.querySelector('.play').hidden) return q.id; } for (const n of Object.keys(BAR_SND)) BAR_SND[n](); g.go('juke'); sh.querySelector('.play .gb canvas').onpointerdown({}); await z(200); const k = lsGet('ssg-bargames', {}); barClose(); return [k.rec.jk, k.nuts, !!$('bar')]; });

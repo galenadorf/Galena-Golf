@@ -15592,15 +15592,16 @@ async function barOpen(turn) {
   BAR.net = window.barNet();   // (who else is there, and the chat: bar/net.js)
   BAR.h = window.GalenaBar.mount(el, {
     room: BAR.net.room, chat: BAR.net.chat, games: { net: BAR.net.games, load: () => lsGet('ssg-bargames', null), save: o => lsSet('ssg-bargames', o), sound: barSound },
-    assetBase: 'bar/', assetQuery: '?v=' + BUILD, context: { where: turn ? 'turn' : 'test', courseName: 'Woodbine', ...(turn ? barFront() : {}) }, player: { id: PID.reg.pid, name: PID.reg.name }, safe,
+    assetBase: 'bar/', assetQuery: '?v=' + BUILD, context: { where: turn ? 'turn' : 'before', courseName: 'Woodbine', ...(turn ? barFront() : {}) }, player: { id: PID.reg.pid, name: PID.reg.name }, safe,
     load: () => lsGet('ssg-bar', null), save: o => lsSet('ssg-bar', o), tab: rows,
     exit: () => { barClose(); if (turn) $('dNext').click(); },   // (to the 10th tee)
     had: id => turn && !!(G.bar && G.bar[id]),
     buy: (id, n, all) => { tab[id] = (tab[id] || 0) + n + (all ? 1 : 0); barTally(BAR_N, n, 'buy' + id); if (all) barTally(BAR_ITEMS.indexOf(id)); }, treated: id => barTally(BAR_ITEMS.indexOf(id)),
     order: async id => {
       const dice = BAR_ITEMS.includes(id); if (dice && turn && G.bar && G.bar[id]) return { ok: false, error: 'limit', roll: null, outcome: null, tab: rows() };
-      const v = dice ? barRoll(id) : 0; tab[id] = (tab[id] || 0) + 1; barTally(BAR_ITEMS.indexOf(id));
-      return { ok: true, error: '', roll: v ? { sides: 6, value: v } : null, outcome: v ? barOutcome(id, v, turn ? G.bar.p : pals()) : null, tab: rows() };
+      // (a die only in the middle of a round: otherwise it is just lunch)
+      const v = dice && turn ? barRoll(id) : 0; tab[id] = (tab[id] || 0) + 1; barTally(BAR_ITEMS.indexOf(id));
+      return { ok: true, error: '', roll: v ? { sides: 6, value: v } : null, outcome: v ? barOutcome(id, v, G.bar.p) : null, tab: rows() };
     }
   });
   SFX.blip();

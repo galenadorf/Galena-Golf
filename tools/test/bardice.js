@@ -42,9 +42,13 @@ const { open } = require('./browser'), fs = require('fs'), path = require('path'
   const sent = await q(async () => { let e = null; const s0 = submitRound, r0 = recCheck; submitRound = x => { e = x; }; recCheck = () => {}; G.bar = { p: 1, hot_dog: 6, beer: 3, whiskey: 2 }; G.mull = [1, 2]; G.submitted = false; G.scores = HOLE_DEFS.map(d => d.par); finishRound(); submitRound = s0; recCheck = r0;
     pidSign = async o => o; PID.key = PID.key || {}; PID.reg = { pid: 'P001', name: 'Test', admin: true }; const m = await signRound(e); return [m.v, m.mu, m.bar]; });
   check('signed with the round', JSON.stringify(sent) === '[3,3,[6,3,2]]', sent);
-  // the admin's test bar: as many rolls as you like, and no round touched
+  // from the title screen nothing rolls: the Choker, the beer and the whiskey are served like the rest
   await q(() => { quitToMain(false); window.next = 0; }); await wait(500); await q(() => barOpen()); await wait(1200);
-  for (let i = 0; i < 3; i++) { await tap('.row button'); await tap('.grid button'); await tap('.ask button', 1); await wait(300); } check('test rolls touch nothing', await q(() => !G.bar && !lsGet('ssg-round-woodbine'))); await tap('.exit');
+  const n0 = await q(() => { TAB.last = {}; return TAB.n.slice(0, 3); });
+  await q(() => { window.tosses = 0; const o = barRoll; barRoll = id => { tosses++; return o(id); }; }); const plain = [];
+  for (const i of [0, 1, 2]) { await tap('.row button'); await tap('.grid button', i); await wait(500); plain.push(await q(() => { const s = $('bar').shadowRoot; return [s.querySelector('.ask').hidden, !s.querySelector('.out'), s.querySelectorAll('.grid button').length]; })); }
+  check('no dice from the title screen, no warning, no round touched', plain.every(r => r[0] && r[1]) && await q(() => !tosses && !G.bar && !lsGet('ssg-round-woodbine')), plain);
+  const n1 = await q(() => TAB.n.slice(0, 3)); check('but all three count on the profile', n1.every((v, i) => v === n0[i] + 1), [n0, n1]); await tap('.exit');
   const odds = await q(() => { const n = [0, 0, 0, 0, 0, 0, 0]; BAR.turn = false; for (let i = 0; i < 60000; i++) n[barRoll('beer')]++; return n; }); check('a fair die', odds[0] === 0 && odds.slice(1).every(v => Math.abs(v - 10000) < 450), odds);
   const y = fs.readFileSync(path.join(__dirname, '../../.github/workflows/leaderboard.yml'), 'utf8'), a = y.indexOf('if (r.bar != null'), code = y.slice(a, y.indexOf("is not valid.');", y.indexOf('r.mu != null', a)) + 16);
   const wf = r => new Function('r', 'int', 'finish', 'issue', code + '; return true;')(Object.assign({ course: 'woodbine' }, r), Number.isInteger, () => false);
