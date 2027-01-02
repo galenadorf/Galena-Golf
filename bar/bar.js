@@ -49,7 +49,7 @@
   const FILES = ['room', 'front', 'stools', 'bartenders', 'faces', 'icons', 'small', 'guest', 'people', 'dice'];
   // whoever has a likeness, by Player ID: the rows of people.webp (tools/bar/people.py), each three seated views and a portrait. VIEW: which one a stool takes,
   // minus = mirrored (the stools on the right are turned the other way)
-  const PEOPLE = ['P001', 'P004', 'P005'], VIEW = [3, 3, 2, 1, -1, -2, -3, -3];
+  const PEOPLE = ['P001', 'P004', 'P005', 'P002', 'P006', 'P003', 'P008', 'P007'], VIEW = [3, 3, 2, 1, -1, -2, -3, -3];
 
   const CSS = `
     :host{all:initial}
