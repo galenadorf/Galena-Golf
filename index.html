@@ -10862,7 +10862,7 @@ function fartSwing() {
 // ---- Woodbine hole 14's outhouse (sounds/outhouse.mp3, 11 s): on the tee shot there it plays with OUTHOUSE_ODDS (25 %), in place of a fart ----
 // It rides on fartSwing (the same moment, the start of the backswing): the roll is made once for the hole's tee shot, a swing that cannot play it (sound off, the
 // recording not loaded yet) leaves it due for the next swing from the tee, and when it plays a fart that was due on that swing is spent. Cartoon green fumes
-// (makeFumes) rise from the porta-potty ahead and to the right of the tee for as long as it sounds. Andy (player P005, OUTHOUSE_ALWAYS) gets it every time.
+// (makeFumes) rise from the porta-potty ahead and to the right of the tee for as long as it sounds. Wilson (player P005, OUTHOUSE_ALWAYS) gets it every time.
 const OUTHOUSE_ODDS = .25, OUTHOUSE_ALWAYS = 'P005', OUT = { hole: -1, due: false, done: false, ld: false };
 const outhouseHole = () => COURSE.key === 'woodbine' && G.hole === 13 && !G.pg;
 function outhouseSwing() {
@@ -15326,7 +15326,13 @@ async function pidSync(force) { // resolves to 'reg', 'guest' (the roster answer
       const a = await r.json(), me = (Array.isArray(a) ? a : []).find(q => q && Array.isArray(q.keys) && q.keys.some(k => k && k.k === PID.pub));
       PID.reg = me ? { pid: String(me.id), name: cleanName(me.name) || 'Player', admin: me.admin === true, pub: PID.pub, label: String(me.keys.find(k => k.k === PID.pub).label || '') } : null;
       lsSet('ssg-reg', PID.reg);
-      if (PID.reg && settings.name !== PID.reg.name) { settings.name = PID.reg.name; saveSettings(); }
+      if (PID.reg && settings.name !== PID.reg.name) {   // (renamed: the rounds kept on this device take the new name too)
+        const was = settings.name; settings.name = PID.reg.name; saveSettings();
+        for (const c of Object.values(COURSES)) {
+          const l = was ? lsGet(c.board, null) : null; if (!Array.isArray(l) || !l.some(x => x && x.name === was)) continue;
+          for (const x of l) if (x && x.name === was) x.name = PID.reg.name; lsSet(c.board, l);
+        }
+      }
       res = PID.reg ? 'reg' : 'guest';
     } catch (e) { res = 'fail'; }
   }
@@ -15725,7 +15731,7 @@ async function loadWorld(force, key) {
   refreshBoards();
   SC.boardsIn(key);   // (Augusta: the board arrived after the hole's scoreboards were built: they fill in)
 }
-const roundKey = r => r.name + '|' + r.at;
+const roundKey = r => r.at + '|' + r.strokes + '|' + r.toPar;   // (not the name: a player can be renamed)
 // the world rows: the file's, plus my own rounds I have just posted that the workflow has not added yet
 function worldRows(key) {
   key = key || COURSE.key; const g = Board.gh[key]; if (!g) return null; const have = new Set(g.map(roundKey));

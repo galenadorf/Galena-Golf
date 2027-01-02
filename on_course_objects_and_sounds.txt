@@ -274,7 +274,7 @@ Buildings and props (all always there)
   - Two empty golf carts (Club Car Precedent: black roof, off-white body, black bumpers and tyres, tan bench, two golf bags) parked nose to tail on the cart path north-east of the practice green, facing up the path toward the first hole (`scene.parkedCarts`). Solid ("Off a golf cart!").
   - The big Woodbine Bend entrance sign (green board on posts, a golf ball on a red tee at each end, stone-edged flower bed) beside Route 20 on the west side, facing the course; only seen from the holes nearest it.
   - The pump house: a small plain metal building by the 8th tee, no doors; solid.
-  - Hole 7 sign ("Andy Lewis / Hole in One / 9/10/2026", text from signs.txt), with its own fly-over intro.
+  - Hole 7 sign ("Wilson / Hole in One / 9/10/2026", text from signs.txt), with its own fly-over intro.
 
 Practice green (southeast of the 1st tee, beside the parking lot): four cups and flags numbered 1-4, a collar, tall fescue, three large broadleaf trees round it; visible from hole 1.
 Driving range (the field south of the cart road, west of the clubhouse lot): mown striped grass, two sand bunkers, a small target green, tall fescue along the west edge and the creek, large broadleaf trees along the creek, a long grey metal shed beside the lot (solid), white boundary stakes, four red flags on tall poles (no cup) and six hitting spots (two in bunkers). After each shot the camera rests on where the ball stopped for about a second, then returns.
@@ -286,7 +286,7 @@ SOUNDS
   - Golf cart radio, "Around the World" (sounds/cartmusic.mp3), only when the moving cart appears (2.84% per par 4/5 hole with a path both sides, see Objects): starts when it sets off and plays from the cart until the next hole, looping. Loud within 20 m, fading with distance to nothing by 280 m, duller far away and panned to the side the cart is on. Scaled by Song volume; silent at Off.
   - Banner plane drone: a recording of a small plane (sounds/plane.mp3, about 6 s) once per flyby, when the plane starts its pass and the camera is within 260 m.
   - Ball hits: gobble (a turkey: two phrases of warbling chirps, synthesised), squeak (gopher or hot dog), thunk (the plane, a golf cart).
-  - The outhouse (sounds/outhouse.mp3, 11 s): on the tee shot of hole 14, 25% of the time (Andy, player P005: every time), at the start of the backswing, in place of a
+  - The outhouse (sounds/outhouse.mp3, 11 s): on the tee shot of hole 14, 25% of the time (Wilson, player P005: every time), at the start of the backswing, in place of a
     fart: if a fart was due on that swing it is spent. Rolled once per hole; if the sound is off or the recording is not loaded yet it stays due for the next swing from the tee (it is
     loaded only on that hole). Not on a later stroke, not in the practice green or range. The porta-potty's fumes (see Buildings and props) play with it.
   - Plus all of GLOBAL: strikes, landings, trees, water, cup, interface blips, birdsong (not on hole 7), rainbow jingle, the rare unseen sound.

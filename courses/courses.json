@@ -7,8 +7,8 @@
       "pars": [4, 3, 4, 5, 4, 4, 3, 4, 5, 4, 3, 4, 4, 4, 3, 5, 4, 5],
       "recFrom": "2026-10-27",
       "about": "Woodbine Bend Golf Course (Stockton, Illinois) is played from the gold tees. Hole lines, greens, tees, bunkers, ponds, buildings and the out-of-bounds line from © OpenStreetMap contributors (ODbL); fairways traced from USDA NAIP aerial imagery; trees from USGS 3DEP lidar; the ground from the USGS 3DEP 1 m elevation model.",
-      "blurb": "Bob Lohmann’s links-style layout (2002) rolls through driftless hills with mounds, tall native grass, a creek and ponds to keep us honest. Nineteen rounds in, Nick's nose becomes a faucet every year, Joe broke a club once, Kevin had diarrhea multiple times in the outhouse by #14, Craig always gets mad, and Andy aced #7 in 2026 and has told everyone. Our Galena!!! golfing home away from home.",
-      "trip": {"n":19,"years":[2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2023,2025,2026],"win":[["Andy",[2009,2012,2014,2019]],["Kalle",[2008,2015,2017]],["Nick",[2010,2011,2026]],["Nate",[2016,2018,2020]],["Joe",[2013,2025]],["Kevin",[2023]]]},
+      "blurb": "Bob Lohmann’s links-style layout (2002) rolls through driftless hills with mounds, tall native grass, a creek and ponds to keep us honest. Nineteen rounds in, Mustache's nose becomes a faucet every year, JJ broke a club once, Kevbo had diarrhea multiple times in the outhouse by #14, Smokey always gets mad, and Wilson aced #7 in 2026 and has told everyone. Our Galena!!! golfing home away from home.",
+      "trip": {"n":19,"years":[2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2023,2025,2026],"win":[["Wilson",[2009,2012,2014,2019]],["Calvin",[2008,2015,2017]],["Mustache",[2010,2011,2026]],["Batman",[2016,2018,2020]],["JJ",[2013,2025]],["Kevbo",[2023]]]},
       "engine": { "alt": 250, "fescue": true, "z0": 200, "gr": { "e0": -1000, "n0": -1000, "res": 2, "W": 1000, "H": 1000 } },
       "scene": {
         "fall": 0.3,
@@ -31,8 +31,8 @@
       "pars": [4, 5, 3, 4, 4, 5, 3, 4, 4, 4, 5, 4, 3, 4, 4, 5, 3, 4],
       "recFrom": "2026-10-30",
       "about": "The South Course at Eagle Ridge Resort & Spa (Galena, Illinois; Roger Packard, 1984) is played from the gold tees. Hole lines, greens, tees, bunkers, fairways, ponds, streams and the out-of-bounds line from © OpenStreetMap contributors (ODbL); trees from USGS 3DEP lidar; the ground from the USGS 3DEP 1 m elevation model.",
-      "blurb": "Roger Packard’s 1984 design at Eagle Ridge Resort plays through dense woods and a dramatic, hidden valley, with narrow fairways, big elevation changes and a par 72 of about 6,350 yards from the gold tees. Slope 136 and a 71.8 rating make it one of the hardest cards we play. This is where the trip began in 2007: four dudes, Kalle’s mom’s condo, and scores that peaked at 110.",
-      "trip": {"n":5,"years":[2007,2008,2014,2018,2023],"win":[["Brian",[2007]],["Kalle",[2008]],["Andy",[2014]],["Nate",[2018]],["Kevin",[2023]]]},
+      "blurb": "Roger Packard’s 1984 design at Eagle Ridge Resort plays through dense woods and a dramatic, hidden valley, with narrow fairways, big elevation changes and a par 72 of about 6,350 yards from the gold tees. Slope 136 and a 71.8 rating make it one of the hardest cards we play. This is where the trip began in 2007: four dudes, Calvin’s mom’s condo, and scores that peaked at 110.",
+      "trip": {"n":5,"years":[2007,2008,2014,2018,2023],"win":[["Bigwig",[2007]],["Calvin",[2008]],["Wilson",[2014]],["Batman",[2018]],["Kevbo",[2023]]]},
       "engine": { "alt": 260, "fescue": true, "longRough": true, "allRoads": true, "paintedDeep": true, "z0": 200, "gr": { "e0": -1000, "n0": -1000, "res": 2, "W": 1000, "H": 1000 } },
       "scene": {
         "fall": 0.3,
@@ -51,8 +51,8 @@
       "pars": [4, 5, 4, 3, 5, 4, 4, 3, 4, 4, 5, 4, 3, 4, 5, 3, 4, 4],
       "recFrom": "2026-10-30",
       "about": "The North Course at Eagle Ridge Resort & Spa (Galena, Illinois; Roger Packard, 1977) is played from the gold tees. Hole lines, greens, tees, bunkers, fairways, ponds, streams and the out-of-bounds line from © OpenStreetMap contributors (ODbL); trees from USGS 3DEP lidar; the ground from the USGS 3DEP 1 m elevation model.",
-      "blurb": "Roger Packard’s 1977 woodland layout was the first course at Eagle Ridge Resort: a par 72 of about 6,400 yards from the gold tees (71.4/131) with big greens that break more than they look, and an 8th tee towering high above the green that needs a shot clipping the corner of Lake Galena. Three visits, three excuses: Brian’s 9:00 a.m. departure policy, Craig and Kevin flaming out early, and a skunk in a creepy house closet keeping everyone awake.",
-      "trip": {"n":3,"years":[2009,2017,2019],"win":[["Andy",[2009,2019]],["Kalle",[2017]]]},
+      "blurb": "Roger Packard’s 1977 woodland layout was the first course at Eagle Ridge Resort: a par 72 of about 6,400 yards from the gold tees (71.4/131) with big greens that break more than they look, and an 8th tee towering high above the green that needs a shot clipping the corner of Lake Galena. Three visits, three excuses: Bigwig’s 9:00 a.m. departure policy, Smokey and Kevbo flaming out early, and a skunk in a creepy house closet keeping everyone awake.",
+      "trip": {"n":3,"years":[2009,2017,2019],"win":[["Wilson",[2009,2019]],["Calvin",[2017]]]},
       "engine": { "alt": 255, "fescue": true, "longRough": true, "paintedDeep": true, "allRoads": true, "z0": 200, "gr": { "e0": -1150, "n0": -850, "res": 2, "W": 1150, "H": 850 } },
       "scene": { "houses": { "minArea": 60, "keep": [[-321, 471], [-160, 106], [-131, 75], [-121, 103], [-47, 83], [-171, 625], [-364, -731], [-169, 643], [-285, 844], [-397, 793], [-363, 820], [-361, 844]] },
         "fall": 0.3,
@@ -75,7 +75,7 @@
       "pars": [5, 4, 4, 4, 3, 4, 3, 5, 4, 4, 3, 5, 4, 4, 3, 5, 4, 4],
       "recFrom": "2026-11-09",
       "about": "The Legends Course at Memphis National Golf Club (Collierville, Tennessee; Ed Seay and Arnold Palmer, 1971; par 72) is played from the white tees (6,274 yd); black, gold and green are the markers. Hole lines, greens, tees, bunkers, ponds and cart paths from \u00a9 OpenStreetMap contributors (ODbL); fairways traced from the 2023 USDA NAIP aerial; trees from the 2012 Shelby County lidar (USGS), checked against the aerial; the ground from the USGS 3DEP 1 m elevation model.",
-      "blurb": "An Arnold Palmer and Ed Seay design from 1971 at Memphis National, about 12 miles east of Memphis: a par 72 of about 6,300 yards from the white tees (70.5/126) with a creek running through it and houses lining the edges. One of Kalle's southern home courses. The crew hasn’t played it yet. Barbecue, Palmer pedigree and 1971 charm we’re old enough to appreciate; somebody add it to the rotation?",
+      "blurb": "An Arnold Palmer and Ed Seay design from 1971 at Memphis National, about 12 miles east of Memphis: a par 72 of about 6,300 yards from the white tees (70.5/126) with a creek running through it and houses lining the edges. One of Calvin's southern home courses. The crew hasn’t played it yet. Barbecue, Palmer pedigree and 1971 charm we’re old enough to appreciate; somebody add it to the rotation?",
       "engine": { "paintedDeep": true, "waterDrop": 1.83, "alt": 95, "fescue": true, "longRough": true, "z0": 200, "gr": { "e0": -1050, "n0": -700, "res": 2, "W": 1000, "H": 1100 } },
       "scene": { "houses": { "keep": [[-365, -3], [-380, 33]] }, "teeShot": { "9": { "club": "3W", "at": [-538.5, -19.1] }, "10": { "club": "3W", "at": [-244.9, 153.4] } }, "balloon": false, "deer": 0.5, "squirrels": 3, "clubhouse": { "minArea": 1200, "front": [-406.5, -112.5], "style": "memphis", "depth": 27, "drive": { "c": [-406.5, -112.5], "island": 6.2 }, "sign": [] }, "parkedCarts": [[-391.7, -150.5, 44], [-393.4, -148.8, 44]] }
     },
@@ -88,7 +88,7 @@
       "recFrom": "2026-11-11",
       "about": "Maxwelton Braes Golf Resort (Baileys Harbor, Wisconsin; par 72, 1929) is played from the green tees (6,041 yd); gold, white, blue and orange are the markers. Beta: built from OpenStreetMap, the 2018 Wisconsin lidar and the 2022 NAIP aerial, with the scorecard from 18Birdies.",
       "trip": {"n":0,"years":[],"win":[]},
-      "blurb": "Door County’s historic 1929 layout by Roseman and O’Neil, tucked beside the Maxwelton Braes Lodge in Baileys Harbor, with Highway 57 cutting through the middle and dense woods on nearly every side. A par 72 of about 6,000 yards from the green tees (69.5/119), short enough to be friendly. It’s Andy’s home course, so he knows every bounce and isn’t telling.",
+      "blurb": "Door County’s historic 1929 layout by Roseman and O’Neil, tucked beside the Maxwelton Braes Lodge in Baileys Harbor, with Highway 57 cutting through the middle and dense woods on nearly every side. A par 72 of about 6,000 yards from the green tees (69.5/119), short enough to be friendly. It’s Wilson’s home course, so he knows every bounce and isn’t telling.",
       "engine": { "alt": 194, "fescue": true, "longRough": true, "paintedDeep": true, "z0": 200, "gr": { "e0": -650, "n0": -600, "res": 2, "W": 650, "H": 600 } },
       "scene": { "deer": 0.4, "squirrels": 3,
         "tieWalls": [{ "holes": [3, 4], "topAt": [178.1, 392.4], "face": 0.95, "pts": [[171, 381.5], [184.3, 383.21]] }] }
@@ -132,7 +132,7 @@
       "pars": [4, 4, 4, 5, 3, 4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5],
       "recFrom": "2026-10-30",
       "about": "Stonehenge Golf Club (Barrington, Illinois) is played from the blue tees. Hole lines, greens, tees, bunkers, fairways, ponds, streams and the out-of-bounds line from © OpenStreetMap contributors (ODbL), with the fairways, deep rough, woods, bunkers and trees corrected by hand over the 2023 aerial; trees from the 2007 Lake County lidar (USGS), all oaks; the ground from the USGS 3DEP 1 m elevation model.",
-      "blurb": "A 1972 Charles Maddox design along IL 22 in Barrington, par 72 and nearly 6,850 yards from the tips (6,350 from the blue tees we play, 70.5/130). Close enough to Chicago for a Portillo’s or Lou Malnati’s Champions Dinner, which is honestly the whole pitch. This was Kalle's northern home course, and has been played by all the pals at various times. Nate got hit in the head by a shank on #2 once, sorry, Nate.",
+      "blurb": "A 1972 Charles Maddox design along IL 22 in Barrington, par 72 and nearly 6,850 yards from the tips (6,350 from the blue tees we play, 70.5/130). Close enough to Chicago for a Portillo’s or Lou Malnati’s Champions Dinner, which is honestly the whole pitch. This was Calvin's northern home course, and has been played by all the pals at various times. Batman got hit in the head by a shank on #2 once, sorry, Batman.",
       "engine": { "alt": 235, "broadleaf": "oak", "creekDrop": 1.524, "fescue": true, "longRough": true, "paintedDeep": true, "z0": 200, "gr": { "e0": -700, "n0": -700, "res": 2, "W": 700, "H": 700 } },
       "scene": {
         "deer": 0.25,
@@ -147,7 +147,7 @@
       "pars": [4, 4, 5, 3, 4, 3, 5, 4, 4, 4, 5, 4, 3, 4, 5, 4, 3, 5],
       "recFrom": "2026-12-03",
       "about": "Chalet Hills Golf Club (Cary, Illinois) is played from the white tees. The course outline from © OpenStreetMap contributors (ODbL); greens, tees, fairways, bunkers, water, cart paths, deep rough and trees drawn over the 2023 aerial and corrected by hand, the hole routing from the club’s scorecard map and caddy book; buildings from Overture Maps (ODbL, CDLA Permissive 2.0); the ground from the USGS 3DEP 1 m elevation model (McHenry County lidar, 2018).",
-      "blurb": "Ken Killian's 1995 layout winds through woods, wetlands and backyards in Cary, around a big lake: an island green at 17, and 9 and 18 sharing one kidney-shaped green. A par 73 of 6,898 yards from the tips (73.8/140). Galena!!! was conceived here. Brian, Nick, Andy and Kalle were late to the tee because Brian had explosive diarrhea in the clubhouse, then he refused every cigar all round and wouldn't say why. He proposed to Jenny that night and told us the next day. The trip has been annual ever since.",
+      "blurb": "Ken Killian's 1995 layout winds through woods, wetlands and backyards in Cary, around a big lake: an island green at 17, and 9 and 18 sharing one kidney-shaped green. A par 73 of 6,898 yards from the tips (73.8/140). Galena!!! was conceived here. Bigwig, Mustache, Wilson and Calvin were late to the tee because Bigwig had explosive diarrhea in the clubhouse, then he refused every cigar all round and wouldn't say why. He proposed to Jenny that night and told us the next day. The trip has been annual ever since.",
       "code": true,
       "engine": { "alt": 232, "waterDrop": 0.3, "noReeds": [{ "hole": 6, "e": 168, "n": -181, "r": 22 }], "fescue": true, "longRough": true, "paintedDeep": true, "z0": 200, "gr": { "e0": -900, "n0": -800, "res": 2, "W": 900, "H": 800 } },
       "scene": {
@@ -179,8 +179,8 @@
       "pars": [5, 4, 4, 4, 4, 4, 3, 5, 3, 4, 4, 3, 4, 4, 5, 4, 3, 4],
       "recFrom": "2026-12-15",
       "about": "The Blue course at Lacoma Golf Club (East Dubuque, Illinois; par 71) is played from the white tees (6,295 yd); blue, gold and red are the markers. Hole lines, greens, tees and fairways from © OpenStreetMap contributors (ODbL); bunkers, ponds, deep rough and paved cart paths painted by hand on the 2023 USDA NAIP aerial; trees from the 2019 Jo Daviess lidar (USGS), checked against the same aerial; the ground from the USGS 3DEP 1 m elevation model.",
-      "trip": {"n":2,"years":[2010,2021],"win":[["Nick",[2010]],["Craig",[2021]]]},
-      "blurb": "Gordon Cunningham’s rolling layout in the wooded hills of the Mississippi valley above East Dubuque, the toughest of the club’s three regulation courses, with sand on nearly every hole and a par 71 of about 6,300 yards from the white tees (70.7/120). Two visits, 2010 (the Dwarf house) and 2021 (Pandemic Galena!!! part 2), and Nick and Craig each took the jacket.",
+      "trip": {"n":2,"years":[2010,2021],"win":[["Mustache",[2010]],["Smokey",[2021]]]},
+      "blurb": "Gordon Cunningham’s rolling layout in the wooded hills of the Mississippi valley above East Dubuque, the toughest of the club’s three regulation courses, with sand on nearly every hole and a par 71 of about 6,300 yards from the white tees (70.7/120). Two visits, 2010 (the Dwarf house) and 2021 (Pandemic Galena!!! part 2), and Mustache and Smokey each took the jacket.",
       "engine": { "alt": 212, "fescue": true, "longRough": true, "paintedDeep": true, "z0": 200, "gr": { "e0": -950, "n0": -900, "res": 2, "W": 950, "H": 900 } },
       "scene": { "fall": 0.3, "turkeys": 0.4, "bannerPlane": true, "groundhog": true, "deer": 0.25,
                 "playsShort": { "7": 9, "17": 8 } }
@@ -193,7 +193,7 @@
       "recFrom": "2026-11-01",
       "about": "The General Course at Eagle Ridge Resort & Spa (Galena, Illinois; Andy North and Roger Packard, 1997) is played from the 3-Star tees (6,245 yards). Hole lines, greens, tees, bunkers, fairways, ponds, streams and the out-of-bounds line from © OpenStreetMap contributors (ODbL); trees from USGS 3DEP lidar; the ground from the USGS 3DEP 1 m elevation model.",
       "blurb": "Roger Packard and Andy North’s 1997 layout at Eagle Ridge, named for Galena’s Ulysses S. Grant, winds through old quarries and forest and is the toughest test on that property: slope 137 from the tips, and a par 72 of about 6,250 yards (70.6/132) from the 3-Star tees we play. We played it once, in 2011, on a huge discount after landslide inducing rains; the trip log reads “Hot tubbbbbbb\" to commemorate the year. Priorities.",
-      "trip": {"n":1,"years":[2011],"win":[["Nick",[2011]]]},
+      "trip": {"n":1,"years":[2011],"win":[["Mustache",[2011]]]},
       "engine": { "alt": 300, "fescue": true, "longRough": true, "allRoads": true, "z0": 200, "gr": { "e0": -1150, "n0": -700, "res": 2, "W": 1150, "H": 700 } },
       "scene": {
         "fall": 0.3,
@@ -211,7 +211,7 @@
       "pars": [5, 4, 3, 4, 3, 4, 4, 4, 5, 4, 3, 5, 4, 3, 5, 3, 4, 5],
       "recFrom": "2026-11-01",
       "about": "Fossil Trace Golf Club (Golden, Colorado; Jim Engh, 2003) is played from the blue tees (6,241 yards). Hole lines, greens, tees, bunkers, fairways, ponds, streams and the out-of-bounds line from © OpenStreetMap contributors (ODbL); trees from USGS 3DEP lidar; the ground from the USGS 3DEP 1 m elevation model.",
-      "blurb": "Jim Engh’s 2003 design on a former clay mine at the foot of the Rockies, in Golden, with real dinosaur tracks in the sandstone on 12, big-contoured greens and a par 72 of about 6,250 yards from the blue tees (68.9/130). At nearly 5,800 feet, thin air adds about 8% to every carry in the game, our best shot at a long-drive trophy. Nate and Kalle played this with Andy while visiting him in Arvada, CO. It was glorious and followed up with various pickled things at local restaurants.",
+      "blurb": "Jim Engh’s 2003 design on a former clay mine at the foot of the Rockies, in Golden, with real dinosaur tracks in the sandstone on 12, big-contoured greens and a par 72 of about 6,250 yards from the blue tees (68.9/130). At nearly 5,800 feet, thin air adds about 8% to every carry in the game, our best shot at a long-drive trophy. Batman and Calvin played this with Wilson while visiting him in Arvada, CO. It was glorious and followed up with various pickled things at local restaurants.",
       "engine": { "alt": 1775, "fescue": true, "longRough": true, "dry": true, "allRoads": true, "z0": 1990, "gr": { "e0": -1000, "n0": -750, "res": 2, "W": 1000, "H": 750 } },
       "scene": {
         "balloon": false,
@@ -228,7 +228,7 @@
       "pars": [4, 5, 3, 4, 4, 3, 5, 4, 4, 4, 5, 4, 3, 4, 3, 5, 3, 5],
       "recFrom": "2026-10-30",
       "about": "Thunderhawk Golf Club (Beach Park, Illinois; Robert Trent Jones Jr., 1999; Lake County Forest Preserves) is played from the bronze tees. Hole lines, greens, tees, bunkers, fairways, ponds and the out-of-bounds line from © OpenStreetMap contributors (ODbL); trees from the 2007 Lake County lidar (USGS), checked against the 2023 USDA NAIP aerial; the ground from the USGS 3DEP 1 m elevation model.",
-      "blurb": "A Robert Trent Jones Jr. design (1999), the Lake County Forest Preserves’ flagship on 243 acres of old farmland with oak and hickory groves and more than 7,000 yards from the tips (about 6,350 from the bronze tees we play, slope 134). Called “the benchmark” of Chicago public golf. Close to Wisconsin, so the cheese is always to blame. Andy, Kalle, Brian, Kevin, and Craig have all played it. Including one infamous round for Andy's birthday where it was 45 degrees and rainy with a strong wind.",
+      "blurb": "A Robert Trent Jones Jr. design (1999), the Lake County Forest Preserves’ flagship on 243 acres of old farmland with oak and hickory groves and more than 7,000 yards from the tips (about 6,350 from the bronze tees we play, slope 134). Called “the benchmark” of Chicago public golf. Close to Wisconsin, so the cheese is always to blame. Wilson, Calvin, Bigwig, Kevbo, and Smokey have all played it. Including one infamous round for Wilson's birthday where it was 45 degrees and rainy with a strong wind.",
       "engine": { "alt": 220, "fescue": true, "longRough": true, "z0": 200, "gr": { "e0": -1150, "n0": -650, "res": 2, "W": 1150, "H": 650 } },
       "scene": { "deer": 0.5, "squirrels": 3 }
     },
@@ -240,7 +240,7 @@
       "recFrom": "2026-10-31",
       "about": "Bear Slide Golf Club (Cicero, Indiana; Hamilton County) is played from the white tees (par 71, 5,966 yd); black, blue and red are the markers. Hole lines, greens, tees, bunkers, ponds and the out-of-bounds line from © OpenStreetMap contributors (ODbL); fairways traced from the 2022 USDA NAIP aerial where OpenStreetMap has none; trees from the 2017 Hamilton County lidar (USGS), checked against the aerial; the ground from the USGS 3DEP 1 m elevation model.",
       "blurb": "Dean Refram’s design north of Indianapolis has a Scottish links-style front nine, a traditional back nine and a creek wandering through it, a par 71 of nearly 7,000 yards from the tips (about 5,950 from the white tees we play, 69.4/122), ranked the 14th best course in America by Golf Advisor in 2018. We played it on our one trip to Indiana (2024), and experienced a house bathroom with a car stereo and a day off for our knees.",
-      "trip": {"n":1,"years":[2024],"win":[["Joe",[2024]]]},
+      "trip": {"n":1,"years":[2024],"win":[["JJ",[2024]]]},
       "engine": { "alt": 255, "fescue": true, "longRough": true, "z0": 200, "gr": { "e0": -1250, "n0": -650, "res": 2, "W": 1250, "H": 650 } },
       "scene": { "fall": 0.3, "deer": 0.5, "squirrels": 3 }
     },
@@ -252,7 +252,7 @@
       "recFrom": "2026-11-10",
       "about": "Galena Golf Club (Galena, Illinois; par 72) is played from the white tees (6,368 yd); blue, gold and red are the markers. Alpha: built from OpenStreetMap alone. Hole lines, greens, bunkers, fairways, the pond and streams from \u00a9 OpenStreetMap contributors (ODbL); three tee boxes OSM lacks placed off the aerial; trees from the 2019 Jo Daviess lidar (USGS), checked against the 2023 USDA NAIP aerial; the ground from the USGS 3DEP 1 m elevation model.",
       "blurb": "Just off US 20 outside Galena, a hilly, tree-lined layout that began as nine holes long ago and got its second nine in 1994: a par 72 of about 6,400 yards from the white tees (71.4/122), with plenty of long par 4s and passing trucks for spectators. Five rounds have been played here. Those years included a wiffle ball in the road, a keg of Coors Light, and 2021, when Woodbine had a tournament and we landed here.",
-      "trip": {"n":5,"years":[2012,2013,2015,2016,2021],"win":[["Andy",[2012]],["Joe",[2013]],["Kalle",[2015]],["Nate",[2016]],["Craig",[2021]]]},
+      "trip": {"n":5,"years":[2012,2013,2015,2016,2021],"win":[["Wilson",[2012]],["JJ",[2013]],["Calvin",[2015]],["Batman",[2016]],["Smokey",[2021]]]},
       "engine": { "alt": 252, "fescue": true, "longRough": true, "z0": 200, "gr": { "e0": -900, "n0": -700, "res": 2, "W": 900, "H": 700 } },
       "scene": { "fall": 0.3, "deer": 0.4, "squirrels": 3 }
     },
@@ -263,8 +263,8 @@
       "pars": [4, 5, 4, 3, 4, 5, 4, 3, 4, 4, 5, 4, 3, 4, 5, 4, 3, 4],
       "recFrom": "2026-11-10",
       "about": "Elbel Park Golf Course (South Bend, Indiana) is played from the Sand Hill tees (6,441 yd); Cardinal, Heron and Egret are the markers. Alpha: built from OpenStreetMap alone. Hole lines, greens, tees, bunkers, fairways and water from © OpenStreetMap contributors (ODbL); trees from the 2017 Indiana statewide lidar (USGS), checked against the 2023 USDA NAIP aerial; the ground from the USGS 3DEP 1 m elevation model.",
-      "trip": {"n":1,"years":[2022],"win":[["Nick",[2022]]]},
-      "blurb": "A city-run 1963 Toth & Toth design built around Mud Lake in South Bend, with water in play on 13 holes and nearly 6,900 yards of par 72 from the back tees (about 6,450 from the Sand Hill tees we play, 70.5/121). Our 2022 visit came with a garage hot tub, a bags tournament and a Friday-night head start, and Nick walked away with the Brown Jacket.",
+      "trip": {"n":1,"years":[2022],"win":[["Mustache",[2022]]]},
+      "blurb": "A city-run 1963 Toth & Toth design built around Mud Lake in South Bend, with water in play on 13 holes and nearly 6,900 yards of par 72 from the back tees (about 6,450 from the Sand Hill tees we play, 70.5/121). Our 2022 visit came with a garage hot tub, a bags tournament and a Friday-night head start, and Mustache walked away with the Brown Jacket.",
       "engine": { "alt": 235, "fescue": true, "longRough": true, "z0": 200, "gr": { "e0": -950, "n0": -550, "res": 2, "W": 950, "H": 550 } },
       "scene": { "fall": 0.3, "deer": 0.4, "squirrels": 3 }
     },
@@ -276,8 +276,8 @@
       "pars": [4, 3, 4, 4, 5, 3, 4, 5, 4, 3, 4, 4, 4, 3, 4, 3, 4, 5],
       "recFrom": "2026-11-10",
       "about": "The North course at Pebble Brook Golf Club (Noblesville, Indiana; par 70) is played from the white tees (5,975 yd); blue, gold and red are the markers. Alpha: built from OpenStreetMap alone. Hole lines, greens, tees, bunkers, fairways and water from © OpenStreetMap contributors (ODbL); trees from the 2017 Hamilton County lidar (USGS), checked against the 2023 USDA NAIP aerial; the ground from the USGS 3DEP 1 m elevation model.",
-      "trip": {"n":1,"years":[2024],"win":[["Joe",[2024]]]},
-      "blurb": "A Kern-family design (Ron and Gary Kern) in Noblesville with links-style touches, a par 70 of about 6,450 yards from the tips (5,975 from the white tees we play, 69.7/122) and a recent bunker remodel to dodge. We squeezed it in on a Saturday in 2024 after a Friday pontoon-boat day off, and Joe took the jacket.",
+      "trip": {"n":1,"years":[2024],"win":[["JJ",[2024]]]},
+      "blurb": "A Kern-family design (Ron and Gary Kern) in Noblesville with links-style touches, a par 70 of about 6,450 yards from the tips (5,975 from the white tees we play, 69.7/122) and a recent bunker remodel to dodge. We squeezed it in on a Saturday in 2024 after a Friday pontoon-boat day off, and JJ took the jacket.",
       "engine": { "alt": 257, "fescue": true, "longRough": true, "z0": 200, "gr": { "e0": -900, "n0": -1150, "res": 2, "W": 900, "H": 1150 } },
       "scene": { "fall": 0.3, "deer": 0.4, "squirrels": 3 }
     },
@@ -288,8 +288,8 @@
       "pars": [4, 4, 3, 5, 4, 5, 4, 3, 4, 4, 3, 4, 3, 5, 5, 4, 4, 4],
       "recFrom": "2026-11-10",
       "about": "Briar Leaf Golf Club (La Porte, Indiana; par 72, closed in 2026) is played from the silver tees (6,217 yd); black, gold and green are the markers. Alpha: built from OpenStreetMap alone, and OpenStreetMap has no hole lines or tee boxes there, so the order of the holes and the tee boxes are a best guess from the scorecard lengths. Greens, bunkers, some fairways, water and cart paths from © OpenStreetMap contributors (ODbL); trees from the 2017 Indiana statewide lidar (USGS), checked against the 2022 USDA NAIP aerial; the ground from the USGS 3DEP 1 m elevation model.",
-      "trip": {"n":1,"years":[2022],"win":[["Nick",[2022]]]},
-      "blurb": "A 1973 layout in La Porte, Indiana, with water on eight holes, an island green, rolling hills, plenty of sand and a par 72 of about 6,600 yards from the tips (6,217 from the silver tees, 70.4/128). We played it in 2022 on the Buffalena!!! weekend, where the food was plentiful and Nick took the jacket. The course closed in 2026 for housing, so the game is now the way back.",
+      "trip": {"n":1,"years":[2022],"win":[["Mustache",[2022]]]},
+      "blurb": "A 1973 layout in La Porte, Indiana, with water on eight holes, an island green, rolling hills, plenty of sand and a par 72 of about 6,600 yards from the tips (6,217 from the silver tees, 70.4/128). We played it in 2022 on the Buffalena!!! weekend, where the food was plentiful and Mustache took the jacket. The course closed in 2026 for housing, so the game is now the way back.",
       "engine": { "alt": 258, "fescue": true, "longRough": true, "z0": 200, "gr": { "e0": -750, "n0": -500, "res": 2, "W": 750, "H": 500 } },
       "scene": { "fall": 0.3, "deer": 0.4, "squirrels": 3 }
     },

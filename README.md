@@ -6,7 +6,7 @@ Fork and customization of @nephlonor's excellent SweetSpot (https://github.com/n
 
 
 
-This pals golf game was inspired by and is dedicated Andy in honor of his first ever hole-in-one on #7, which happened around 10:30 AM on Sept. 10th, 2026. Congrats, Andy!
+This pals golf game was inspired by and is dedicated Wilson in honor of his first ever hole-in-one on #7, which happened around 10:30 AM on Sept. 10th, 2026. Congrats, Wilson!
 
 
 

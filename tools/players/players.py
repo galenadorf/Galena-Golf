@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Player roster admin: edits players.json at the repo root (the only place player IDs and device keys live).
 
-  players.py add "Kalle" [GG1-...]        new player, next free ID (P001, P002, ...); the first device from an ID request, now or later (device)
+  players.py add "Calvin" [GG1-...]        new player, next free ID (P001, P002, ...); the first device from an ID request, now or later (device)
   players.py device P007 GG1-... [label]  another device for that player (label defaults to the one in the request)
   players.py drop P007 <label|key prefix> remove one device (a lost phone); that device becomes a guest
-  players.py rename P007 "New Name"
+  players.py rename P007 "New Name"       also on the filed boards, records and aces (pull first, then commit players.json, leaderboard, records, aces.json)
   players.py pending                      open ID requests filed from the game ("[register]" issues), with their codes
   players.py approve 12 P003|new          the same as the Approve player workflow, from here (then commit and push)
   players.py list
@@ -13,6 +13,7 @@ A player taps Settings > Player ID > Request ID in the game; that files a "[regi
 workflow: the issue number, and "new" or the player's ID), or here with pending/approve. (Copy ID request in the game gives a GG1-... code for add/device
 when a request cannot be sent.) The game picks up players.json from GitHub within a few minutes (Settings > Player ID > Check now)."""
 import base64
+import glob
 import json
 import os
 import re
@@ -34,6 +35,28 @@ def save(a):
     with open(PATH, 'w') as f:
         json.dump(a, f, indent=1, ensure_ascii=False)
         f.write('\n')
+
+
+def relabel(pid, name):
+    """The player's name in every filed board, record and ace, which keep a copy of it beside the ID."""
+    root, n = os.path.dirname(os.path.abspath(PATH)), 0
+
+    def walk(x):
+        k = 0
+        if isinstance(x, dict):
+            if x.get('pid') == pid and 'name' in x and x['name'] != name:
+                x['name'] = name; k += 1
+            x = list(x.values())
+        return k + sum(walk(v) for v in x) if isinstance(x, list) else k
+
+    for p in sorted(glob.glob(os.path.join(root, 'leaderboard', '*.json')) + glob.glob(os.path.join(root, 'records', '*.json')) + [os.path.join(root, 'aces.json')]):
+        if not os.path.exists(p):
+            continue
+        d = json.load(open(p, encoding='utf-8')); k = walk(d); n += k
+        if k:
+            with open(p, 'w', encoding='utf-8') as f:
+                f.write(json.dumps(d, separators=(',', ':'), ensure_ascii=False) + '\n')
+    return n
 
 
 def clean_name(n):
@@ -109,7 +132,7 @@ def main(argv):
         p = find(a, argv[1]); name = clean_name(argv[2])
         if any(q is not p and q['name'].lower() == name.lower() for q in a):
             sys.exit('That name is taken')
-        p['name'] = name; print('renamed', p['id'], 'to', name)
+        p['name'] = name; print('renamed', p['id'], 'to', name, '·', relabel(p['id'], name), 'filed rows')
     elif cmd == 'pending':
         have = {x['k'] for q in a for x in q['keys']}
         for n, q in issues():
