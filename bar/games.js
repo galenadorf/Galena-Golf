@@ -220,29 +220,52 @@
     c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   };
 
-  // a stack of beer mats at any tilt, l: [x, y, odd] from the back: cardboard, printed rim, and a flag on the green once there is room for it
-  const mats = (c, l, r, ry) => {
-    ry = Math.floor(Math.max(2, ry)) + 0.4;
+  // a stack of beer mats at any tilt, l: [x, y, odd] from the back, the last one facing us; k: how far its cardboard edge shows, below (1) or, past
+  // the top of a flip, above (-1). Everything printed on it is squashed with it, so nothing comes or goes as it turns
+  const mats = (c, l, r, ry, k) => {
+    ry = Math.max(2.4, ry);
+    if (ry % 1 < 0.15) ry += 0.15;   // (a whole number leaves a spike of one pixel at top and bottom)
+    const e = Math.round(k * 1.4);
     for (const [x, y] of l) {
-      disc(c, x, y + 1, r + 1, ry + 1, '#14100e');
+      disc(c, x, y + e, r + 1, ry + 1, '#14100e');
       disc(c, x, y, r + 1, ry + 1, '#14100e');
     }
     for (const [x, y, odd] of l) {
-      const ink = odd ? '#2c6a3c' : '#c04028';
-      disc(c, x, y + 1, r, ry, odd ? '#8f6a40' : '#b98d58');
+      const ink = odd ? '#2c6a3c' : '#c04028',
+        q = ry / 12;
+      disc(c, x, y + e, r, ry, odd ? '#8f6a40' : '#b98d58');
       disc(c, x, y, r, ry, '#f6e9d2');
       if (ry < 3) {
         box(c, x - r * 0.7, y, r * 1.4, 1, ink);
         continue;
       }
-      disc(c, x, y, r - 1.5, ry * 0.87, ink);
-      disc(c, x, y, r - 4, ry * 0.68, '#f6e9d2');
-      if (ry < 7) continue;
-      const q = ry / 12;
-      disc(c, x, y + 5 * q, 5, 1.4, '#4c9a3c');
-      box(c, x, y - 6 * q, 1, 11 * q, '#14100e');
-      box(c, x + 1, y - 6 * q, 5, 4 * q, ink);
+      disc(c, x, y, r * 0.88, ry * 0.88, ink);
+      disc(c, x, y, r * 0.7, ry * 0.7, '#f6e9d2');
+      disc(c, x, y + 5 * q, 5, Math.max(0.5, 1.6 * q), '#4c9a3c');
+      box(c, x, y - 6 * q, 1, Math.max(1, 11 * q), '#14100e');
+      box(c, x + 1, y - 6 * q, 5, Math.max(1, 4 * q), ink);
     }
+  };
+  // somebody's beer, as tall as it should be beside that hand: a mug 42 high, x its left side and y its foot
+  const mug = (c, x, y) => {
+    const K = '#14100e',
+      G = '#dcebee',
+      D = '#9db6bd';
+    for (const [dx, dy, w, h, col] of [
+      [25, -33, 10, 25, K], [26, -32, 9, 23, G], [34, -30, 2, 19, K], [33, -31, 1, 21, D], [26, -28, 5, 15, K], [27, -27, 3, 13, '#3a2217'],   // the handle
+      [0, -36, 27, 36, K], [1, -35, 25, 35, G], [3, -35, 21, 31, '#f5a81c'],
+      [3, -35, 3, 31, '#ffd65a'], [8, -28, 4, 21, '#ffc53a'], [14, -28, 4, 21, '#ffc53a'], [20, -35, 4, 31, '#d97f10'],   // the beer, its light and the glass's facets
+      [7, -28, 1, 21, '#e08c12'], [13, -28, 1, 21, '#e08c12'], [19, -28, 1, 21, '#b9660a'],
+      [1, -4, 25, 1, D], [3, -2, 21, 1, '#fff'], [1, -35, 1, 33, '#fff'], [25, -35, 1, 34, D]
+    ])
+      box(c, x + dx, y + dy, w, h, col);
+    for (const [dx, dy] of [[9, -12], [16, -17], [10, -21], [15, -9], [21, -14], [5, -18]]) box(c, x + dx, y + dy, 1, 1, '#fff0b0');
+    const foam = [[3, -36, 4.4], [9, -38, 5], [16, -37.5, 5], [23, -36, 4.4]];
+    for (const [dx, dy, r] of foam) disc(c, x + dx + 0.5, y + dy, r + 1, r, K);
+    for (const [dx, dy, r] of foam) disc(c, x + dx + 0.5, y + dy, r, r - 1, '#fff8e8');
+    box(c, x + 2, y - 36, 23, 5, '#fff8e8');
+    for (const [dx, h] of [[4, 4], [10, 2], [17, 5]]) box(c, x + dx, y - 32, 4, h, '#fff8e8');
+    for (const [dx, dy, w] of [[3, -34, 5], [12, -35, 6], [20, -33, 4], [18, -28, 2]]) box(c, x + dx, y + dy, w, 1, '#e2cfa8');
   };
   // the hand that catches them, seen from the thumb's side: every part is its joints, [x, y, radius] from root to tip; lit while a catch would count
   const HAND = {
@@ -1333,7 +1356,7 @@
     let pic = null,
       bidQ = 1,
       bidF = 2,
-      bidK = -1,
+      bidK = '',   // (the table and the move the bid below was made ready for)
       drawn = null,
       aim = null;
     // dice, seats and buttons all in view: the panel grows by what does not fit, and keeps that height while the game is on
@@ -1553,8 +1576,8 @@
         }
         const most = standing(T).length * 5,
           good = () => !s.b || bidQ > s.b[0] || (bidQ === s.b[0] && bidF > s.b[1]);
-        if (bidK !== T.k) {
-          bidK = T.k;
+        if (bidK !== T.id + T.k) {
+          bidK = T.id + T.k;
           if (s.b) {
             bidQ = Math.min(most, int(s.b[0]));
             bidF = int(s.b[1]) + 1;
@@ -2277,17 +2300,15 @@
               box(c, x, edge + 17, 34, H, '#43200f');
               box(c, x + 1, edge + 18, 33, H, '#7f401c');
             }
-            if (env.img && env.img.small) {
-              disc(c, 27, edge + 1, 11, 2, '#b85a10');
-              c.drawImage(env.img.small, 22, 0, 22, 18, 16, edge - 17, 22, 18);   // (somebody's beer)
-            }
+            box(c, 12, edge + 1, 38, 2, '#b85a10');
+            mug(c, 14, edge + 2);
             const good = ph === 'up' && Math.abs(t - AIR) < win(),
               shut = held > 0 || ph === 'down',
               hx = held ? 80 : 101,
               hy = edge - 36;
             c.drawImage(flipHand(shut, good), hx, hy);
             if (ph === 'down') {
-              for (const b of bits) mats(c, [[b.x, b.y, b.c]], 11, Math.abs(Math.cos(b.a)) * 9);
+              for (const b of bits) mats(c, [[b.x, b.y, b.c]], 11, Math.abs(Math.cos(b.a)) * 9, Math.sin(b.a));
               return;
             }
             const f = t / AIR,
@@ -2296,9 +2317,9 @@
               m = held || n,
               th = held ? Math.min(3, 12 / m) : Math.min(3, 40 / m),   // (squeezed in the hand)
               k = Math.cos(a),
-              y = held ? edge - 6 + ((m - 1) * th) / 2 : up ? edge - 6 - Math.sin(Math.min(1.1, f) * Math.PI) * (edge - 21) : edge - 2;
+              y = held ? edge - 6 + ((m - 1) * th) / 2 : up ? edge - 2 - Math.min(4, f * 16) - Math.sin(Math.min(1.1, f) * Math.PI) * (edge - 24) : edge - 2;
             const l = Array.from({ length: m }, (v, i) => [held ? X + 2 : X, y - (up ? (i - (m - 1) / 2) * th * k : i * th), i % 2]);
-            mats(c, k < 0 ? l.reverse() : l, 14, Math.abs(Math.sin(a)) * 12);
+            mats(c, l, 14, Math.abs(Math.sin(a)) * 11 + 1.5, k);
             if (held) c.drawImage(flipHand(true, false), 0, 0, 36, 32, hx, hy, 36, 32);   // (the fingers close over them)
           });
         const head = () => {
