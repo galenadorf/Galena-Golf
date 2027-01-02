@@ -966,7 +966,7 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
         placeholder="Code" enterkeyhint="go"><button class="mpb" id="mpJoin">Join</button></div></div>
     <div class="mpInfo" id="mpInfo">Play live with friends: everyone in the same room sees the others' balls fly on the same hole, and the scores.<div
         class="mpBtns"><button class="mpb" id="mpNew">New room</button><button class="mpb" id="mpShare">Share link</button></div></div>
-    <div id="buildNo" style="font:500 13px var(--sans,system-ui);color:#b4b4b4;padding:6px 4px 2px;text-align:center;font-variant-numeric:tabular-nums">v1.5.1</div>
+    <div id="buildNo" style="font:500 13px var(--sans,system-ui);color:#b4b4b4;padding:6px 4px 2px;text-align:center;font-variant-numeric:tabular-nums">v1.6.0</div>
   </div>
 </div></div></div>
 <div class="sheet page" id="practiceSheet"><div class="scTop"><button class="playBack pageBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none"
@@ -17229,7 +17229,7 @@ function boot(data) {
 // writes version.txt; when the two differ the page reloads itself through a fresh URL.
 const BUILD = '__BUILD__';
 // the version the user names (README and CLAUDE.md milestones), shown with the build at the foot of Settings
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.6.0';
 const buildLine = () => 'v' + APP_VERSION + ' · build ' + (BUILD.startsWith('__') ? 'local' : BUILD.slice(0, 7));
 window.addEventListener('load', () => { const el = $('buildNo'); if (el) el.textContent = buildLine(); }); // the commit this copy of the game was built from (Settings)
 // true once the page is reloading into a newer build; waits at most `wait` ms for the server
