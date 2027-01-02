@@ -70,7 +70,7 @@
   const TEXT = { roll: 'Roll it', never: 'Never mind', gamble: 'This one is a gamble. It could help your back nine, or wreck it.', show: 'Test roll: it will not touch any round.', rolling: 'Rolling...',
     test: 'Leave (test)', before: 'Leave', after: 'Leave', turn: 'To the 10th tee', menu: 'Menu', cheers: 'Cheers', tab: 'Your tab', none: 'Nothing on your tab yet.',
     chat: 'Chat', send: 'Send', say: 'Say something', pub: 'Chat is public', off: 'No connection. Trying again...', quiet: 'Nobody has said anything yet.',
-    unsent: 'Not sent. Try again in a moment.', muted: 'You have been muted.', del: 'Delete', mute: 'Mute', unmute: 'Unmute', more: 'more standing', close: 'Close',
+    unsent: 'Not sent. Try again in a moment.', muted: 'You have been muted.', del: 'Delete', mute: 'Mute', unmute: 'Unmute', more: 'more standing', tv: 'Tap to close', close: 'Close',
     hint: 'Tap a stool to move, a bartender to talk, or your food to finish it.',
     fail: 'The bar is closed for a moment. Try again later.', sorry: 'The kitchen lost that one. Try again.' };
   const QUICK = ['Cheers!', 'Nice shot', 'Next round?', '🍺', '🌭', '⛳', '😂'];
@@ -85,6 +85,8 @@
     .scene{position:absolute;inset:0;overflow:hidden;touch-action:manipulation}
     canvas{position:absolute;display:block}
     .glare{position:absolute;background:linear-gradient(135deg,transparent 52%,rgba(255,255,255,.1) 53%,rgba(255,255,255,.1) 72%,transparent 73%);pointer-events:none}
+    .big{position:absolute;left:12px;right:12px;min-height:0;padding:9px 9px 0;background:#1b1a1c;border:3px solid #0b0a0b;box-shadow:inset 0 2px 0 #6f6c70,inset 0 -2px 0 #000,0 0 0 2px #3a383b,0 10px 26px rgba(0,0,0,.6)}
+    .big[hidden]{display:none}.big canvas{position:static;width:100%;image-rendering:pixelated}.big span{display:block;font:600 13px/26px Oswald,sans-serif;color:#b9b3a8}
     .over{position:absolute;inset:0;pointer-events:none}
     .tag{position:absolute;transform:translate(-50%,-50%);max-width:92px;overflow:hidden;text-overflow:ellipsis;padding:0 6px;background:#14100e;border:2px solid #8d7a62;color:#fff;
       font:600 13px/18px Oswald,sans-serif;white-space:nowrap}
@@ -167,7 +169,8 @@
     const ask = el('div', 'panel ask'), aPic = el('i'), aName = el('b'), aText = el('p'), aRow = el('div', 'row'), bRoll = el('button', '', TEXT.roll), bNever = el('button', '', TEXT.never);
     ask.hidden = true; ask.setAttribute('role', 'alertdialog'); ask.setAttribute('aria-label', TEXT.gamble); aRow.append(bNever, bRoll); ask.append(aPic, aName, aText, aRow);
     const tvc = el('canvas'), glare = el('div', 'glare'); tvc.setAttribute('aria-hidden', 'true');
-    scene.append(cv, tvc, glare, over); all.append(scene, dock, exit, panel, talk, ask); sh.replaceChildren(style, all);
+    const big = el('button', 'big'), bigc = el('canvas'); big.hidden = true; big.setAttribute('aria-label', 'The game on TV. ' + TEXT.tv); big.append(bigc, el('span', '', TEXT.tv));
+    scene.append(cv, tvc, glare, over); all.append(scene, big, dock, exit, panel, talk, ask); sh.replaceChildren(style, all);
     who.textContent = 'The bar'; line.textContent = '...'; bMenu.disabled = bCheers.disabled = true;
     const low = document.createElement('canvas'); low.width = W; low.height = H;   // the room at its own size, scaled up whole
 
@@ -228,12 +231,14 @@
     let tv = null, tvT = 0, tvAt = 0, touched = performance.now();
     if (window.BarTV) {
       const { TW, TH, make } = window.BarTV, c = tvc.getContext('2d', { alpha: false }); tvc.width = TW * 3; tvc.height = TH * 3; c.setTransform(3, 0, 0, 3, 0, 0);
-      tv = make(c); if (calm) tv.board(); else tv.draw();
+      bigc.width = tvc.width; bigc.height = tvc.height; tv = make(c); if (calm) tv.board(); else tv.draw();
     }
+    // a tap on it brings it up close, the same picture as wide as the phone; the bar goes on below
+    const bigDraw = () => { if (!big.hidden) bigc.getContext('2d', { alpha: false }).drawImage(tvc, 0, 0); };
     function tvRun() {
       clearTimeout(tvT); tvT = 0; if (!tv || calm || st.dead || st.paused || document.hidden) return;
       const gap = 1000 / (performance.now() - touched > TV.after ? TV.rest : TV.fps); tvAt = performance.now();
-      tvT = setTimeout(() => { tv.tick(Math.min(.25, (performance.now() - tvAt) / 1000)); tv.draw(); tvRun(); }, gap);
+      tvT = setTimeout(() => { tv.tick(Math.min(.25, (performance.now() - tvAt) / 1000)); tv.draw(); bigDraw(); tvRun(); }, gap);
     }
     const awake = () => { touched = performance.now(); }; all.addEventListener('pointerdown', awake);
     const redraw = () => { if (!raf && !st.dead) raf = requestAnimationFrame(draw); };
@@ -248,8 +253,11 @@
       const k = Math.max(1, Math.min(6, Math.ceil(scale * (window.devicePixelRatio || 1))));
       if (cv.width !== W * k) { cv.width = W * k; cv.height = H * k; }
       Object.assign(cv.style, { width: W * scale + 'px', height: H * scale + 'px', left: -ox * scale + 'px', top: -oy * scale + 'px' });
-      for (const e of [tvc, glare]) Object.assign(e.style, { left: (TV.x - ox) * scale + 'px', top: (TV.y - oy) * scale + 'px', width: TV.w * scale + 'px', height: TV.h * scale + 'px' });
-      dock.style.bottom = panel.style.bottom = ask.style.bottom = 12 + sf.bottom + 'px'; st.sf = sf; lift(); panel.style.maxHeight = vh - sf.top - sf.bottom - 24 + 'px'; exit.style.top = sf.top + 10 + 'px';
+      for (const e of [tvc, glare]) {
+        Object.assign(e.style, { left: (TV.x - ox) * scale + 'px', top: (TV.y - oy) * scale + 'px', width: TV.w * scale + 'px', height: TV.h * scale + 'px' });
+      }
+      dock.style.bottom = panel.style.bottom = ask.style.bottom = 12 + sf.bottom + 'px'; st.sf = sf; lift(); panel.style.maxHeight = vh - sf.top - sf.bottom - 24 + 'px';
+      exit.style.top = sf.top + 10 + 'px'; big.style.top = sf.top + 64 + 'px';
       redraw();
     }
 
@@ -303,7 +311,8 @@
     function back() {
       if (!ask.hidden) { ask.hidden = true; return true; }
       if (!talk.hidden) { inp.blur(); talk.hidden = true; dock.hidden = false; return true; }
-      if (panel.hidden) return false; panel.hidden = true; return true;
+      if (!panel.hidden) { panel.hidden = true; return true; }
+      if (big.hidden) return false; big.hidden = true; return true;
     }
     const gamble = m => m.dice && (where === 'turn' || where === 'test');
     function dare(m) {
@@ -316,9 +325,10 @@
       let r = null; try { r = await host.order(m.id); } catch (e) { r = null; }
       if (st.dead) return;
       st.busy = false; for (const b of grid.children) b.disabled = false;
-      back(); if (r && r.error === 'limit') { speak('limit'); return; }
+      panel.hidden = ask.hidden = true; if (r && r.error === 'limit') { speak('limit'); return; }
       if (!r || !r.ok) { who.textContent = TEXT.menu; line.textContent = TEXT.sorry; return; }
       if (r.roll) {   // (the game rolled and has already kept it: this only shows it)
+        big.hidden = true;   // (it would hide the die)
         st.orders++; st.plate = m; seating(); const i = speak('order'); who.textContent = m.name; line.textContent = TEXT.rolling; if (i != null) pose(i, m.pose, 1400);
         if (host.room) host.room.send(`roll:${m.id}:${r.roll.value}`);
         toss(ME, r.roll.value, () => {
@@ -374,6 +384,7 @@
     function tap(e) {
       if (!st.ready) return;
       const b = scene.getBoundingClientRect(), x = (e.clientX - b.left) / scale + ox, y = (e.clientY - b.top) / scale + oy;
+      if (tv && Math.abs(x - TV.x - TV.w / 2) < 32 && Math.abs(y - TV.y - TV.h / 2) < 22) { big.hidden = false; bigDraw(); return; }
       if (st.plate) { const [px, py] = plateBox(st.seat); if (Math.abs(x - px - 11) < 13 && Math.abs(y - py - 9) < 12) { st.plate = null; seating(); redraw(); return; } }
       const s = STAFF.findIndex(q => working(q) && Math.abs(x - q.x) < 21 && y > 150 && y < 212);
       if (s >= 0) { speak('chat', STAFF[s].id); pose(s, 'chat', 3000); return; }
@@ -385,7 +396,7 @@
       const b = el('button'), i = el('i'); i.style.cssText = `background-image:url("${url('icons')}");background-size:576px 80px;background-position:${-96 * m.icon}px 0`;
       b.append(i, m.name); b.onclick = () => (gamble(m) && !(host.had && host.had(m.id)) ? dare(m) : order(m)); grid.append(b);
     }
-    bMenu.onclick = open; bCheers.onclick = cheers; shut.onclick = bNever.onclick = back; exit.onclick = () => host.exit(); scene.onclick = tap;
+    bMenu.onclick = open; bCheers.onclick = cheers; big.onclick = () => { big.hidden = true; }; shut.onclick = bNever.onclick = back; exit.onclick = () => host.exit(); scene.onclick = tap;
     const vis = () => { if (!document.hidden) { redraw(); wait(); } else { clearTimeout(timer); timer = 0; } tvRun(); };
     // people come and go: with the fourth the second bartender comes in, and she goes again after
     const crowd = () => { const n = people(); if (!st.ready) return; seating(); redraw(); if (n !== st.people) { st.people = n; wait(); } };

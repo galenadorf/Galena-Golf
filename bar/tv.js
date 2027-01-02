@@ -60,8 +60,9 @@
         if (left <= 35 && (o === 0 || lead() > 3)) return card('kick', 3.4, { good: o === 0 || rnd() < .6 });
         if (left > 45) return play('punt', 0);
       }
-      const r = rnd(); let kind = r < .45 ? 'run' : r < .82 ? 'pass' : r < .93 ? 'miss' : 'sack';
-      if (o === 1 && rnd() < .07) kind = 'int';
+      // (Green Bay's quarterback spends much of the day on his back: about six sacks a game; Chicago's hardly ever)
+      const r = rnd(), sack = o ? .3 : .03; let kind = r < sack ? 'sack' : pick(['run', 'run', 'run', 'run', 'pass', 'pass', 'pass', 'pass', 'miss']);
+      if (o === 1 && kind !== 'sack' && rnd() < .07) kind = 'int';
       let gain = kind === 'run' ? rand(-1, 9) : kind === 'pass' ? rand(4, 20) : kind === 'sack' ? rand(-8, -3) : 0;
       if (kind !== 'sack' && gain && rnd() < (o ? .03 : .1)) gain += rand(15, 50);
       gain = Math.round(gain);
@@ -152,6 +153,15 @@
           const near = Math.hypot(tx - m.x, ty - m.y), lag = score ? 13 : p.kind === 'sack' && m.role !== 'rush' ? 20 : 3;
           if (near > lag) go(m, tx - d * (score ? lag : 0), ty + m.hy * (score ? .25 : .08), score ? 23 : m.sp + 5, dt); else m.moving = false;
         }
+      }
+      // (men of one team keep a body's width apart, so a pile still reads as men)
+      for (const a of men) {
+        if (a === car || a.role === 'line') continue;
+        for (const b of men) {
+          const x = a.x - b.x, y = a.y - b.y; if (a === b || a.t !== b.t || Math.abs(x) >= 7 || Math.abs(y) >= 7) continue;
+          const k = 30 * dt; if (Math.abs(x) > Math.abs(y)) a.x += x > 0 ? k : -k; else a.y += (y || a.hy - b.hy) > 0 ? k : -k;
+        }
+        a.y = Math.max(TOP + 8, Math.min(TH - 3, a.y));
       }
       if (p.over && p.downed && !(score && p.downed.t === p.o)) {
         men.filter(m => m.t !== p.downed.t).sort((a, b) => Math.hypot(a.x - p.downed.x, a.y - p.downed.y) - Math.hypot(b.x - p.downed.x, b.y - p.downed.y)).slice(0, 2)

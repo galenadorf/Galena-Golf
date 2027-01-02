@@ -36,6 +36,11 @@ const { open } = require('./browser'), path = require('path');
     for (let i = 0; i < 36000; i++) { const s = v.score; if (s[0] <= s[1]) ahead = false; const k = v.now; v.tick(.1); if (v.now !== k) n++; } v.draw(); return [runs, stops, again, ahead, n > 300];
   });
   check('the game on TV: runs, stops, runs again, Chicago ahead', tv.every(Boolean), tv);
+  await p.touchscreen.tap(195, 143); await p.waitForTimeout(300); await shot('tv');
+  const big = () => q(() => { const s = $('bar').shadowRoot, b = s.querySelector('.big'), r = b.getBoundingClientRect(); return [!b.hidden, Math.round(r.width), s.querySelector('.big canvas').toDataURL().length > 3000]; });
+  check('a tap brings the TV up close', (await big()).join() === 'true,369,true', await big());
+  await btn('.row button'); await btn('.grid button', 3); await p.waitForTimeout(300); check('still up after an order', (await big())[0]);
+  await btn('.big'); check('a tap puts it away', !(await big())[0]);
   await btn('.exit'); check('left', await q(() => !BAR.h && !document.getElementById('bar')));
   const leak = await q(async () => {
     const add = EventTarget.prototype.addEventListener, rem = EventTarget.prototype.removeEventListener; let n = 0;
