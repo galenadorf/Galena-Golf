@@ -11,10 +11,15 @@ const { open } = require('./browser'), fs = require('fs'), path = require('path'
     window.full = () => CLUBS.slice(0, -1).map(c => c.carry); window.near = (a, b, k) => a.every((v, i) => Math.abs(v / b[i] - k) < .0015);
   });
   await q(() => { setCourse('woodbine'); titleOff(); beginRound(); window.c0 = full(); window.turn(); });
-  check('others see no stop', await q(() => $('dStop').style.display === 'none' && $('dNext').textContent === 'Next hole'));
+  check('others see no stop', await q(() => { const t = $('dNext').textContent; $('dNext').click(); const ok = t === 'Next hole' && G.hole === 9 && !BAR.club; return ok; }));
   await q(() => { PID.reg = { pid: 'P001', name: 'Test' }; window.turn(); }); await wait(300); await shot('card');
-  check('hole 9 offers the bar', await q(() => $('dStop').style.display === '' && $('dNext').textContent === 'On to 10'));
-  await p.locator('#dStop').tap(); await wait(1500); check('in the bar, exit to the 10th', await q(() => $('bar').shadowRoot.querySelector('.exit').textContent) === 'To the 10th tee');
+  const c9 = () => q(() => { const r = [...document.querySelectorAll('#club9 button')].map(b => b.getBoundingClientRect()), i = $('c9Pic'); return { on: BAR.club && getComputedStyle($('club9')).opacity === '1', words: [...document.querySelectorAll('#club9 button')].map(b => b.textContent).join('|'), pic: i.complete && i.naturalWidth > 500, in: r.every(b => b.height >= 44 && b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight), still: sceneStill(), hole: G.hole }; });
+  check('hole 9\'s card: the usual button, no more', await q(() => !$('dStop') && $('dNext').textContent === 'Next hole' && !BAR.club));
+  await p.locator('#dNext').tap(); await wait(700); await shot('club'); const c = await c9(); check('then the clubhouse, with both ways on', c.on && c.words === 'Stop in for a Choker and a drink?|Skip it - go to 10' && c.pic && c.in && c.still && c.hole === 8, c);
+  await p.setViewportSize({ width: 393, height: 660 }); await wait(200); await shot('club660'); const c2 = await c9(); await p.setViewportSize({ width: 440, height: 956 }); await wait(200); await shot('club956'); const c3 = await c9(); await p.setViewportSize({ width: 393, height: 852 }); check('it fits every iPhone', c2.in && c3.in, [c2.in, c3.in]);
+  await p.locator('#c9Go').tap(); await wait(900); check('skip it: the 10th tee', await q(() => G.hole === 9 && !BAR.club && !BAR.h && !$('done').classList.contains('on') && !sceneStill()));
+  await q(() => { window.turn(); $('dNext').click(); }); await wait(500);
+  await p.locator('#c9Bar').tap(); await wait(1500); check('in the bar, exit to the 10th', await q(() => $('bar').shadowRoot.querySelector('.exit').textContent) === 'To the 10th tee');
   await tap('.row button'); check('the menu', await q(() => [...$('bar').shadowRoot.querySelectorAll('.grid button')].map(b => b.textContent).join()) === 'Choker,Beer,Whiskey,Soda,Burger,Pretzel'); check('it is called the Choker', await q(() => $('bar').shadowRoot.querySelector('.grid button').textContent) === 'Choker'); await shot('menu');
   await tap('.grid button'); await wait(200); await shot('ask'); check('a warning first, no roll yet', await q(() => !$('bar').shadowRoot.querySelector('.ask').hidden && !G.bar));
   await tap('.ask button'); check('never mind', await q(() => $('bar').shadowRoot.querySelector('.ask').hidden && !G.bar));
@@ -23,7 +28,7 @@ const { open } = require('./browser'), fs = require('fs'), path = require('path'
   await tap('.row button'); await tap('.grid button'); await wait(200); check('one Choker a round', await q(() => G.bar.hot_dog === 5 && $('bar').shadowRoot.querySelector('.ask').hidden));
   await q(() => { window.next = 2; }); await tap('.row button'); await tap('.grid button', 1); await tap('.ask button', 1); await wait(2100); await shot('bad'); check('bad beer told', /One too many/.test(await q(() => window.say())), await q(() => window.say()));
   await tap('.row button'); await tap('.grid button', 2); await wait(200); await shot('whiskey'); check('the whiskey warns harder', /bad idea/.test(await q(() => $('bar').shadowRoot.querySelector('.ask').textContent)) && await q(() => !G.bar.whiskey)); await tap('.ask button');
-  await tap('.exit'); await wait(1500); check('on the 10th tee, bar gone', await q(() => G.hole === 9 && !BAR.h && !$('done').classList.contains('on')));
+  await tap('.exit'); await wait(1500); check('on the 10th tee, bar gone', await q(() => G.hole === 9 && !BAR.h && !BAR.club && !$('done').classList.contains('on')));
   check('5 % longer', await q(() => near(full(), c0, 1.05)), await q(() => [c0[0], CLUBS[0].carry].map(v => +v.toFixed(2)))); check('dot wobblier', await q(() => barSum('w')) === .25);
   await q(() => { beginHole(); G.snapCam = true; }); await wait(2500); await shot('tag'); check('the tag', /\+5% distance · 3 holes[^]*Wobblier · 3 holes/.test(await q(() => $('barTag').textContent)), await q(() => $('barTag').innerText));
   // the real flight, not only the table: the same pure swing with and without

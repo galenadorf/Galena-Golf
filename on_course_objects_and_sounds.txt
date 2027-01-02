@@ -223,7 +223,7 @@ Also everything in GLOBAL. Golden fescue deep rough. Par 72, gold tees 6,223 yd.
 OBJECTS
 -------
 The bar (`bar/`; not on the course: a pixel-art room of its own, registered players only)
-  - Opened from The bar on the title screen, or from "Stop at the bar" on hole 9's card in the middle of a round here, the only time the food and drink roll dice.
+  - Opened from The bar on the title screen, or from the clubhouse picture that follows hole 9's card in the middle of a round here, the only time the food and drink roll dice.
   - Rachel always works, Debra too with 4 or more people in. Players sit on the stools as themselves. Bears v Packers on the TV.
 
 Wild turkeys (`scene.turkeys` = .4: a flock of four, one tom with a fanned tail and three hens, on about 4 holes in 10, decided per hole; the other holes have none)

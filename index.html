@@ -785,6 +785,13 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
 #barTag{position:fixed;left:calc(var(--sl) + 8px);top:calc(var(--st) + 72px);padding:6px 11px;border-radius:12px;color:#fff;font:600 13px/1.45 var(--cond);letter-spacing:.03em;white-space:pre-line;text-shadow:var(--tsh);pointer-events:none}
 #barTag[hidden],body.pg #barTag,body.spec #barTag{display:none}
 #bar{position:fixed;inset:0;z-index:13;background:#211916}
+/* the clubhouse at the turn (clubUp): the picture over the whole screen, the two buttons on its blacktop, drawn like the bar's own */
+#club9{z-index:12;background:#464d66}
+#club9 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%;image-rendering:auto}
+#club9 .c9b{position:absolute;left:calc(var(--sl) + 16px);right:calc(var(--sr) + 16px);bottom:calc(var(--sb) + 16px);display:flex;flex-direction:column;gap:10px}
+#club9 button{min-height:54px;padding:0 8px;border:3px solid #14100e;border-radius:0;color:#fff3dc;font:600 17px/1.15 var(--cond);letter-spacing:.04em;text-transform:uppercase;touch-action:manipulation}
+#club9 button{background:#7c2413;box-shadow:inset 0 3px 0 #b5432a,inset 0 -3px 0 #55160b}#club9 button:active{box-shadow:inset 0 -3px 0 #b5432a,inset 0 3px 0 #55160b}
+#club9 #c9Go{background:#2b2521;box-shadow:inset 0 3px 0 #4d443d,inset 0 -3px 0 #171311}
 #gfxRow .scLbl{display:block;margin-bottom:4px;font-size:12px}
 #gfxRow .seg{gap:0;padding:0;border:1.5px solid var(--g1);border-radius:4px;background:var(--paper);overflow:hidden}
 #gfxRow .seg button{flex:1;height:31px;padding:0 4px;border-radius:0;color:var(--g1)}
@@ -920,9 +927,11 @@ body:has(.sheet.page.on) :is(#title,#play,#glb,#hud){opacity:0;pointer-events:no
     id="icPar">4</b></div><div>Length<b id="icLen">390 yd</b></div><div>Wind<b id="icWind">5 mph</b></div><div>Ground<b
     id="icWx">Fine</b></div></div></div><button class="btn ic-go" id="icGo">Play hole</button></div></div></div>
 <div class="layer" id="done"><div class="card dcard"><div class="d1" id="d1">Birdie</div><div class="d2" id="d2">Hole 1 · 3 strokes · Par 4</div><div
-    class="dstats" id="dstats"></div><button class="btn" id="dStop" style="width:100%;margin-bottom:8px;display:none">Stop at the bar</button><button class="btn" id="dNext" style="width:100%">Next hole</button><button class="mbtn dark" id="dReplay"
+    class="dstats" id="dstats"></div><button class="btn" id="dNext" style="width:100%">Next hole</button><button class="mbtn dark" id="dReplay"
     style="width:100%;margin-top:8px">▶ Replay last shot</button><button class="mbtn dark" id="dChange"
     style="width:100%;margin-top:8px;display:none">⛳ Change practice</button></div></div>
+<div class="layer" id="club9" role="dialog" aria-label="The clubhouse"><img id="c9Pic" alt="Woodbine Bend's clubhouse"><div class="c9b"><button
+    id="c9Bar">Stop in for a Choker and a drink?</button><button id="c9Go">Skip it - go to 10</button></div></div>
 <div class="layer" id="quitAsk"><div class="card qcard" role="alertdialog" aria-labelledby="qT"><div class="qt"
     id="qT">Abandon this round?</div><p>Your scores so far will be deleted. Holes you've finished stay in your stats. (To come back to it later, use Save and quit.)</p><div
     class="qb"><button class="btn danger" id="qYes">Abandon round</button><button class="btn subBtn light" id="qNo">Keep playing</button></div></div></div>
@@ -11996,7 +12005,7 @@ function beginRound() {
 function startHole(i) {
   G.snap = null; slopeShow(false);
   if (MP.spec) { const sp = MP.spec; MP.spec = null; MP.follow = null; document.body.classList.remove('spec'); mpWorld(sp.course); } // a new hole ends following (back on my own course)
-  closeSheets(); $('done').classList.remove('on'); $('readout').classList.remove('on'); UI.readT = 0;
+  closeSheets(); clubUp(false); $('done').classList.remove('on'); $('readout').classList.remove('on'); UI.readT = 0;
   document.body.classList.remove('flight', 'swing');
   if (i !== G.hole && G.fartHole === G.hole && !G.fartDone && i + 1 < HOLE_DEFS.length) G.fartHole = i + 1 + Math.floor(Math.random() * (HOLE_DEFS.length - i - 1)); // the dealt hole went by without it: deal it again, further on
   G.hole = i; barClubs(); barTag(); FART.hole = -1; OUT.hole = -1; if (G.rig) G.rig.arr = null; songHole(i);
@@ -14050,7 +14059,7 @@ $('pgRe').onclick = () => {
 };
 // practice: one hole at a time, nothing scored. Picking a hole ends the round in progress.
 function leaveShot() {   // switching practice in the middle of play: whatever was happening stops
-  G.rep = null; G.shot = null; SW.phase = 'idle'; $('done').classList.remove('on'); $('readout').classList.remove('on'); UI.readT = 0;
+  G.rep = null; G.shot = null; SW.phase = 'idle'; clubUp(false); $('done').classList.remove('on'); $('readout').classList.remove('on'); UI.readT = 0;
 }
 function pracFill() {
   const g = $('pracGrid'), defs = COURSES[pracKey].defs; g.innerHTML = '';
@@ -14145,7 +14154,7 @@ function showDone(pickedUp) {
   $('d2').textContent = `${G.practice ? 'Practice · ' : ''}Hole ${h + 1} · ${s} strokes · Par ${par}`;
   $('dstats').innerHTML =
     `<div><b>${G.putts[h]}</b>Putts</div><div><b>${par >= 4 ? (G.fir[h] ? 'Yes' : 'No') : G.gir[h] ? 'Yes' : 'No'}</b>${par >= 4 ? 'Fairway' : 'Green'}</div><div><b>${G.practice ? 'Practice' : fmtToPar(tp.d)}</b>${G.practice ? 'Mode' : 'Round'}</div>`;
-  $('dNext').textContent = G.practice ? 'Play again' : last ? 'Final scorecard' : barTurn() ? 'On to 10' : 'Next hole'; $('dStop').style.display = barTurn() ? '' : 'none'; $('dChange').style.display = G.practice ? '' : 'none';
+  $('dNext').textContent = G.practice ? 'Play again' : last ? 'Final scorecard' : 'Next hole'; clubUp(false); if (barTurn()) $('c9Pic').src = 'bar/img/clubhouse.webp?v=' + BUILD; $('dChange').style.display = G.practice ? '' : 'none';
   $('done').classList.add('on');
   // an eagle or albatross: feathers float down instead of the confetti (a hole in one keeps its confetti: it has its own card)
   if (!pickedUp && d <= -2 && s !== 1) burstFeathers(d <= -3);
@@ -15462,7 +15471,7 @@ async function pidRounds(force) {
 /* ===== THE BAR (every registered player's since 2027-01-02) ===== */
 // Woodbine's bar: a pixel-art scene of its own (bar/bar.js, pictures in bar/img, made by tools/bar/build_art.py), loaded the first time it is opened from the
 // title screen. It knows nothing of the game: everything it needs comes through the host object below. The golf scene is not drawn while it is open (sceneStill).
-const BAR = { h: null, net: null, ld: false };
+const BAR = { h: null, net: null, ld: false, club: false };
 // The dice at the turn (Woodbine, between 9 and 10): the Choker (id hot_dog), a beer and a whiskey each roll once per round. G.bar = { hot_dog, beer, whiskey: 1-6,
 // p: 1 with PALS Rules on when it was rolled }, saved with the round the moment it is rolled, so closing the game never earns another. What a roll does is barFx: d
 // a share of every full swing's carry, w of the strike dot's wobble (+ is wobblier; never a putt's), for n holes from the 10th, m mulligans on the back nine.
@@ -15564,6 +15573,11 @@ function barWatch(on) {
   }).catch(() => { BAR.look = false; });
 }
 const barCrowd = () => (BAR.eye ? [...new Set(BAR.eye.room.list().map(p => p.name))] : []);
+// the clubhouse at the turn: after the 9th's card the picture, and under it into the bar or on to the 10th
+function clubUp(on) {
+  if (BAR.club === on) return;
+  BAR.club = on; $('club9').classList.toggle('on', on); W.stillDrawn = false; if (!on) stillWake();
+}
 const barWay = () => ($('title').classList.contains('on') && !MP.spec ? 'title' : $('done').classList.contains('on') && barTurn() ? 'turn' : '');
 function barJoin() { const w = barWay(); if (!w) return; closeSheets(); barOpen(w === 'turn'); }
 function barClose() {
@@ -15599,7 +15613,7 @@ async function barOpen(turn) {
     room: BAR.net.room, chat: BAR.net.chat, games: { net: BAR.net.games, load: () => lsGet('ssg-bargames', null), save: o => lsSet('ssg-bargames', o), sound: barSound },
     assetBase: 'bar/', assetQuery: '?v=' + BUILD, context: { where: turn ? 'turn' : 'before', courseName: 'Woodbine', ...(turn ? barFront() : {}) }, player: { id: PID.reg.pid, name: PID.reg.name }, safe,
     load: () => lsGet('ssg-bar', null), save: o => lsSet('ssg-bar', o), tab: rows,
-    exit: () => { barClose(); if (turn) $('dNext').click(); },   // (to the 10th tee)
+    exit: () => { barClose(); if (turn) UI.nextHole(); },   // (to the 10th tee)
     had: id => turn && !!(G.bar && G.bar[id]),
     buy: (id, n, all) => { tab[id] = (tab[id] || 0) + n + (all ? 1 : 0); barTally(BAR_N, n, 'buy' + id); if (all) barTally(BAR_ITEMS.indexOf(id)); }, treated: id => barTally(BAR_ITEMS.indexOf(id)),
     order: async id => {
@@ -16685,9 +16699,12 @@ function initSheets() {
 }
 // the hole-done card, the start screens and their rounds
 function initRoundButtons() {
-  $('dStop').onclick = () => barOpen(true);
-  $('dNext').onclick = () => {
+  $('c9Bar').onclick = () => { SFX.blip(); barOpen(true); };
+  $('c9Go').onclick = () => { if (BAR.club) nextHole(); };
+  $('dNext').onclick = () => (barTurn() ? (SFX.blip(), clubUp(true)) : nextHole());
+  const nextHole = UI.nextHole = () => {
     SFX.blip();
+    clubUp(false);
     $('done').classList.remove('on');
     if (G.practice) {
       startHole(G.hole);
@@ -17042,7 +17059,7 @@ function syncClouds() {
 }
 // a sheet is open and nothing in the scene is on the move: the last frame stays on screen and the scene is not drawn again until it closes
 function sceneStill() {
-  if (BAR.h) return true;   // (the bar covers the whole screen)
+  if (BAR.h || BAR.club) return true;   // (the bar, or the clubhouse at the turn, covers the whole screen)
   if (!sheetOpen() || cobFlying()) return false;
   if (G.state === 'title') return !document.querySelector('.sheet.page.on');   // (Settings and Practice are pages over the live title scene, like Play and Boards)
   if (G.state === 'holed') return G.holedT > 3;

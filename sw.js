@@ -84,7 +84,7 @@ const CORE = [
   'vendor/three.r128.min.js',
   'gfx/high.js',
   ...['bar', 'games', 'lines', 'net', 'tv'].map(f => `bar/${f}.js`),
-  ...['bartenders', 'dice', 'faces', 'front', 'guest', 'icons', 'people', 'room', 'small', 'stools'].map(f => `bar/img/${f}.webp`),
+  ...['bartenders', 'clubhouse', 'dice', 'faces', 'front', 'guest', 'icons', 'people', 'room', 'small', 'stools'].map(f => `bar/img/${f}.webp`),
   'vendor/mqtt.5.16.1.min.js',
   'fonts/fonts.css',
   ...FONTS
