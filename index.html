@@ -15519,7 +15519,7 @@ function barClose() {
 async function barOpen(turn) {
   turn = turn === true; if (!isAdmin() || BAR.h || BAR.ld || (turn && !barTurn())) return;
   BAR.ld = true;
-  try { if (!window.GalenaBar) await Promise.all([loadScript('bar/bar.js'), loadScript('bar/net.js')]); } catch (e) { console.warn(e); } finally { BAR.ld = false; }
+  try { if (!window.GalenaBar) await Promise.all([loadScript('bar/tv.js'), loadScript('bar/bar.js'), loadScript('bar/net.js')]); } catch (e) { console.warn(e); } finally { BAR.ld = false; }
   if (!window.GalenaBar || !$(turn ? 'done' : 'title').classList.contains('on')) return;
   BAR.turn = turn;
   const el = document.createElement('div'), tab = {}; el.id = 'bar'; document.body.appendChild(el);

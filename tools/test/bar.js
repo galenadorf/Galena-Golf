@@ -29,6 +29,13 @@ const { open } = require('./browser'), path = require('path');
   await p.setViewportSize({ width: 393, height: 852 }); await p.waitForTimeout(600); const w1 = await wide();
   await q(() => { window.noRs = false; });
   check('turned and back: same size', w0.join() === w1.join(), [w0, w1]); await shot('turned');
+  // the television: it runs, stops with the app hidden, and Chicago is ahead (an hour of it)
+  const tv = await q(async () => {
+    const c = $('bar').shadowRoot.querySelectorAll('canvas')[1], pic = () => c.toDataURL(), z = ms => new Promise(r => setTimeout(r, ms)), v = BAR.h.tv(), still = async () => { const a = pic(); await z(900); return a === pic(); };
+    const runs = !await still(); BAR.h.pause(); const stops = await still(); BAR.h.resume(); const again = !await still(); let ahead = true, n = 0;
+    for (let i = 0; i < 36000; i++) { const s = v.score; if (s[0] <= s[1]) ahead = false; const k = v.now; v.tick(.1); if (v.now !== k) n++; } v.draw(); return [runs, stops, again, ahead, n > 300];
+  });
+  check('the game on TV: runs, stops, runs again, Chicago ahead', tv.every(Boolean), tv);
   await btn('.exit'); check('left', await q(() => !BAR.h && !document.getElementById('bar')));
   const leak = await q(async () => {
     const add = EventTarget.prototype.addEventListener, rem = EventTarget.prototype.removeEventListener; let n = 0;

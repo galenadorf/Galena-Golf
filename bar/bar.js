@@ -1,6 +1,7 @@
 // bar.js: Woodbine's bar, a flat pixel-art scene. window.GalenaBar.mount(root, host) fills an empty full-screen element and returns
 // { unmount, pause, resume, back }. All of its page lives in a shadow root and it reaches the game only through `host`, so either can change
-// without the other. Nothing runs between changes: one timer waits for the next thing to happen, and a frame is drawn only then.
+// without the other. Nothing runs between changes: one timer waits for the next thing to happen, and a frame is drawn only then. The television is the
+// exception: a small picture of its own (tv.js) on a slow timer, which never redraws the room.
 (function () {
   'use strict';
 
@@ -16,6 +17,7 @@
     { id: 'burger', name: 'Burger', kind: 'food', icon: 2, pose: 'chat' },
     { id: 'pretzel', name: 'Pretzel', kind: 'food', icon: 5, pose: 'chat' }
   ];
+  const TV = { x: 108, y: 83, w: 54, h: 34, fps: 10, rest: 5, after: 60000 };   // its glass in the room; frames a second, and after a minute with no touch
   const POSES = ['idle', 'pour', 'serve', 'shake', 'wipe', 'reach', 'restock', 'chat'];
   // row: in bartenders.webp and faces.webp; x: where she stands; from: how many people at the bar bring her in; faces: the columns of faces.webp
   const STAFF = [
@@ -82,6 +84,7 @@
       -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
     .scene{position:absolute;inset:0;overflow:hidden;touch-action:manipulation}
     canvas{position:absolute;display:block}
+    .glare{position:absolute;background:linear-gradient(135deg,transparent 52%,rgba(255,255,255,.1) 53%,rgba(255,255,255,.1) 72%,transparent 73%);pointer-events:none}
     .over{position:absolute;inset:0;pointer-events:none}
     .tag{position:absolute;transform:translate(-50%,-50%);max-width:92px;overflow:hidden;text-overflow:ellipsis;padding:0 6px;background:#14100e;border:2px solid #8d7a62;color:#fff;
       font:600 13px/18px Oswald,sans-serif;white-space:nowrap}
@@ -163,7 +166,8 @@
     // the dice: a warning first, never the odds
     const ask = el('div', 'panel ask'), aPic = el('i'), aName = el('b'), aText = el('p'), aRow = el('div', 'row'), bRoll = el('button', '', TEXT.roll), bNever = el('button', '', TEXT.never);
     ask.hidden = true; ask.setAttribute('role', 'alertdialog'); ask.setAttribute('aria-label', TEXT.gamble); aRow.append(bNever, bRoll); ask.append(aPic, aName, aText, aRow);
-    scene.append(cv, over); all.append(scene, dock, exit, panel, talk, ask); sh.replaceChildren(style, all);
+    const tvc = el('canvas'), glare = el('div', 'glare'); tvc.setAttribute('aria-hidden', 'true');
+    scene.append(cv, tvc, glare, over); all.append(scene, dock, exit, panel, talk, ask); sh.replaceChildren(style, all);
     who.textContent = 'The bar'; line.textContent = '...'; bMenu.disabled = bCheers.disabled = true;
     const low = document.createElement('canvas'); low.width = W; low.height = H;   // the room at its own size, scaled up whole
 
@@ -220,6 +224,18 @@
         e.style.top = parseFloat(e.style.top) + b.t - r.top + 'px'; put.push(b);
       }
     }
+    // the television: its own small picture over the room's, drawn three pixels to one so it stays sharp when fitted to the screen
+    let tv = null, tvT = 0, tvAt = 0, touched = performance.now();
+    if (window.BarTV) {
+      const { TW, TH, make } = window.BarTV, c = tvc.getContext('2d', { alpha: false }); tvc.width = TW * 3; tvc.height = TH * 3; c.setTransform(3, 0, 0, 3, 0, 0);
+      tv = make(c); if (calm) tv.board(); else tv.draw();
+    }
+    function tvRun() {
+      clearTimeout(tvT); tvT = 0; if (!tv || calm || st.dead || st.paused || document.hidden) return;
+      const gap = 1000 / (performance.now() - touched > TV.after ? TV.rest : TV.fps); tvAt = performance.now();
+      tvT = setTimeout(() => { tv.tick(Math.min(.25, (performance.now() - tvAt) / 1000)); tv.draw(); tvRun(); }, gap);
+    }
+    const awake = () => { touched = performance.now(); }; all.addEventListener('pointerdown', awake);
     const redraw = () => { if (!raf && !st.dead) raf = requestAnimationFrame(draw); };
 
     // the room fills the screen (portrait only); on a shorter page (Safari's bars) some ceiling and floor go
@@ -232,6 +248,7 @@
       const k = Math.max(1, Math.min(6, Math.ceil(scale * (window.devicePixelRatio || 1))));
       if (cv.width !== W * k) { cv.width = W * k; cv.height = H * k; }
       Object.assign(cv.style, { width: W * scale + 'px', height: H * scale + 'px', left: -ox * scale + 'px', top: -oy * scale + 'px' });
+      for (const e of [tvc, glare]) Object.assign(e.style, { left: (TV.x - ox) * scale + 'px', top: (TV.y - oy) * scale + 'px', width: TV.w * scale + 'px', height: TV.h * scale + 'px' });
       dock.style.bottom = panel.style.bottom = ask.style.bottom = 12 + sf.bottom + 'px'; st.sf = sf; lift(); panel.style.maxHeight = vh - sf.top - sf.bottom - 24 + 'px'; exit.style.top = sf.top + 10 + 'px';
       redraw();
     }
@@ -369,7 +386,7 @@
       b.append(i, m.name); b.onclick = () => (gamble(m) && !(host.had && host.had(m.id)) ? dare(m) : order(m)); grid.append(b);
     }
     bMenu.onclick = open; bCheers.onclick = cheers; shut.onclick = bNever.onclick = back; exit.onclick = () => host.exit(); scene.onclick = tap;
-    const vis = () => { if (!document.hidden) { redraw(); wait(); } else { clearTimeout(timer); timer = 0; } };
+    const vis = () => { if (!document.hidden) { redraw(); wait(); } else { clearTimeout(timer); timer = 0; } tvRun(); };
     // people come and go: with the fourth the second bartender comes in, and she goes again after
     const crowd = () => { const n = people(); if (!st.ready) return; seating(); redraw(); if (n !== st.people) { st.people = n; wait(); } };
     const undo = []; if (host.room) undo.push(host.room.subscribe(crowd), host.room.onEvent(e => { if (e.type === 'cheers') raise(e.from);
@@ -383,19 +400,19 @@
     Promise.all(FILES.map(n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(img[n] = i); i.onerror = no; i.src = url(n); }))).then(() => {
       if (st.dead) return;
       st.ready = true; seating(); st.people = people(); if (host.chat) chatFill(); bMenu.disabled = bCheers.disabled = false; const now = performance.now(); st.pose.forEach((q, i) => { q.until = now + 3000 + i * 1700; });
-      const i = speak('greet'); if (i != null) st.pose[i].p = 'chat'; layout(); wait(); if (!saved.seat && saved.seat !== 0) tabHint();
+      const i = speak('greet'); if (i != null) st.pose[i].p = 'chat'; layout(); wait(); tvRun(); if (!saved.seat && saved.seat !== 0) tabHint();
     }, () => { if (!st.dead) line.textContent = TEXT.fail; });
     function tabHint() { const h = el('small', '', TEXT.hint); h.style.cssText = 'display:block;margin-top:6px;color:#cdb48c;font-size:14px'; words.append(h); }
     layout();
 
     return {
       unmount() {
-        if (st.dead) return; st.dead = true; cancelAnimationFrame(raf); clearTimeout(timer);
+        if (st.dead) return; st.dead = true; cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(tvT);
         ro.disconnect(); for (const f of undo) f(); document.removeEventListener('visibilitychange', vis); sh.replaceChildren();
       },
-      pause() { st.paused = true; clearTimeout(timer); timer = 0; },
-      resume() { if (st.paused) { st.paused = false; redraw(); wait(); } },
-      back
+      pause() { st.paused = true; clearTimeout(timer); timer = 0; clearTimeout(tvT); tvT = 0; },
+      resume() { if (st.paused) { st.paused = false; redraw(); wait(); tvRun(); } },
+      back, tv: () => tv
     };
   }
   window.GalenaBar = { version: 1, mount };
