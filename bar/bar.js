@@ -38,7 +38,7 @@
   })));
   const LINES = flat(SAID), OWN = ['greet', 'turn', 'chat'];   // (OWN: when what they know about this player may come up)
   const TEXT = { roll: 'Roll it', never: 'Never mind', gamble: 'This one is a gamble. It could help your back nine, or wreck it.', show: 'Test roll: it will not touch any round.', rolling: 'Rolling...',
-    test: 'Leave (test)', before: 'Leave', after: 'Leave', turn: 'To the 10th tee', menu: 'Menu', cheers: 'Cheers', tab: 'Your tab', none: 'Nothing on your tab yet.',
+    test: 'Leave (test)', before: 'Leave', after: 'Leave', turn: 'To the 10th tee', menu: 'Menu', cheers: 'Cheers', games: 'Games', tab: 'Your tab', none: 'Nothing on your tab yet.',
     chat: 'Chat', send: 'Send', say: 'Say something', pub: 'Chat is public', off: 'No connection. Trying again...', quiet: 'Nobody has said anything yet.',
     unsent: 'Not sent. Try again in a moment.', muted: 'You have been muted.', del: 'Delete', mute: 'Mute', unmute: 'Unmute', more: 'more standing', tv: 'Tap to close', close: 'Close',
     hint: 'Tap a stool to move, a bartender to talk, a friend to buy them one, or your food to finish it.',
@@ -61,7 +61,7 @@
     .over{position:absolute;inset:0;pointer-events:none}
     .tag{position:absolute;transform:translate(-50%,-50%);max-width:92px;overflow:hidden;text-overflow:ellipsis;padding:0 6px;background:#14100e;border:2px solid #8d7a62;color:#fff;
       font:600 13px/18px Oswald,sans-serif;white-space:nowrap}
-    .tag.me{border-color:#f2b632}
+    .bare .tag{display:none}.tag.me{border-color:#f2b632}
     .bub{position:absolute;transform:translate(-50%,-100%);width:max-content;max-width:170px;padding:5px 9px;background:#fff8e8;border:3px solid #14100e;color:#1c1512;
       font:600 14px/1.25 Barlow,sans-serif;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
     .more{position:absolute;right:12px;color:#fff;background:#14100e;padding:2px 8px;font:600 13px/18px Oswald,sans-serif}
@@ -104,6 +104,7 @@
     .panel>button{width:100%}
     .ask{text-align:center}.ask i{display:block;width:96px;height:80px;margin:0 auto 6px;image-rendering:pixelated}.ask b{font:600 20px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#f2b632}
     .ask p{margin:6px 0 14px;font-size:16px}
+    ${window.BarGames ? window.BarGames.css : ''}
     .say .out{display:block;margin:0 0 6px;padding-bottom:6px;border-bottom:2px solid #4a2c1b;font-size:15px}.out.good strong{color:#8fd06a}.out.bad strong{color:#ff8a6b}
   `;
 
@@ -129,10 +130,12 @@
     const style = el('style'); style.textContent = CSS;
     const all = el('div', 'all'), scene = el('div', 'scene'), cv = el('canvas'), over = el('div', 'over');
     const exit = el('button', 'exit', TEXT[where] || TEXT.before), dock = el('div', 'dock'), say = el('div', 'say'), face = el('i'), words = el('div');
-    const who = el('b'), line = el('p'), row = el('div', 'row'), bMenu = el('button', '', TEXT.menu), bCheers = el('button', '', TEXT.cheers), bChat = el('button', '', TEXT.chat), fresh = el('span', 'new');
+    const who = el('b'), line = el('p'), row = el('div', 'row'), bMenu = el('button', '', TEXT.menu), bCheers = el('button', '', TEXT.cheers), bChat = el('button', '', TEXT.chat), bGames = el('button', '', TEXT.games),
+      call = el('span', 'new'), fresh = el('span', 'new');
     const panel = el('div', 'panel'), grid = el('div', 'grid'), whom = el('div', 'for'), whoms = el('div', 'quick'), tabl = el('div', 'tabl'), shut = el('button', '', TEXT.close);
     cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'The bar: eight stools, the bartender'); line.setAttribute('aria-live', 'polite');
-    words.append(who, line); say.append(face, words); row.append(bMenu, bCheers); if (host.chat) { bChat.append(fresh); fresh.hidden = true; row.append(bChat); } dock.append(say, row);
+    words.append(who, line); say.append(face, words); row.append(bMenu, bCheers); if (host.chat) { bChat.append(fresh); fresh.hidden = true; row.append(bChat); } bGames.append(call); call.hidden = true;
+      if (window.BarGames) row.append(bGames); dock.append(say, row);
     whom.append(el('b', '', TEXT.buyFor), whoms); whom.hidden = true; panel.append(whom, grid, tabl, shut); panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', TEXT.menu);
     // the chat: its own panel over the floor, so the room stays in view
     const talk = el('div', 'panel chat'), top = el('div', 'top'), note = el('span'), cShut = el('button', '', TEXT.close), log = el('div', 'log'), quick = el('div', 'quick');
@@ -146,7 +149,7 @@
     const tvc = el('canvas'), glare = el('div', 'glare'); tvc.setAttribute('aria-hidden', 'true');
     const big = el('button', 'big'), bigc = el('canvas'); big.hidden = true; big.setAttribute('aria-label', 'The game on TV. ' + TEXT.tv); big.append(bigc, el('span', '', TEXT.tv));
     scene.append(cv, tvc, glare, over); all.append(scene, big, dock, exit, panel, talk, ask); sh.replaceChildren(style, all);
-    who.textContent = 'The bar'; line.textContent = '...'; bMenu.disabled = bCheers.disabled = true;
+    who.textContent = 'The bar'; line.textContent = '...'; bMenu.disabled = bCheers.disabled = bGames.disabled = true;
     const low = document.createElement('canvas'); low.width = W; low.height = H;   // the room at its own size, scaled up whole
 
     /* ---------- drawing ---------- */
@@ -216,17 +219,17 @@
       }
     }
     // the television: its own small picture over the room's, drawn three pixels to one so it stays sharp when fitted to the screen
-    let tv = null, tvT = 0, tvAt = 0, touched = performance.now();
+    let tv = null, gm = null, tvT = 0, touched = performance.now();
     if (window.BarTV) {
-      const { TW, TH, make } = window.BarTV, c = tvc.getContext('2d', { alpha: false }); tvc.width = TW * 3; tvc.height = TH * 3; c.setTransform(3, 0, 0, 3, 0, 0);
-      bigc.width = tvc.width; bigc.height = tvc.height; tv = make(c); if (calm) tv.board(); else tv.draw();
+      const { TW, TH, live } = window.BarTV, c = tvc.getContext('2d', { alpha: false }); tvc.width = TW * 3; tvc.height = TH * 3; c.setTransform(3, 0, 0, 3, 0, 0);
+      bigc.width = tvc.width; bigc.height = tvc.height; tv = live(c, (k, o) => { if (gm) gm.settle(k, o); }); if (calm) tv.board(); else tv.draw();
     }
     // a tap on it brings it up close, the same picture as wide as the phone; the bar goes on below
     const bigDraw = () => { if (!big.hidden) bigc.getContext('2d', { alpha: false }).drawImage(tvc, 0, 0); };
     function tvRun() {
-      clearTimeout(tvT); tvT = 0; if (!tv || calm || st.dead || st.paused || document.hidden) return;
-      const gap = 1000 / (performance.now() - touched > TV.after ? TV.rest : TV.fps); tvAt = performance.now();
-      tvT = setTimeout(() => { tv.tick(Math.min(.25, (performance.now() - tvAt) / 1000)); tv.draw(); bigDraw(); tvRun(); }, gap);
+      clearTimeout(tvT); tvT = 0; if (!tv || st.dead || st.paused || document.hidden) return;
+      const gap = 1000 / (calm ? 1 : performance.now() - touched > TV.after ? TV.rest : TV.fps);
+      tvT = setTimeout(() => { tv.sync(); if (calm) tv.board(); else tv.draw(); bigDraw(); tvRun(); }, gap);
     }
     const awake = () => { touched = performance.now(); }; all.addEventListener('pointerdown', awake);
     const redraw = () => { if (!raf && !st.dead) raf = requestAnimationFrame(draw); };
@@ -245,10 +248,16 @@
         Object.assign(e.style, { left: (TV.x - ox) * scale + 'px', top: (TV.y - oy) * scale + 'px', width: TV.w * scale + 'px', height: TV.h * scale + 'px' });
       }
       dock.style.bottom = panel.style.bottom = ask.style.bottom = 12 + sf.bottom + 'px'; st.sf = sf; lift(); panel.style.maxHeight = vh - sf.top - sf.bottom - 24 + 'px';
-      exit.style.top = sf.top + 10 + 'px'; big.style.top = sf.top + 64 + 'px';
+      gmFit(); exit.style.top = sf.top + 10 + 'px'; big.style.top = sf.top + 64 + 'px';
       redraw();
     }
 
+    // the games stand over the stools: heads, bubbles, bartenders and the TV stay in view (a game comes up to the counter, over the names)
+    function gmFit() {
+      if (!gm) return; const sf = st.sf || { bottom: 0 }, from = y => root.clientHeight - (y - oy) * scale - sf.bottom - 12, up = gm.playing && from(262) < 520;
+      const vv = window.visualViewport, under = vv && gm.open ? Math.max(0, root.clientHeight - vv.height - vv.offsetTop) : 0, kb = under > 80;
+      gm.el.style.bottom = (kb ? under + 6 : 12 + sf.bottom) + 'px'; gm.el.style.height = (kb ? 216 : Math.max(300, from(up ? 226 : 262))) + 'px'; gm.look(from(226) < 440, kb); over.classList.toggle('bare', up); gm.fit();
+    }
     // the chat stands on the phone's keyboard, or on the floor below the stools
     function lift() {
       const vv = window.visualViewport, vh = root.clientHeight, sf = st.sf || { top: 0, bottom: 0 }, under = vv ? Math.max(0, vh - vv.height - vv.offsetTop) : 0, kb = under > 80;
@@ -258,8 +267,7 @@
     }
 
     /* ---------- what happens ---------- */
-    function speak(when, npc) {
-      for (const h of words.querySelectorAll('small, .out')) h.remove();   // (the hint goes with the first thing said after the greeting)
+    function line_(when, npc) {
       // (when: one or more kinds, one of them picked evenly, so the lines about this very thing are not lost among the general ones. Of those, one not heard
       // yet; once all are, the one heard longest ago or close to it. heard goes with the player from visit to visit)
       const can = k => lines.filter(l => l.when === k && (npc ? l.npc === npc : working(STAFF.find(q => q.id === l.npc)))), kinds = [].concat(when);
@@ -267,8 +275,12 @@
       const pool = sets[Math.random() * sets.length | 0] || [], fresh_ = pool.filter(l => !heard.includes(l.id));
       const old = pool.slice().sort((a, b) => heard.indexOf(a.id) - heard.indexOf(b.id)), from = fresh_.length ? fresh_ : old.slice(0, Math.ceil(old.length / 3));
       const l = from[Math.random() * from.length | 0]; if (!l) return null;
-      const n = heard.indexOf(l.id); if (n >= 0) heard.splice(n, 1); heard.push(l.id); const s = STAFF.find(q => q.id === l.npc);
-      who.textContent = s.name; line.textContent = l.text.replace(/\{name\}/g, (host.player && host.player.name) || 'you').replace(/\{front\}/g, (host.context && host.context.front) || '');
+      const n = heard.indexOf(l.id); if (n >= 0) heard.splice(n, 1); heard.push(l.id); 
+      return { npc: l.npc, face: l.face, name: STAFF.find(q => q.id === l.npc).name, text: l.text.replace(/\{name\}/g, (host.player && host.player.name) || 'you').replace(/\{front\}/g, (host.context && host.context.front) || '') };
+    }
+    function speak(when, npc) {
+      for (const h of words.querySelectorAll('small, .out')) h.remove();   // (the hint goes with the first thing said after the greeting)
+      const l = line_(when, npc); if (!l) return null; const s = STAFF.find(q => q.id === l.npc); who.textContent = l.name; line.textContent = l.text;
       face.style.backgroundImage = `url("${url('faces')}")`; face.style.backgroundSize = '672px 240px';
       face.style.backgroundPosition = `${-112 * s.faces[l.face]}px ${-120 * s.row}px`;
       return STAFF.indexOf(s);
@@ -328,9 +340,27 @@
     }
     function back() {
       if (!ask.hidden) { ask.hidden = true; return true; }
-      if (!talk.hidden) { inp.blur(); talk.hidden = true; dock.hidden = false; return true; }
+      if (!talk.hidden) { inp.blur(); talk.hidden = true; if (st.gaming) { gm.show(); gmFit(); } else dock.hidden = false; chatTick(); return true; }
+      if (gm && gm.open) { if (!gm.back()) gamesShut(); return true; }
       if (!panel.hidden) { panel.hidden = true; return true; }
       if (big.hidden) return false; big.hidden = true; return true;
+    }
+    /* ---------- the games (games.js) ---------- */
+    function gamesOpen() { st.gaming = true; st.orders = 0; dock.hidden = true; panel.hidden = true; gmFit(); gm.show(); gmFit(); chatTick(); calls(); }
+    function gamesShut() { st.gaming = false; gm.hide(); gmFit(); dock.hidden = false; calls(); }
+    const calls = () => { const c = gm ? gm.call : ''; call.hidden = !c; call.textContent = c === 'turn' ? '!' : '+'; };
+    function chatTick() { if (!gm || !host.chat) return; gm.chat(host.chat.history()); if (gm.open) { st.unread = 0; fresh.hidden = true; } }
+    function gamesMake() {
+      if (!window.BarGames || gm) return; const g = host.games || {};
+      gm = window.BarGames.make({
+        me: ME, pid: me, name: (host.player && host.player.name) || 'Player', url, img, games: g.net || null, load: g.load, save: g.save, sound: g.sound,
+        list: () => (host.room ? host.room.list() : [{ id: ME, name: 'Player' }]), quote: line_, tv: () => tv, badge: calls, chatSend: host.chat ? chatSend : null, size: () => gmFit(), chat: () => { if (host.chat) { gm.hide();
+          gmFit(); chatOpen(); } }, close: gamesShut,
+        // (loud: the others see it too; whoever is muted says nothing here either)
+        bubble(id, text, loud) { const p = id === ME ? null : others().find(q => q.id === id); if (id !== ME && (!p || (host.chat && host.chat.muted.includes(p.pid)))) return;
+          st.bubs.set(id, { text, until: performance.now() + 7000 }); if (loud && g.net) g.net.send({ say: text }); redraw(); wait(); },
+        serve(id) { const m = item(id); if (m) { st.plate = m; seating(); redraw(); } }, buy(id, to) { st.to = to; buy(item(id)); }
+      }); all.append(gm.el); gmFit(); calls();
     }
     const gamble = m => m.dice && (where === 'turn' || where === 'test');
     function dare(m) {
@@ -374,7 +404,7 @@
         if (!was || was.has(m.id) || m.from === ME || Date.now() - m.at > 60000) continue;   // (what was said before I came in makes no bubbles)
         st.bubs.set(m.from, { text: m.text, until: bubEnd(m.text) }); if (talk.hidden) st.unread++;
       }
-      fresh.hidden = !st.unread || !talk.hidden; fresh.textContent = Math.min(99, st.unread); redraw(); wait(); if (talk.hidden) return;
+      fresh.hidden = !st.unread || !talk.hidden; fresh.textContent = Math.min(99, st.unread); chatTick(); redraw(); wait(); if (talk.hidden) return;
       log.replaceChildren(...l.map(m => {
         const e = el('div', m.mine ? 'msg mine' : 'msg'); e.append(el('b', '', m.name), m.text, el('time', '', clock(m.at)));
         if (m.mine || host.chat.canModerate) e.onclick = () => { acting = acting === m.id ? '' : m.id; chatFill(); };
@@ -418,7 +448,7 @@
       const b = el('button'), i = el('i'); i.style.cssText = `background-image:url("${url('icons')}");background-size:576px 80px;background-position:${-96 * m.icon}px 0`;
       b.append(i, m.name); b.onclick = () => (st.to !== ME ? buy(m) : gamble(m) && !(host.had && host.had(m.id)) ? dare(m) : order(m)); grid.append(b);
     }
-    bMenu.onclick = () => open(); bCheers.onclick = cheers; big.onclick = () => { big.hidden = true; }; shut.onclick = bNever.onclick = back; exit.onclick = () => host.exit(); scene.onclick = tap;
+    bGames.onclick = gamesOpen; bMenu.onclick = () => open(); bCheers.onclick = cheers; big.onclick = () => { big.hidden = true; }; shut.onclick = bNever.onclick = back; exit.onclick = () => host.exit(); scene.onclick = tap;
     const vis = () => { if (!document.hidden) { redraw(); wait(); } else { clearTimeout(timer); timer = 0; } tvRun(); };
     // people come and go: with the fourth the second bartender comes in, and she goes again after
     const crowd = () => { const n = people(); if (!st.ready) return; seating(); redraw(); if (!panel.hidden) forWhom(); if (n !== st.people) { st.people = n; wait(); } };
@@ -427,13 +457,15 @@
       const q = /^roll:(\w+):([1-6])$/.exec(e.type), m = q && item(q[1]); if (m && m.dice) toss(e.from, +q[2], () => { st.bubs.set(e.from, { text: `${m.name}: rolled a ${q[2]}!`, until: performance.now() + 7500 }); });
     }));
     if (host.chat) undo.push(host.chat.subscribe(chatFill), host.chat.onStatus(() => chatNote()));
-    const vv = window.visualViewport; if (vv) { vv.addEventListener('resize', lift); vv.addEventListener('scroll', lift); undo.push(() => { vv.removeEventListener('resize', lift); vv.removeEventListener('scroll', lift); }); }
+    const vv = window.visualViewport; if (vv) { const both = () => { lift(); gmFit(); }; vv.addEventListener('resize', both); vv.addEventListener('scroll', both); undo.push(() => { vv.removeEventListener('resize', both);
+      vv.removeEventListener('scroll', both); }); }
     // (watches its own size: an iPhone's resize event comes before the turned page has its new size)
     const ro = new ResizeObserver(layout); ro.observe(root); document.addEventListener('visibilitychange', vis);
 
     Promise.all(FILES.map(n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(img[n] = i); i.onerror = no; i.src = url(n); }))).then(() => {
       if (st.dead) return;
-      st.ready = true; seating(); st.people = people(); if (host.chat) chatFill(); bMenu.disabled = bCheers.disabled = false; const now = performance.now(); st.pose.forEach((q, i) => { q.until = now + 3000 + i * 1700; });
+      st.ready = true; seating(); st.people = people(); gamesMake(); if (host.chat) chatFill(); bMenu.disabled = bCheers.disabled = bGames.disabled = false; const now = performance.now();
+        st.pose.forEach((q, i) => { q.until = now + 3000 + i * 1700; });
       const c = host.context || {}, i = speak(where === 'turn' ? (c.front ? ['turn', c.mood || 'turnOk'] : 'turn') : 'greet'); if (i != null) st.pose[i].p = 'chat'; layout(); wait(); tvRun(); if (!saved.seat && saved.seat !== 0) tabHint();
     }, () => { if (!st.dead) line.textContent = TEXT.fail; });
     function tabHint() { const h = el('small', '', TEXT.hint); h.style.cssText = 'display:block;margin-top:6px;color:#cdb48c;font-size:14px'; words.append(h); }
@@ -441,12 +473,12 @@
 
     return {
       unmount() {
-        if (st.dead) return; if (st.ready) keep(); st.dead = true; cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(tvT);
+        if (st.dead) return; if (st.ready) keep(); if (gm) gm.stop(); st.dead = true; cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(tvT);
         ro.disconnect(); for (const f of undo) f(); document.removeEventListener('visibilitychange', vis); sh.replaceChildren();
       },
       pause() { st.paused = true; clearTimeout(timer); timer = 0; clearTimeout(tvT); tvT = 0; },
       resume() { if (st.paused) { st.paused = false; redraw(); wait(); tvRun(); } },
-      back, tv: () => tv
+      back, tv: () => tv, games: () => gm
     };
   }
   window.GalenaBar = { version: 1, mount };

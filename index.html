@@ -15571,10 +15571,18 @@ function barFront() {
   const d = G.scores.slice(0, 9).reduce((a, v, i) => a + (v || 0) - HOLE_DEFS[i].par, 0);
   return { front: d ? Math.abs(d) + (d < 0 ? ' under' : ' over') : 'Even par', mood: d <= -4 ? 'turnGood' : d >= 2 ? 'turnBad' : 'turnOk' };
 }
+// the bar games' sounds: the game's own, and a few synthesised
+const BAR_SND = {
+  blip: () => SFX.blip(), cup: () => SFX.cup(), splash: () => SFX.splash(), clank: () => SFX.clank(), tap: () => SFX.tap(4), whoosh: () => SFX.release(1), thud: () => noiseBurst(.07, .16, 260, .7),
+  hit: () => play('s_iron', 1, .5, 4000), dice: () => { for (let i = 0; i < 6; i++) setTimeout(() => noiseBurst(.025, .1, 1500 + Math.random() * 900, 2), i * 55 + Math.random() * 30); },
+  glass: () => { tone(2093, .35, 'sine', .07); tone(3140, .22, 'sine', .03, null, .01); noiseBurst(.03, .05, 3500, 2); }, clack: () => noiseBurst(.03, .12, 1700, 2), paper: () => noiseBurst(.16, .05, 4800, .7),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .16, 'square', .035, null, i * .11)), lose: () => [330, 277, 220].forEach((f, i) => tone(f, .2, 'square', .03, null, i * .16))
+};
+const barSound = n => { try { if (BAR_SND[n]) BAR_SND[n](); } catch (e) { /* no sound is no reason to stop a game */ } };
 async function barOpen(turn) {
   turn = turn === true; if (!isAdmin() || BAR.h || BAR.ld || (turn && !barTurn())) return;
   BAR.ld = true;
-  try { if (!window.GalenaBar) await Promise.all([loadScript('bar/tv.js'), loadScript('bar/lines.js').then(() => loadScript('bar/bar.js')), window.barNet || loadScript('bar/net.js')]); } catch (e) { console.warn(e); } finally { BAR.ld = false; }
+  try { if (!window.GalenaBar) await Promise.all([loadScript('bar/tv.js'), Promise.all([loadScript('bar/lines.js'), loadScript('bar/games.js')]).then(() => loadScript('bar/bar.js')), window.barNet || loadScript('bar/net.js')]); } catch (e) { console.warn(e); } finally { BAR.ld = false; }
   if (!isAdmin() || !window.GalenaBar || !$(turn ? 'done' : 'title').classList.contains('on')) return;
   BAR.turn = turn;
   const el = document.createElement('div'), tab = {}; el.id = 'bar'; document.body.appendChild(el);
@@ -15583,7 +15591,7 @@ async function barOpen(turn) {
   const safe = () => { const c = getComputedStyle(probe); return { top: num(c.paddingTop), right: num(c.paddingRight), bottom: num(c.paddingBottom), left: num(c.paddingLeft) }; };
   BAR.net = window.barNet();   // (who else is there, and the chat: bar/net.js)
   BAR.h = window.GalenaBar.mount(el, {
-    room: BAR.net.room, chat: BAR.net.chat,
+    room: BAR.net.room, chat: BAR.net.chat, games: { net: BAR.net.games, load: () => lsGet('ssg-bargames', null), save: o => lsSet('ssg-bargames', o), sound: barSound },
     assetBase: 'bar/', assetQuery: '?v=' + BUILD, context: { where: turn ? 'turn' : 'test', courseName: 'Woodbine', ...(turn ? barFront() : {}) }, player: { id: PID.reg.pid, name: PID.reg.name }, safe,
     load: () => lsGet('ssg-bar', null), save: o => lsSet('ssg-bar', o), tab: rows,
     exit: () => { barClose(); if (turn) $('dNext').click(); },   // (to the 10th tee)

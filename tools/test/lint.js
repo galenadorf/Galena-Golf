@@ -12,7 +12,7 @@ const coreLine0 = html.slice(0, si).split('\n').length - 1;   // (to report inde
 const scenes = fs.readdirSync(path.join(R, 'scenes')).filter(f => f.endsWith('.js')).map(f => ['scenes/' + f, fs.readFileSync(path.join(R, 'scenes', f), 'utf8')]);
 scenes.push(['gfx/high.js', fs.readFileSync(path.join(R, 'gfx/high.js'), 'utf8')]);   // (Graphics: High shares the game's scope the same way)
 
-for (const f of ['bar/bar.js', 'bar/net.js', 'bar/tv.js', 'bar/lines.js']) scenes.push([f, fs.readFileSync(path.join(R, f), 'utf8')]);
+for (const f of ['bar/bar.js', 'bar/net.js', 'bar/tv.js', 'bar/lines.js', 'bar/games.js']) scenes.push([f, fs.readFileSync(path.join(R, f), 'utf8')]);
 
 const topNames = src => {
   const out = [];

@@ -2,45 +2,10 @@
 // pretend message servers, run here: one that keeps nothing for a newcomer and one that does, like the real ones. Nothing leaves this machine.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 const BASE = 'http://localhost:8765/', out = process.argv[2];
-const pages = [], links = new Map(), kept = new Map(), wait = ms => new Promise(z => setTimeout(z, ms));
-let roster = [], down = false, bad = 0;
+const { links, kept, net, pub, cut, wire, STUB } = require('./barnet.js');
+const pages = [], wait = ms => new Promise(z => setTimeout(z, ms));
+let roster = [], bad = 0;
 const check = (w, ok, x) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', w, x === undefined ? '' : JSON.stringify(x)); };
-const push = (l, t, v) => { l.p.evaluate(a => window.mqIn(...a), [l.id, t, v]).catch(() => {}); };
-function pub(from, t, v, retain) {   // (server 1 keeps, server 0 does not)
-  if (from.url && retain) { if (v) kept.set(t, v); else kept.delete(t); }
-  for (const l of links.values()) if (l.url === from.url && l.on) push(l, t, v);
-}
-const cut = id => { const l = links.get(id); if (!l) return; links.delete(id); if (l.will) pub(l, l.will, '', true); };
-async function wire(p) {
-  await p.exposeFunction('mqOut', (op, id, ...a) => {
-    if (down && op === 'open') return false;
-    if (op === 'open') { links.set(id, { p, id, url: a[0], will: a[1], on: false }); return true; }
-    const l = links.get(id); if (!l) return false;
-    if (op === 'sub') { l.on = true; if (l.url) for (const [t, v] of kept) push(l, t, v); }
-    if (op === 'pub') pub(l, a[0], a[1], a[2]);
-    if (op === 'end') links.delete(id);
-    return true;
-  });
-  await p.addInitScript(() => {
-    const all = new Map(); let n = 0;
-    window.mqIn = (id, t, v) => { const c = all.get(id); if (c) c.fire('message', t, new TextEncoder().encode(v)); };
-    window.mqtt = { connect(url, o) {
-      const id = Math.random().toString(36).slice(2), h = {}, k = n++ % 2, c = { connected: false, on(e, f) { (h[e] = h[e] || []).push(f); return c; }, fire(e, ...a) { (h[e] || []).forEach(f => f(...a)); },
-        subscribe(t, f) { mqOut('sub', id).then(() => f && f(null)); }, publish(t, v, q, f) { mqOut('pub', id, t, String(v), !!(q && q.retain)).then(() => f && f()); },
-        end() { c.connected = false; all.delete(id); mqOut('end', id); } };
-      all.set(id, c); mqOut('open', id, k, o.will && o.will.topic).then(ok => { if (ok && all.has(id)) { c.connected = true; c.fire('connect'); } else c.fire('offline'); }); return c;
-    } };
-  });
-  p.on('close', () => { for (const [id, l] of links) if (l.p === p) cut(id); });
-}
-const STUB = `<!doctype html><body><script>
-  const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, lsSet = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-  const PID = {}, GH_REPO = 'x/y', MP_BROKERS = ['a', 'b'], mpLib = async () => window.mqtt, b64 = u => btoa(String.fromCharCode(...u)), cleanName = s => String(s).slice(0, 14);
-  async function pidSign(o) { const msg = JSON.stringify(o), sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, PID.key, new TextEncoder().encode(msg)); return { msg, sig: b64(new Uint8Array(sig)), key: PID.pub }; }
-  async function pidInit() { const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']); PID.key = k.privateKey; PID.pub = b64(new Uint8Array(await crypto.subtle.exportKey('spki', k.publicKey))); PID.fp = PID.pub.slice(40, 60); }
-  const BAR = {}; function barOpen() { const el = document.createElement('div'); el.id = 'bar'; el.style.cssText = 'position:fixed;inset:0'; document.body.append(el); BAR.net = barNet();
-    BAR.h = GalenaBar.mount(el, { assetBase: 'bar/', room: BAR.net.room, chat: BAR.net.chat, order: async () => ({ ok: true }) }); }
-</script><script src="bar/lines.js"></script><script src="bar/bar.js"></script><script src="bar/net.js"></script>`;
 // profile.yml's own script, run here on what the game sent: the highest of each device is kept, a second device is added, rubbish is refused
 async function filed(env, players) {
   const y = fs.readFileSync(path.join(__dirname, '../../.github/workflows/profile.yml'), 'utf8'), code = y.slice(y.indexOf('script: |') + 9), disk = { 'players.json': JSON.stringify(players) }, said = [];
@@ -81,7 +46,7 @@ async function filed(env, players) {
   const seats = i => P[i].evaluate(() => BAR.net.room.list().map(p => p.name + p.seat).sort().join()); await until(0, () => new Set(BAR.net.room.list().map(p => p.seat)).size === 2);
   check('one stool each', await seats(0) === await seats(1) && new Set((await seats(0)).match(/\d/g)).size === 2, await seats(0));
   // through the page itself: open the chat, type, send; the friend gets a bubble and a count
-  await P[1].locator('#bar .row button').nth(2).tap(); await P[1].locator('#bar input').fill('Who three-putted 7?'); await P[1].locator('#bar .write button').tap();
+  await P[1].locator('#bar .row button').nth(2).tap(); await P[1].locator('#bar .chat input').fill('Who three-putted 7?'); await P[1].locator('#bar .chat .write button').tap();
   check('a message arrives', await until(0, has, 'Who three-putted 7?')); await wait(300);
   check('as a bubble and a count', await P[0].evaluate(() => { const r = $('bar').shadowRoot; return /three-putted/.test((r.querySelector('.bub') || {}).textContent) && r.querySelector('.new').textContent === '1' && !r.querySelector('.new').hidden; })); await shot(0, 'bubble');
   await P[0].locator('#bar .row button').nth(2).tap(); await P[0].locator('#bar .quick button').nth(1).tap(); check('a quick line arrives', await until(1, has, 'Nice shot')); await wait(300); await shot(0, 'open');
@@ -92,10 +57,10 @@ async function filed(env, players) {
   const key = h => P[0].evaluate(v => { if (v) Object.defineProperty(visualViewport, 'height', { get: () => v, configurable: true }); else delete visualViewport.height; visualViewport.dispatchEvent(new Event('resize')); }, h);
   await key(470); await wait(200); await shot(0, 'keys'); check('chat stands on the keyboard', await P[0].evaluate(() => {
     const s = $('bar').shadowRoot, r = s.querySelector('.chat').getBoundingClientRect(), i = s.querySelector('input').getBoundingClientRect(); return r.bottom <= 470 && r.top > 60 && i.bottom < 470 && s.querySelector('.log').clientHeight > 50; }));
-  await key(0); await P[1].locator('#bar .top button').tap(); const heard = P[0].evaluate(() => new Promise(z => { BAR.net.room.onEvent(e => z(e.type)); setTimeout(() => z('none'), 5000); }));
+  await key(0); await P[1].locator('#bar .chat .top button').tap(); const heard = P[0].evaluate(() => new Promise(z => { BAR.net.room.onEvent(e => z(e.type)); setTimeout(() => z('none'), 5000); }));
   await wait(200); await P[1].locator('#bar .row button').nth(1).tap(); check('cheers seen', await heard === 'cheers', await heard);
   // buying: one for a friend (picked in the menu, then by a tap on them), a round for everyone; it stands before them, and both count it
-  await P[0].locator('#bar .top button').tap(); const sh = (i, f) => P[i].evaluate(f), menu = (i, w, n) => P[i].locator('#bar .row button').nth(0).tap().then(() => P[i].locator('#bar .for button').nth(w).tap()).then(() => P[i].locator('#bar .grid button').nth(n).tap());
+  await P[0].locator('#bar .chat .top button').tap(); const sh = (i, f) => P[i].evaluate(f), menu = (i, w, n) => P[i].locator('#bar .row button').nth(0).tap().then(() => P[i].locator('#bar .for button').nth(w).tap()).then(() => P[i].locator('#bar .grid button').nth(n).tap());
   for (const i of [0, 1]) await sh(i, () => { window.sent = []; window.ghIssue = async (t, x, e) => { window.sent.push(e); return { ok: true }; }; window.ghKey = () => 'k'; });
   await P[1].locator('#bar .row button').nth(0).tap(); await wait(200); await shot(1, 'for'); await P[1].locator('#bar .panel > button').first().tap();
   await menu(1, 2, 1); check('a beer for a friend', await until(0, () => /Andy bought you a Beer!/.test($('bar').shadowRoot.querySelector('.say').textContent) && BAR.net.room.list()[0].plate === 'beer')); await wait(300); await shot(0, 'bought');
@@ -111,7 +76,7 @@ async function filed(env, players) {
   check('nine in the bar, all see nine', (await Promise.all(P.map((p, i) => until(i, crowd, 9)))).every(Boolean)); await wait(1200);
   const nine = await Promise.all(P.map((p, i) => names(i)));
   check('eight seated, the same eight everywhere', new Set(nine).size === 1 && nine[0].split(',').length === 8, [...new Set(nine)]);
-  await P[0].locator('#bar .top button').tap(); await say(4, 'My handicap is a secret'); await say(7, 'Next round is on Andy'); await wait(700); await shot(0, 'full');
+  await P[0].locator('#bar .chat .top button').tap(); await say(4, 'My handicap is a secret'); await say(7, 'Next round is on Andy'); await wait(700); await shot(0, 'full');
   check('bubbles do not cover each other', await P[0].evaluate(() => { const b = [...$('bar').shadowRoot.querySelectorAll('.bub')].map(e => e.getBoundingClientRect());
     return b.length > 1 && !b.some((p, i) => b.some((q, j) => j > i && p.left < q.right && p.right > q.left && p.top < q.bottom && p.bottom > q.top)); }));
   // what must not get through: an unknown key, someone else's name, a changed text
@@ -144,7 +109,7 @@ async function filed(env, players) {
   await sh(1, () => openSheet('menuSheet')); check('Players online shows the bar', await until(1, () => /In the bar/.test($('mpList').textContent) && /Kalle/.test($('mpList').textContent)), await sh(1, () => $('mpList').textContent)); await wait(300); await shot(1, 'online');
   check('looking is not being there', await sh(0, () => BAR.net.room.list().length) === 6); await P[1].locator('.mpLr.bar button').tap(); await until(1, () => !!BAR.h); check('back in: the chat is kept', await until(1, has, 'Next round is on Andy') && await until(1, crowd, 7), (await talk(1)).length);
   // no connection at all: said so, and nothing pretends to be sent
-  down = true; await P[2].evaluate(() => { BAR.net.stop(); BAR.h.unmount(); document.getElementById('bar').remove(); barOpen(); }); await wait(800);
+  net.down = true; await P[2].evaluate(() => { BAR.net.stop(); BAR.h.unmount(); document.getElementById('bar').remove(); barOpen(); }); await wait(800);
   const off = await say(2, 'hello?'); check('offline is said', off.error === 'offline' && !(await talk(2)).includes('Bo: hello?'), off);
   check('offline keeps the old chat', (await talk(2)).length > 0);
   check('page errors', !errors.length, errors.slice(0, 5)); await browser.close(); process.exit(bad ? 1 : 0);

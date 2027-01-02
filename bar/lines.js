@@ -9,6 +9,8 @@
 // when: greet (in from the title or after a round), turn (in between 9 and 10: turnGood, turnOk, turnBad by the front nine), order (anything), order_<item> (that
 // one), many (a fourth and more), cheers, good / bad (the die), bad_whiskey, limit (a second roll), buy (bought for others), treat (a friend bought you one),
 // tv (the game up close), chat (a tap on her), poke (tapped again and again)
+// and at the games (games.js): liar_bid, liar_call, liar_lost (she took a strike), game_win (she won), game_lose (you beat her), throw_good / throw_bad (her bag or
+// dart), pin_good / pin_bad, solo_best / solo_miss, pull_none / pull_win / pull_big, bet_win / bet_lose, broke (out of peanuts), juke
 window.BarLines = {
   rachel: {
     greet: [
@@ -182,6 +184,108 @@ window.BarLines = {
       'think|Did you need something, hon, or are you just lonely? Both are on the menu.',
       'calm|That tickles. Order something.',
       'wink|If you tapped your putts that soft, we’d be having a very different talk.'
+    ],
+    liar_bid: [
+      'happy|And I mean that from the heart!',
+      'think|That’s what my horoscope said.',
+      'wink|Would I lie to you?',
+      'calm|I believe in me.',
+      'laugh|Ooh, that sounded big!'
+    ],
+    liar_call: [
+      'calm|Hon, I love you. But no.',
+      'shock|I’m so sorry, but I think you’re fibbing!',
+      'think|My last date had that same face. He was married.',
+      'wink|Show me, sweetie. It’s okay to be wrong.'
+    ],
+    liar_lost: [
+      'laugh|I thought a six was a nine!',
+      'calm|Well, I meant it when I said it.',
+      'shock|They were right there a minute ago!',
+      'happy|I’ve lied worse than that on a dating profile.'
+    ],
+    game_win: [
+      'shock|I won?! I wasn’t even looking!',
+      'happy|I won! You were so brave, {name}.',
+      'wink|Don’t feel bad. I’ve been up since nine and you’ve been trying.',
+      'laugh|Beat by a lady who throws like she’s shooing geese!',
+      'calm|You lost beautifully, hon. You always do.'
+    ],
+    game_lose: [
+      'happy|You won! I’m calling somebody!',
+      'laugh|Good for you! Mulligan beats me too.',
+      'wink|I let you. I didn’t. But let’s say I did.',
+      'calm|You needed that more than I did, hon.'
+    ],
+    throw_good: [
+      'shock|That went in?! On purpose?',
+      'happy|Did you see that? Somebody write it down!',
+      'laugh|I closed my eyes!'
+    ],
+    throw_bad: [
+      'laugh|Sorry! Sorry. Is that lamp expensive?',
+      'think|It felt so good when it left.',
+      'calm|That’s just my warm-up. They all are.'
+    ],
+    pin_good: [
+      'shock|That’s so close I could walk there in heels!',
+      'happy|Look at you! Now do it outside.',
+      'wink|The machine must be in love with you.'
+    ],
+    pin_bad: [
+      'calm|It’s still on the property, hon. That’s something.',
+      'think|Was that the one you wanted, or a different one?',
+      'happy|So much room for improvement! I’m jealous.',
+      'laugh|The ducks over there are clapping. Or laughing. It’s hard to tell with ducks.'
+    ],
+    solo_best: [
+      'shock|You should put that on a résumé!',
+      'happy|Your best ever! I’d call your mother if I had her number.',
+      'laugh|All that talent, and you brought it here!'
+    ],
+    solo_miss: [
+      'calm|Nobody saw. I saw. But nobody else.',
+      'happy|You held it together right until you didn’t!',
+      'think|That’s how my last three relationships went.',
+      'wink|Shake it off, hon. Not near the glasses.'
+    ],
+    pull_none: [
+      'calm|Nothing. But you opened it so nicely.',
+      'happy|So close! Well, no. But you’re here!',
+      'think|My horoscope said somebody wins today. Not you, then.',
+      'laugh|That’s a loser! The ticket, hon.',
+      'wink|The next one’s a winner. I say that every time.',
+      'calm|Aw. Put it with the others.'
+    ],
+    pull_win: [
+      'happy|A winner! Look at you, being a winner at something!',
+      'laugh|You won! I’m going to ring the bell! We don’t have a bell!',
+      'shock|Three of them! I thought those were a myth!'
+    ],
+    pull_big: [
+      'shock|THE BIG ONE! {name}! Nobody breathe!',
+      'laugh|I’ve worked here four years and never seen that! Hug me!'
+    ],
+    bet_win: [
+      'happy|You knew! You’re a little psychic too!',
+      'laugh|Look at all those peanuts! Share with Mulligan.',
+      'wink|Smart. I bet on the one with the nice helmet.'
+    ],
+    bet_lose: [
+      'calm|They’re just peanuts, hon. Literally.',
+      'think|You had such a good feeling, too.',
+      'shock|I thought for sure! I also don’t know the rules.'
+    ],
+    broke: [
+      'calm|Oh, hon. Here, have some of mine. Don’t tell Debra.',
+      'happy|Out of peanuts? I’ve got a whole drawer!',
+      'think|You lost all of them? That’s almost a skill.'
+    ],
+    juke: [
+      'shock|Don’t hurt it! It has feelings. It has mice.',
+      'calm|I kicked it once and it played my prom song. I think about that.',
+      'laugh|It hummed! That counts as music!',
+      'think|The repairman came in 2003. We don’t talk about it.'
     ]
   },
   debra: {
@@ -350,6 +454,108 @@ window.BarLines = {
       'eyeroll|What. What. WHAT.',
       'chat|I’m a bartender, not a doorbell.',
       'think|Gary used to do that. They never found Gary. I’m kidding. He’s in Peoria.'
+    ],
+    liar_bid: [
+      'grump|Write it down.',
+      'chat|I was married to three liars. I know how it’s done.',
+      'eyeroll|Go on. Call me. See what happens.',
+      'think|That’s the truth, or my name’s Gary.',
+      'grump|You heard me.'
+    ],
+    liar_call: [
+      'laugh|Ha! LIAR.',
+      'grump|Show me. Now.',
+      'eyeroll|Dale told better ones with lipstick on his collar.',
+      'chat|I’ve heard your golf scores. I know what you sound like when you lie.'
+    ],
+    liar_lost: [
+      'grump|These dice are crooked.',
+      'eyeroll|Fine. Enjoy it. You don’t get many.',
+      'think|Huh. You do have it in you.',
+      'grump|That’s the lighting in here.'
+    ],
+    game_win: [
+      'laugh|Ha! And I’ve got a bad knee!',
+      'grump|That’s the game. Pay up, clean up, shut up.',
+      'chat|I’d say good game, but I was here for it.',
+      'eyeroll|I didn’t even put down the rag.',
+      'think|Want a rematch? I’ve got a minute and you’ve got no pride.'
+    ],
+    game_lose: [
+      'grump|Once. You got me once.',
+      'eyeroll|Great. I’ll be hearing about this one till I’m dead.',
+      'think|Beginner’s luck. What is it, year eighteen?',
+      'happy|All right. That was good. Get out of my sight.'
+    ],
+    throw_good: [
+      'laugh|Ha! That’s what Tuesdays are for.',
+      'chat|Read it and weep.',
+      'happy|Still got it. Never lost it. Hid it from Gary.'
+    ],
+    throw_bad: [
+      'grump|Who moved the floor?',
+      'eyeroll|Somebody breathed.',
+      'grump|It’s the knee. Don’t look at me.'
+    ],
+    pin_good: [
+      'think|Who swung that for you?',
+      'eyeroll|Sure, in here. With no wind and a drink.',
+      'happy|Not bad. Now try it with grass.'
+    ],
+    pin_bad: [
+      'laugh|Ha! It’s a machine and you still found trouble!',
+      'eyeroll|They ought to put out of bounds on that thing just for you.',
+      'grump|That’s the same one you hit outside, only cheaper.',
+      'chat|I’d yell fore, but there’s only three of us.'
+    ],
+    solo_best: [
+      'think|So that’s what you’re good at. I’d wondered.',
+      'eyeroll|Put it on your gravestone.',
+      'happy|All right, that was something. Don’t make it weird.'
+    ],
+    solo_miss: [
+      'laugh|Ha! There it is.',
+      'grump|You’re cleaning that up.',
+      'eyeroll|And the crowd goes back to its drinks.',
+      'chat|Choked. We sell those.'
+    ],
+    pull_none: [
+      'grump|Loser. And so’s the ticket.',
+      'eyeroll|Nope.',
+      'laugh|Ha! I could’ve told you that one was junk.',
+      'chat|That money’s going toward my knee.',
+      'think|That’s three husbands’ worth of bad luck on one ticket.',
+      'grump|Pick it up. There’s a bin.'
+    ],
+    pull_win: [
+      'eyeroll|Oh, look. A winner. Somebody had to.',
+      'grump|Fine. Here. Don’t spend it all on me.',
+      'think|Huh. I thought I’d pulled all the good ones.'
+    ],
+    pull_big: [
+      'laugh|Ha! The big one! I had that box rigged and everything!',
+      'grump|Two hundred and fifty?! That’s coming out of somebody’s tip jar. Yours.'
+    ],
+    bet_win: [
+      'grump|Peanuts. Don’t quit your job.',
+      'laugh|Ha! Put him on his back again!',
+      'think|Even I didn’t see that, and I hate that team for a living.'
+    ],
+    bet_lose: [
+      'laugh|Ha! Keep betting. I’m retiring on you.',
+      'eyeroll|You bet like you club.',
+      'grump|Bet on the Bears next time. Like a decent person.'
+    ],
+    broke: [
+      'eyeroll|Broke at peanuts. Your mother must be thrilled. Here.',
+      'grump|Take these. I swept them up anyway.',
+      'laugh|Ha! You lost ALL of them? To a television?'
+    ],
+    juke: [
+      'laugh|Ha! Harder! Pretend it’s Gary!',
+      'grump|It was working till Dale fixed it.',
+      'eyeroll|Kick it again. That’ll be the one.',
+      'think|Best thing about that machine is the quiet.'
     ]
   }
 };

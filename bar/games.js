@@ -1,0 +1,2446 @@
+// games.js: the bar's games. window.BarGames = { css, make(env) }; bar.js mounts the panel in its own shadow root and is reached only through env. They are for
+// fun: nothing here touches a round, the golf records or the lifetime counts.
+//
+// TABLE GAMES (liar's dice, bags, darts) are played at a table: one plain object, kept by the phone that opened it (its host) and sent whole after every move, so
+// a lost message costs nothing. The others send the host their moves and repeat them until the table shows them. T = { id, g: game, host, n: version, k: move
+// number, ph: open | play | done, ps: [{ id, name, bot }], t: whose turn, w: winner, s: the game's own }. The bartenders play on the host's phone.
+// Liar's dice stay secret though anyone can read the message servers: each phone throws its own, sends only their mark (a hash), and shows them when called.
+// THE REST are solo; each phone signs its own bests and everyone keeps everyone's (net.js, b/). Peanuts are the bar's money, worth nothing.
+// Nothing is drawn while nothing moves: each game's picture runs frames only during a throw.
+(function () {
+  'use strict';
+  const LOOSE = { idle: 120000, gone: 45000, beat: 12000 }; // a turn nobody takes; a player who left; the host's word that the table stands (ms)
+  const GAMES = [
+    {
+      id: 'liar',
+      name: 'Liar’s dice',
+      table: true,
+      min: 2,
+      max: 6,
+      how: 'Five dice each, kept secret. Bid how many of a face are on the whole table, ones are wild. Raise it, or call the liar. Three strikes and you’re out.'
+    },
+    { id: 'bags', name: 'Bags', table: true, min: 2, max: 2, how: 'Flick a bag up the board. On the board 1, in the hole 3. First to 21.' },
+    { id: 'darts', name: 'Darts', table: true, min: 2, max: 4, how: 'Hold to aim, let go to throw. Get from 301 to exactly nothing. Too many, and the turn is a bust.' },
+    { id: 'pin', name: 'Closest', how: 'Tap to swing, tap to stop the power, tap to stop the line. Allow for the wind. One swing a day counts.' },
+    { id: 'putt', name: 'Glass putt', how: 'Flick the ball into the glass. The floor is never level.' },
+    { id: 'flip', name: 'Coasters', how: 'Tap to flip them, tap again to catch them as they come down. One more every time.' },
+    { id: 'pull', name: 'Pull tabs', how: 'Swipe each strip open. Three of a kind across wins.' },
+    { id: 'bets', name: 'Football', how: 'The game on TV, for peanuts. Everyone here sees the same plays.' },
+    { id: 'juke', name: 'Jukebox', how: 'It’s been broken since 1994. Tap it to kick it.' }
+  ];
+  const START = 50,
+    PITY = 20,
+    TABCOST = 4,
+    PW = 180;
+  const PRIZES = [
+    { id: 'pretzel', p: 0.1, nuts: 5 },
+    { id: 'beer', p: 0.05, nuts: 15, serve: true },
+    { id: 'whiskey', p: 0.02, nuts: 40, serve: true },
+    { id: 'hot_dog', p: 0.004, nuts: 250, serve: true, big: true }
+  ];
+  const SYMS = ['hot_dog', 'beer', 'burger', 'whiskey', 'soda', 'pretzel']; // (the columns of icons.webp)
+  const HOLES = [
+    { n: 'Woodbine Bend, 7th', yd: 154, rx: 42, rz: 34, kind: 'bunker' },
+    { n: 'Augusta National, 12th', yd: 155, rx: 50, rz: 21, kind: 'creek' },
+    { n: 'Chalet Hills, 17th', yd: 134, rx: 38, rz: 32, kind: 'island' },
+    { n: 'Eagle Ridge North, 8th', yd: 147, rx: 40, rz: 32, kind: 'lake' }
+  ];
+  const RING = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+  // (the odds, measured over 215 hours of the game: a sack .30 of Green Bay's plays; the next score .73 / .17 / .10; a quarter's sacks .16 .35 .32 .17)
+  const BETS = [
+    { id: 'sack', q: 'Green Bay’s next play', a: [['Sacked', 3, 'a sack']] },
+    {
+      id: 'score',
+      q: 'The next score',
+      a: [
+        ['Bears TD', 1.3, 'a Bears touchdown'],
+        ['Bears kick', 5, 'a Bears field goal'],
+        ['Packers', 8, 'the Packers to score']
+      ]
+    },
+    {
+      id: 'count',
+      q: 'Sacks next quarter',
+      a: [
+        ['None', 5, 'no sacks'],
+        ['One', 2.6, 'one sack'],
+        ['Two', 2.8, 'two sacks'],
+        ['3 or more', 5, 'three sacks or more']
+      ]
+    }
+  ];
+  const KICKS = [
+    'It coughs up a quarter from 1988.',
+    'One sad note. Then nothing.',
+    'The lights come on, see who it is, and go off again.',
+    'It plays half a second of a polka.',
+    'Something inside says “ow”.',
+    'A 9 iron falls out of the back.',
+    'It hums. Then it remembers.',
+    'The glass rattles. So does your toe.',
+    'It says SELECT A SONG. You select one. It laughs.',
+    'A moth flies out.',
+    'The record turns. It’s a pizza.',
+    'You hear applause. It’s the dishwasher.',
+    'It gives you someone else’s song from 1994.',
+    'A spark. That’s new.',
+    'Dust. So much dust.',
+    'It’s thinking about it. It’s done thinking about it.',
+    'The needle drops. Onto the floor.',
+    'You’ve tilted it. This is a jukebox. How have you tilted it?',
+    'It plays the Packers’ fight song. Everyone kicks it.',
+    'The coin slot spits out a tee.',
+    'B7 lights up. Nobody knows what B7 was.',
+    'It asks for a manager.',
+    'Three clicks and a smell.',
+    'For a moment it was beautiful. Nobody else heard it.'
+  ];
+  const NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+
+  const css = `
+    .play{display:flex;flex-direction:column;gap:7px;padding:9px;overflow:hidden;touch-action:none}
+    .play .top{gap:6px}.play .top button{flex:none;padding:0 12px;font-size:14px}.play .top b{white-space:nowrap}
+    .gc{display:flex;flex-direction:column;gap:5px;flex:none;border-top:2px solid #6d4429;padding-top:6px}.gc[hidden]{display:none}
+    .gl{font-size:14px;line-height:19px;height:57px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;color:#f6e9d2}
+    .gl p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}.gl b{font:600 13px Oswald,sans-serif;color:#e0894a;margin-right:6px}.gl .me b{color:#f2b632}.gc input{height:44px}
+    .gc .write button{min-height:44px;font-size:15px}
+    .tight .gl{height:19px}.tight .wall.w{display:none}.typing .gb,.typing .gf,.typing .gq{display:none}.typing .gc{flex:1;border:0;padding:0;min-height:0}.typing .gl{flex:1;height:auto}.typing .gl p{white-space:normal}
+    .gq{min-height:38px;max-height:57px;overflow:hidden;font-size:15px;line-height:19px;color:#f6e9d2;flex:none}.gq b{color:#f2b632;font-weight:600}
+    .gb{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;gap:7px}.gb.roll{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+    .gb canvas{position:static;width:100%;flex:1;min-height:0;image-rendering:pixelated;background:#14100e;touch-action:none}
+    .gf{display:flex;gap:7px;flex:none}.gf:empty{display:none}.gf button{flex:1;padding:0 4px;font-size:16px;min-height:48px}
+    .gf .sm{flex:0 0 46px;font-size:22px;background:#4a2c1b;box-shadow:inset 0 3px 0 #6d4429,inset 0 -3px 0 #301a0f}
+    .gf .val{flex:1;display:flex;align-items:center;justify-content:center;font:700 24px Oswald,sans-serif;min-width:34px}
+    .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.tiles button,.seat{background:#4a2c1b;box-shadow:inset 0 3px 0 #6d4429,inset 0 -3px 0 #301a0f}
+    .tiles button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:77px;padding:5px 1px;font-size:14px;letter-spacing:.03em}
+    .tiles canvas{flex:none;width:48px;height:40px;background:none}.join{width:100%;flex:none;background:#f2b632!important;color:#14100e!important;box-shadow:inset 0 -3px 0 #a87410!important;text-transform:none;letter-spacing:0}
+    .seats{display:grid;grid-template-columns:1fr 1fr;gap:5px;flex:none}.seat{display:flex;align-items:center;flex-wrap:wrap;gap:1px 6px;padding:5px 8px;min-height:34px;font:600 14px/1.2 Oswald,sans-serif;border:2px solid #14100e}
+    .seat span{font:500 13px/1.2 Barlow,sans-serif;color:#cdb48c;margin-left:auto;white-space:nowrap}.seat .top1{color:#f2b632;font-weight:600;font-size:15px}.seat.now{border-color:#f2b632}.seat.out{opacity:.45}
+    .seat u{color:#ff8a6b;text-decoration:none;letter-spacing:2px}
+    .seat .dice{flex-basis:100%;display:flex;gap:2px}.die{display:inline-block;width:28px;height:28px;background-repeat:no-repeat;image-rendering:pixelated;flex:none}.die.b{width:42px;height:42px}.die.no{opacity:.35}
+    .mine{display:flex;align-items:center;justify-content:center;gap:5px;flex:none;min-height:44px}.bid{display:flex;align-items:center;justify-content:center;gap:8px;font:600 19px Oswald,sans-serif;flex:none;min-height:30px}
+    .pts{display:flex;gap:7px;flex:none}.pts div{flex:1;text-align:center;padding:4px 2px;font:600 14px/1.2 Oswald,sans-serif;background:#14100e;border:2px solid #14100e}.pts div.now{border-color:#f2b632}
+    .pts strong{display:block;font-size:21px}
+    .wall{font-size:14px;line-height:1.35;color:#cdb48c;flex:none}.wall b{color:#f2b632;font-weight:600}
+    .mk{flex:none}.mk p{font-size:14px;margin:0 0 4px;color:#cdb48c}.mk div{display:flex;gap:6px}.mk button{flex:1;min-height:46px;padding:2px;font-size:14px;letter-spacing:0;text-transform:none;line-height:1.15}
+    .mk small{display:block;font:500 12px Barlow,sans-serif;opacity:.85}
+    .mk button[aria-pressed=true]{background:#f2b632;color:#14100e;box-shadow:inset 0 -3px 0 #a87410}`;
+
+  /* ---------- small helpers ---------- */
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
+    int = v => Math.trunc(+v) || 0,
+    rnd = (a, b) => a + Math.random() * (b - a),
+    pick = a => a[(Math.random() * a.length) | 0];
+  const bell = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.7; // about a normal, sd 1
+  const uid = () => Math.random().toString(36).slice(2, 10),
+    r1 = v => Math.round(v * 10) / 10;
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const btn = (text, f, cls) => {
+    const b = el('button', cls, text);
+    b.type = 'button';
+    b.onclick = f;
+    return b;
+  };
+  const day = t => {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(t || new Date());
+    } catch (e) {
+      return new Date().toISOString().slice(0, 10);
+    }
+  };
+  const feet = cm => {
+    const i = Math.round(cm / 2.54);
+    return i < 1 ? 'in the hole' : i < 120 ? `${Math.floor(i / 12)}'${i % 12}"` : Math.round(i / 12) + ' ft';
+  };
+  const mark = async t => {
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+    return [...h.slice(0, 12)].map(b => b.toString(16).padStart(2, '0')).join('');
+  };
+  const roll5 = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), v => (v % 6) + 1);
+  const face = (q, f) => `${q <= 12 ? NUM[q] : q} ${['', 'one', 'two', 'three', 'four', 'five', 'six'][f]}${q > 1 ? (f === 6 ? 'es' : 's') : ''}`;
+  const disc = (c, x, y, rx, ry, col) => {
+    c.fillStyle = col;
+    ry = ry || rx;
+    for (let j = Math.ceil(-ry); j <= ry; j++) {
+      const w = rx * Math.sqrt(Math.max(0, 1 - (j * j) / (ry * ry || 1)));
+      c.fillRect(Math.round(x - w), Math.round(y + j), Math.max(1, Math.round(w * 2)), 1);
+    }
+  };
+  const box = (c, x, y, w, h, col) => {
+    c.fillStyle = col;
+    c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  };
+
+  // the tiles' pictures, 24 x 20
+  const TILE = {
+    liar: c => {
+      box(c, 3, 7, 10, 10, '#14100e');
+      box(c, 4, 8, 8, 8, '#f6e9d2');
+      for (const [x, y] of [
+        [5, 9],
+        [9, 9],
+        [7, 11],
+        [5, 13],
+        [9, 13]
+      ])
+        box(c, x, y, 2, 2, '#14100e');
+      box(c, 13, 3, 9, 13, '#14100e');
+      box(c, 14, 4, 7, 11, '#a04428');
+      box(c, 14, 6, 7, 1, '#d8804a');
+    },
+    bags: c => {
+      for (let i = 0; i < 14; i++) box(c, 8 - i * 0.25, 2 + i, 9 + i * 0.5, 1, i % 4 ? '#c08a4a' : '#a87038');
+      disc(c, 12.5, 5, 2.4, 1.6, '#14100e');
+      box(c, 9, 11, 5, 3, '#1c2c78');
+      box(c, 17, 15, 5, 3, '#f86000');
+    },
+    darts: c => {
+      disc(c, 11, 10, 9, 9, '#14100e');
+      disc(c, 11, 10, 7, 7, '#f6e9d2');
+      disc(c, 11, 10, 5, 5, '#3c8a3c');
+      disc(c, 11, 10, 3, 3, '#14100e');
+      disc(c, 11, 10, 1, 1, '#d83018');
+      box(c, 12, 8, 9, 1, '#b8b8b8');
+      box(c, 19, 6, 4, 4, '#f2b632');
+    },
+    pin: c => {
+      box(c, 1, 1, 22, 9, '#58a8d8');
+      box(c, 1, 10, 22, 9, '#2e7d32');
+      disc(c, 12, 13, 8, 3, '#7fc858');
+      box(c, 13, 3, 1, 10, '#fff');
+      box(c, 14, 3, 5, 3, '#d83018');
+      disc(c, 9, 14, 1, 1, '#fff');
+    },
+    putt: c => {
+      box(c, 1, 12, 22, 6, '#7a4a28');
+      box(c, 13, 6, 9, 1, '#cfe6f0');
+      box(c, 13, 13, 9, 1, '#cfe6f0');
+      box(c, 21, 6, 1, 8, '#cfe6f0');
+      box(c, 13, 7, 8, 6, '#6f95a5');
+      disc(c, 6, 12, 2, 2, '#fff');
+    },
+    flip: c => {
+      for (let i = 0; i < 4; i++) {
+        disc(c, 12, 16 - i * 3, 8, 2, '#14100e');
+        disc(c, 12, 15 - i * 3, 7, 1.5, i % 2 ? '#d8a860' : '#c04028');
+      }
+    },
+    pull: c => {
+      box(c, 5, 1, 14, 18, '#14100e');
+      box(c, 6, 2, 12, 16, '#f6e9d2');
+      box(c, 7, 3, 10, 3, '#c04028');
+      for (let i = 0; i < 3; i++) box(c, 7, 8 + i * 3, i === 0 ? 4 : 10, 2, i === 0 ? '#f2b632' : '#3c8a3c');
+    },
+    bets: c => {
+      disc(c, 12, 10, 9, 5.5, '#14100e');
+      disc(c, 12, 10, 8, 4.5, '#a05000');
+      box(c, 8, 9, 8, 1, '#fff');
+      for (let i = 0; i < 4; i++) box(c, 9 + i * 2, 8, 1, 3, '#fff');
+    },
+    juke: c => {
+      disc(c, 12, 8, 8, 7, '#14100e');
+      box(c, 4, 8, 16, 11, '#14100e');
+      disc(c, 12, 8, 7, 6, '#f2b632');
+      box(c, 5, 8, 14, 10, '#8a2c18');
+      disc(c, 12, 8, 4.5, 4, '#58301c');
+      box(c, 8, 12, 8, 4, '#3a6ab0');
+      box(c, 9, 13, 2, 1, '#fff');
+    }
+  };
+
+  /* ---------- bags: inches, x across the board, y up it from its front edge; the hole at 0, 39 ---------- */
+  const BAG = { hole: 39, r: 3.6, size: 5.4 };
+  const bagLand = v => [v[0], v[1]];
+  // a flick and the bags lying there -> every bag after it, and the frames between. Each bag: [x, y, whose, 0 on the board | 1 in the hole | 2 off it]
+  function bagSim(list, v, who) {
+    const a = list.map(b => ({ x: b[0], y: b[1], o: b[2], s: b[3], vx: 0, vy: 0 })),
+      [x, y] = bagLand(v),
+      n = { x, y, o: who, s: 0, vx: v[2], vy: 33 },
+      frames = [];
+    if (y < -2 || y > 49 || Math.abs(x) > 13) n.s = 2;
+    else if (Math.hypot(x, y - BAG.hole) < BAG.r - 0.4) n.s = 1;
+    if (n.s) n.vx = n.vy = 0;
+    a.push(n);
+    const dt = 1 / 120;
+    for (let i = 0; i < 360; i++) {
+      let go = false;
+      for (const b of a) {
+        const s = Math.hypot(b.vx, b.vy);
+        if (b.s || s < 0.01) {
+          b.vx = b.vy = 0;
+          continue;
+        }
+        go = true;
+        const k = Math.max(0, s - 62 * dt) / s;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.vx *= k;
+        b.vy *= k;
+        if (Math.hypot(b.x, b.y - BAG.hole) < BAG.r - 0.5) {
+          b.s = 1;
+          b.vx = b.vy = 0;
+        } else if (Math.abs(b.x) > 13 || b.y > 49.5 || b.y < -2) {
+          b.s = 2;
+          b.vx = b.vy = 0;
+        }
+        for (const c of a) {
+          const dx = c.x - b.x,
+            dy = c.y - b.y,
+            d = Math.hypot(dx, dy);
+          if (c === b || c.s || b.s || d >= BAG.size || d < 0.01) continue;
+          const p = ((b.vx - c.vx) * dx + (b.vy - c.vy) * dy) / d;
+          if (p <= 0) continue;
+          const q = p * 0.85;
+          b.vx -= (q * dx) / d;
+          b.vy -= (q * dy) / d;
+          c.vx += (q * dx) / d;
+          c.vy += (q * dy) / d;
+        }
+      }
+      if (i % 2 === 0) frames.push(a.map(b => [b.x, b.y, b.o, b.s]));
+      if (!go) break;
+    }
+    return { end: a.map(b => [r1(b.x), r1(b.y), b.o, b.s]), frames };
+  }
+  const bagPts = (l, who) => l.reduce((s, b) => s + (b[2] === who ? [1, 3, 0][b[3]] || 0 : 0), 0);
+
+  /* ---------- darts: the board's outer ring is 1 ---------- */
+  function dartPts(x, y) {
+    const r = Math.hypot(x, y);
+    if (r > 1) return [0, 'Miss'];
+    if (r < 0.037) return [50, 'Bullseye'];
+    if (r < 0.094) return [25, '25'];
+    const n = RING[Math.round((Math.atan2(x, -y) / Math.PI) * 10 + 20) % 20],
+      m = r > 0.93 ? 2 : r > 0.57 && r < 0.645 ? 3 : 1;
+    return [n * m, ['', '', 'Double ', 'Triple '][m] + n];
+  }
+  const dartAt = (n, r) => {
+    const a = (RING.indexOf(n) * Math.PI) / 10;
+    return [Math.sin(a) * r, -Math.cos(a) * r];
+  };
+
+  /* ---------- the rules of the table games. act(T, i, a) changes the table and says whether the move counts ---------- */
+  const alive = (T, i) => T.s.x[i] < 3,
+    standing = T => T.ps.map((p, i) => i).filter(i => alive(T, i));
+  const nextOf = (T, i) => {
+    for (let k = 1; k <= T.ps.length; k++) {
+      const j = (i + k) % T.ps.length;
+      if (T.g !== 'liar' || alive(T, j)) return j;
+    }
+    return i;
+  };
+  const RULES = {
+    liar: {
+      start(T) {
+        T.s = { r: 0, x: T.ps.map(() => 0) };
+        T.t = (Math.random() * T.ps.length) | 0;
+        this.round(T);
+      },
+      round(T) {
+        const s = T.s;
+        s.r++;
+        s.st = 'roll';
+        s.c = T.ps.map(() => '');
+        s.d = T.ps.map(() => null);
+        s.b = null;
+        s.l = T.ps.map(() => null);
+        s.lose = -1;
+        s.by = -1;
+        if (!alive(T, T.t)) T.t = nextOf(T, T.t);
+        T.k++;
+      },
+      act(T, i, a) {
+        const s = T.s;
+        if (!alive(T, i)) return false;
+        if (typeof a.c === 'string' && s.st === 'roll' && a.r === s.r && !s.c[i]) {
+          s.c[i] = a.c.slice(0, 40);
+          if (standing(T).every(j => s.c[j])) {
+            s.st = 'bid';
+            T.k++;
+          }
+          return true;
+        }
+        if (s.st !== 'bid' || i !== T.t) return false;
+        if (a.l && s.b) {
+          s.st = 'show';
+          s.by = i;
+          T.k++;
+          return true;
+        }
+        const q = int(a.q),
+          f = int(a.f);
+        if (!(q >= 1 && q <= standing(T).length * 5 && f >= 1 && f <= 6) || (s.b && !(q > s.b[0] || (q === s.b[0] && f > s.b[1])))) return false;
+        s.b = [q, f, i];
+        s.l[i] = [q, f];
+        T.t = nextOf(T, i);
+        T.k++;
+        return true;
+      },
+      shown(T) {
+        // (every hand is on the table)
+        const s = T.s,
+          [q, f, who] = s.b;
+        s.n = 0;
+        for (const i of standing(T)) for (const v of s.d[i] || []) if (v === f || v === 1) s.n++;
+        this.strike(T, s.n >= q ? s.by : who);
+      },
+      strike(T, i) {
+        const s = T.s;
+        s.st = 'end';
+        s.lose = i;
+        s.x[i]++;
+        T.t = i;
+        T.k++;
+      },
+      after(T) {
+        const l = standing(T);
+        if (l.length < 2) {
+          T.ph = 'done';
+          T.w = l[0] === undefined ? 0 : l[0];
+          T.k++;
+        } else this.round(T);
+      },
+      out(T, i) {
+        T.s.x[i] = 3;
+        this.after(T);
+      }
+    },
+    bags: {
+      start(T) {
+        T.s = { b: [], p: [0, 0], m: 0, r: 1, f: null };
+        T.t = (Math.random() * 2) | 0;
+        T.k++;
+      },
+      act(T, i, a) {
+        const s = T.s;
+        if (i !== T.t || s.end || !Array.isArray(a.v) || !Array.isArray(a.b) || a.b.length !== s.b.length + 1) return false;
+        s.f = [...a.v.slice(0, 3).map(Number), i];
+        s.b = a.b.map(b => [+b[0] || 0, +b[1] || 0, int(b[2]), int(b[3])]);
+        s.m++;
+        T.t = 1 - i;
+        T.k++;
+        if (s.m === 8) {
+          s.end = [bagPts(s.b, 0), bagPts(s.b, 1)];
+          s.p = s.p.map((v, j) => v + s.end[j]);
+        }
+        return true;
+      },
+      after(T) {
+        const s = T.s,
+          p = s.p;
+        if (Math.max(...p) >= 21 && p[0] !== p[1]) {
+          T.ph = 'done';
+          T.w = p[0] > p[1] ? 0 : 1;
+        } else {
+          T.t = s.end[0] === s.end[1] ? T.t : s.end[0] > s.end[1] ? 0 : 1;
+          Object.assign(s, { b: [], m: 0, r: s.r + 1, f: null });
+        }
+        delete s.end;
+        T.k++;
+      },
+      out(T, i) {
+        T.ph = 'done';
+        T.w = 1 - i;
+        T.k++;
+      }
+    },
+    darts: {
+      start(T) {
+        T.s = { p: T.ps.map(() => 301), d: [], m: 0, f: null, out: T.ps.map(() => false) };
+        T.t = (Math.random() * T.ps.length) | 0;
+        T.k++;
+      },
+      act(T, i, a) {
+        const s = T.s;
+        if (i !== T.t || !Array.isArray(a.d)) return false;
+        const x = clamp(+a.d[0] || 0, -2, 2),
+          y = clamp(+a.d[1] || 0, -2, 2),
+          [v, name] = dartPts(x, y);
+        if (s.m === 0) {
+          s.d = [];
+          s.was = s.p[i];
+        }
+        s.d.push([Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]);
+        s.m++;
+        s.p[i] -= v;
+        s.f = [i, v, name, ''];
+        T.k++;
+        if (s.p[i] === 0) {
+          T.ph = 'done';
+          T.w = i;
+          return true;
+        }
+        if (s.p[i] < 0) {
+          s.p[i] = s.was;
+          s.f[3] = 'bust';
+          s.m = 3;
+        }
+        if (s.m >= 3) {
+          s.m = 0;
+          T.t = this.next(T, i);
+        }
+        return true;
+      },
+      next(T, i) {
+        for (let k = 1; k <= T.ps.length; k++) {
+          const j = (i + k) % T.ps.length;
+          if (!T.s.out[j]) return j;
+        }
+        return i;
+      },
+      out(T, i) {
+        const s = T.s;
+        s.out[i] = true;
+        const l = s.out.map((o, j) => (o ? -1 : j)).filter(j => j >= 0);
+        T.k++;
+        if (l.length < 2) {
+          T.ph = 'done';
+          T.w = l[0] || 0;
+        } else if (T.t === i) {
+          s.m = 0;
+          T.t = this.next(T, i);
+        }
+      }
+    }
+  };
+  // how a bartender plays: Rachel trusts everybody, Debra nobody
+  const atLeast = (n, k, p) => {
+    if (k <= 0) return 1;
+    let s = 0,
+      c = Math.pow(1 - p, n);
+    for (let i = 0; i <= n; i++) {
+      if (i >= k) s += c;
+      c = (((c * (n - i)) / (i + 1)) * p) / (1 - p);
+    }
+    return s;
+  };
+  const BOT = {
+    liar(T, i, own) {
+      const s = T.s,
+        n = (standing(T).length - 1) * 5,
+        debra = T.ps[i].bot === 'debra',
+        has = f => own.filter(v => v === f || v === 1).length,
+        odds = (q, f) => atLeast(n, q - has(f), f === 1 ? 1 / 6 : 1 / 3);
+      if (s.b && odds(s.b[0], s.b[1]) < (debra ? 0.36 : 0.2) + rnd(-0.06, 0.06)) return { l: 1 };
+      const q0 = s.b ? s.b[0] : Math.max(1, Math.round(((n + 5) / 3) * 0.8)),
+        all = [];
+      for (let q = q0; q <= q0 + 1 && q <= n + 5; q++) for (let f = 1; f <= 6; f++) if (!s.b || q > s.b[0] || f > s.b[1]) all.push({ q, f, o: odds(q, f) });
+      if (!all.length) return { l: 1 };
+      all.sort((a, b) => b.o - a.o);
+      const top = all[0];
+      if (s.b && top.o < 0.22) return { l: 1 };
+      const safe = all.filter(q => q.o > 0.5 && q.q > q0);
+      if (safe.length && Math.random() < 0.6) return pick(safe); // (a jump, so a round does not creep)
+      return Math.random() < (debra ? 0.3 : 0.1) ? all[Math.min(all.length - 1, 1 + ((Math.random() * 3) | 0))] : top; // (she's bluffing)
+    },
+    bags(T, i) {
+      const k = T.ps[i].bot === 'debra' ? 0.8 : 1.15,
+        x = bell() * 3.2 * k,
+        v = [r1(x), r1(30 + bell() * 7 * k), r1(-x * 0.8)];
+      return { v, b: bagSim(T.s.b, v, i).end };
+    },
+    darts(T, i) {
+      const left = T.s.p[i],
+        k = T.ps[i].bot === 'debra' ? 0.1 : 0.15,
+        at =
+          left > 60
+            ? dartAt(k > 0.12 ? 19 : 20, 0.607)
+            : left === 50
+              ? [0, 0]
+              : left > 40 && left < 61
+                ? dartAt(left - 40 > 0 ? left - 40 : 20, 0.78)
+                : left > 20
+                  ? left % 2
+                    ? dartAt(1, 0.78)
+                    : dartAt(left / 2, 0.965)
+                  : dartAt(left, 0.78);
+      return { d: [at[0] + bell() * k, at[1] + bell() * k] };
+    }
+  };
+
+  function make(env) {
+    const ME = env.me,
+      panel = el('div', 'panel play'),
+      top = el('div', 'top'),
+      bBack = btn('‹', () => api.back(), ''),
+      title = el('b'),
+      bShut = btn('Close', () => env.close());
+    const say = el('p', 'gq'),
+      body = el('div', 'gb'),
+      foot = el('div', 'gf');
+    const gc = el('div', 'gc'),
+      gl = el('div', 'gl'),
+      form = el('form', 'write'),
+      inp = el('input'),
+      bSend = el('button', '', 'Send');
+    panel.hidden = true;
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', 'Games');
+    say.setAttribute('aria-live', 'polite');
+    bBack.setAttribute('aria-label', 'All games');
+    bSend.type = 'submit';
+    Object.assign(inp, { maxLength: 200, placeholder: 'Say something', autocomplete: 'off', enterKeyHint: 'send' });
+    inp.setAttribute('aria-label', 'Say something');
+    form.append(inp, bSend);
+    gc.append(gl, form);
+    gc.hidden = !env.chatSend;
+    gl.onclick = () => env.chat();
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const t = inp.value;
+      inp.value = '';
+      inp.blur();
+      if (t.trim() && !(await env.chatSend(t))) {
+        inp.value = inp.value || t;
+        tell('Not sent. Try again in a moment.');
+      }
+    };
+    bBack.style.fontSize = '24px';
+    bShut.style.marginLeft = 'auto';
+    top.append(bBack, title, bShut);
+    panel.append(top, say, body, foot, gc);
+    const save = Object.assign({ nuts: START, rec: {}, pin: '' }, (env.load && env.load()) || {});
+    if (!save.rec || typeof save.rec !== 'object') save.rec = {};
+    save.nuts = Math.max(0, int(save.nuts));
+    let view = null,
+      T = null,
+      dead = false,
+      secret = null,
+      botDice = {},
+      pend = null,
+      hostT = 0,
+      stepT = 0,
+      botT = 0,
+      changed = 0,
+      bragT = 0,
+      stake = 5,
+      bets = [],
+      raf = 0,
+      gone = 0;
+    const tables = new Map(),
+      last = new Map(),
+      hosting = () => !!T && T.host === ME,
+      mine = () => (T ? T.ps.findIndex(p => p.id === ME) : -1),
+      name = i => (T.ps[i] ? (T.ps[i].id === ME ? 'You' : T.ps[i].name) : '');
+    const friends = () => env.list().filter(p => p.id !== ME),
+      sound = n => env.sound && env.sound(n);
+    const keep = () => {
+      if (env.save) env.save(save);
+    };
+    function brag(change) {
+      Object.assign(save.rec, change, { nut: save.nuts });
+      keep();
+      clearTimeout(bragT);
+      bragT = setTimeout(() => {
+        if (!dead && env.games) env.games.brag(save.rec);
+      }, 2500);
+    }
+    function nuts(n) {
+      save.nuts = Math.max(0, save.nuts + n);
+      brag({});
+    }
+    // what somebody says: a line of a bartender's, or plain words
+    function tell(text, who) {
+      say.replaceChildren(...(who ? [el('b', '', who + ': ')] : []), document.createTextNode(text));
+    }
+    function quip(when, npc) {
+      const q = env.quote(when, npc);
+      if (q) tell(q.text, q.name);
+      return q;
+    }
+    // the best of everybody: f(rec) -> a number or null; low: the lowest wins
+    function wall(f, show, low) {
+      const by = new Map();
+      for (const q of env.games ? env.games.brags() : []) {
+        const v = f(q.r || {});
+        if (q.pid !== env.pid && typeof v === 'number' && isFinite(v) && (!by.has(q.pid) || (low ? v < by.get(q.pid)[1] : v > by.get(q.pid)[1]))) by.set(q.pid, [q.name, v]);
+      }
+      const me = f(save.rec);
+      if (typeof me === 'number') by.set('me', ['You', me]);
+      const l = [...by.values()].sort((a, b) => (low ? a[1] - b[1] : b[1] - a[1])).slice(0, 4),
+        e = el('div', 'wall');
+      e.append(el('b', '', 'On the wall: '), l.length ? l.map((q, i) => `${i + 1}. ${q[0]} ${show(q[1])}`).join('   ') : 'nobody yet');
+      return e;
+    }
+    // a pixel picture that fills what room is left; draw(c, H) paints it, run(step) moves it until step says it is done
+    function picture(w, draw) {
+      const c = el('canvas'),
+        x = c.getContext('2d'),
+        p = {
+          c,
+          x,
+          W: w,
+          H: 100,
+          draw() {
+            x.setTransform(3, 0, 0, 3, 0, 0);
+            x.imageSmoothingEnabled = false;
+            x.clearRect(0, 0, w, p.H);
+            draw(x, p.H);
+          },
+          fit() {
+            const r = c.getBoundingClientRect();
+            if (r.width < 9) return;
+            const h = Math.max(40, Math.round((w * r.height) / r.width));
+            if (h !== p.H || c.width !== w * 3) {
+              p.H = h;
+              c.width = w * 3;
+              c.height = h * 3;
+            } // (three to one: blocks stay blocks, small print stays sharp)
+            p.draw();
+          },
+          at(e) {
+            const r = c.getBoundingClientRect();
+            return [((e.clientX - r.left) / r.width) * w, ((e.clientY - r.top) / r.height) * p.H];
+          }
+        };
+      return p;
+    }
+    function run(step, then) {
+      cancelAnimationFrame(raf);
+      let was = 0;
+      const f = t => {
+        if (dead) return;
+        const dt = was ? Math.min(0.05, (t - was) / 1000) : 1 / 60;
+        was = t;
+        if (step(dt) === false) {
+          raf = 0;
+          if (then) then();
+        } else raf = requestAnimationFrame(f);
+      };
+      raf = requestAnimationFrame(f);
+    }
+    // a flick: hands over its direction and speed (pixels a millisecond, the last tenth of a second)
+    function flick(c, f) {
+      let l = null;
+      c.onpointerdown = e => {
+        l = [[e.clientX, e.clientY, e.timeStamp]];
+        try {
+          c.setPointerCapture(e.pointerId);
+        } catch (x) {
+          /* a test's finger */
+        }
+      };
+      c.onpointermove = e => {
+        if (l) l.push([e.clientX, e.clientY, e.timeStamp]);
+      };
+      c.onpointercancel = () => {
+        l = null;
+      };
+      c.onpointerup = e => {
+        if (!l) return;
+        l.push([e.clientX, e.clientY, e.timeStamp]);
+        const z = l[l.length - 1],
+          a = l.find(q => z[2] - q[2] <= 110) || l[0];
+        l = null;
+        const dx = z[0] - a[0],
+          dy = a[1] - z[1],
+          ms = Math.max(8, z[2] - a[2]);
+        if (dy > 14) f(dx / dy, Math.hypot(dx, dy) / ms);
+      };
+    }
+
+    /* ---------- the tables ---------- */
+    const human = () => !!T && T.ps.some(p => !p.bot && p.id !== ME);
+    function send(d) {
+      if (env.games) env.games.send(d);
+    }
+    function commit() {
+      // (the host: the table changed)
+      if (!hosting()) return;
+      T.n++;
+      changed = performance.now();
+      if (env.games && (human() || (T.ph === 'open' && friends().length) || T.seen)) {
+        T.seen = 1;
+        send({ s: T });
+        const n = T.n,
+          id = T.id;
+        setTimeout(() => {
+          if (!dead && T && T.id === id && T.n === n) send({ s: T });
+        }, 1300); // (once more, should that one be lost)
+      }
+      taken();
+      think();
+    }
+    function hostRun() {
+      clearInterval(hostT);
+      let beat = performance.now();
+      hostT = setInterval(() => {
+        if (!hosting()) {
+          clearInterval(hostT);
+          return;
+        }
+        const now = performance.now(),
+          here = new Set(env.list().map(p => p.id));
+        if (T.seen && now - beat > LOOSE.beat && T.ph !== 'done') {
+          beat = now;
+          send({ s: T });
+        }
+        for (const p of T.ps) {
+          if (p.bot || p.id === ME) continue;
+          if (here.has(p.id)) last.set(p.id, now);
+          else if (!last.has(p.id)) last.set(p.id, now);
+          else if (now - last.get(p.id) > LOOSE.gone) {
+            last.delete(p.id);
+            drop(p.id);
+            return;
+          }
+        }
+        const p = T.ph === 'play' && T.ps[T.t];
+        if (p && !p.bot && p.id !== ME && now - changed > LOOSE.idle && !(T.g === 'liar' && T.s.st !== 'bid')) drop(p.id);
+      }, 3000);
+    }
+    function drop(id) {
+      const i = T.ps.findIndex(p => p.id === id);
+      if (i < 0 || T.ph === 'done') return;
+      if (T.ph === 'open') T.ps.splice(i, 1);
+      else {
+        T.left = T.ps[i].name;
+        RULES[T.g].out(T, i);
+      }
+      commit();
+    }
+    function newTable(g) {
+      leave();
+      T = { id: uid(), g, host: ME, n: 0, k: 0, ph: 'open', ps: [{ id: ME, name: env.name }], t: 0, w: -1, s: {} };
+      hostRun();
+      if (!friends().length) {
+        T.ps.push({ id: 'rachel', name: 'Rachel', bot: 'rachel' });
+        if (g === 'liar') T.ps.push({ id: 'debra', name: 'Debra', bot: 'debra' });
+        start();
+        return;
+      }
+      env.bubble(ME, `${GAMES.find(q => q.id === g).name}? I’ve got a table open.`);
+      commit();
+    }
+    function start() {
+      if (!hosting() || T.ps.length < GAMES.find(q => q.id === T.g).min) return;
+      T.ph = 'play';
+      T.w = -1;
+      delete T.left;
+      RULES[T.g].start(T);
+      commit();
+    }
+    function leave() {
+      clearTimeout(botT);
+      clearTimeout(stepT);
+      clearInterval(hostT);
+      pend = null;
+      if (!T) return;
+      const t = T;
+      T = null;
+      tables.delete(t.id);
+      secret = null;
+      botDice = {};
+      if (t.host === ME) {
+        if (t.seen) send({ x: t.id });
+      } else if (t.ps.some(p => p.id === ME) && t.ph !== 'done') send({ i: t.id, a: { out: 1 } });
+      env.badge();
+    }
+    // my move: played here if I am the host, else sent until the table shows it
+    function act(a, done) {
+      if (hosting()) {
+        const i = mine();
+        if (RULES[T.g].act(T, i, a)) commit();
+        return;
+      }
+      const k = T.k,
+        id = T.id,
+        host = T.host;
+      let n = 0;
+      const q = (pend = { done: done || (() => T.k !== k) });
+      (function go() {
+        if (dead || pend !== q || !T || T.id !== id) return;
+        if (q.done()) {
+          pend = null;
+          render();
+          return;
+        }
+        if (n++ > 8) {
+          pend = null;
+          tell('No answer from the table.');
+          render();
+          return;
+        }
+        send({ i: id, k, to: host, a });
+        setTimeout(go, 1800);
+      })();
+      render();
+    }
+    async function heard(from, d) {
+      if (dead) return;
+      if (typeof d.say === 'string') {
+        env.bubble(from, d.say.slice(0, 80));
+        return;
+      }
+      if (d.x) {
+        const t = tables.get(d.x);
+        if (t && t.T.host === from) {
+          tables.delete(d.x);
+          if (T && T.id === d.x) {
+            T = null;
+            home();
+            tell('The table was cleared.');
+          }
+          env.badge();
+        }
+        return;
+      }
+      if (d.s) {
+        const t = d.s;
+        if (!t || t.host !== from || !GAMES.some(g => g.id === t.g && g.table) || !Array.isArray(t.ps) || t.ps.length > 6 || typeof t.id !== 'string' || !t.s) return;
+        t.ps = t.ps.map(p => ({ id: String(p.id), name: String(p.name).slice(0, 16), bot: p.bot === 'debra' || p.bot === 'rachel' ? p.bot : undefined }));
+        const was = tables.get(t.id);
+        if (was && was.T.n > t.n) return;
+        if (!was && t.ph === 'open') env.bubble(from, `${GAMES.find(q => q.id === t.g).name}? I’ve got a table open.`);
+        tables.set(t.id, { T: t, at: performance.now() });
+        if (t.ph === 'done' && !(T && T.id === t.id)) tables.delete(t.id);
+        if (T && T.id === t.id) {
+          if (t.n > T.n) {
+            T = t;
+            gone = 0;
+            taken();
+          }
+        } else if (view === 'home') render();
+        env.badge();
+        return;
+      }
+      if (!d.a || !hosting() || d.i !== T.id) return;
+      const a = d.a,
+        i = T.ps.findIndex(p => p.id === from);
+      if (a.join) {
+        if (i < 0 && T.ph === 'open' && T.ps.length < GAMES.find(q => q.id === T.g).max) {
+          const p = env.list().find(q => q.id === from);
+          if (p) {
+            T.ps.push({ id: from, name: p.name });
+            sound('blip');
+            commit();
+          }
+        } else send({ s: T });
+        return;
+      }
+      if (i < 0) return;
+      if (a.out) {
+        drop(from);
+        return;
+      }
+      if (a.d && T.g === 'liar') {
+        show(i, a);
+        return;
+      }
+      if (T.ph !== 'play' || (!a.c && d.k !== T.k)) {
+        send({ s: T });
+        return;
+      }
+      if (RULES[T.g].act(T, i, a)) commit();
+    }
+    // a hand shown after a call: it must be the one that was marked before the bidding
+    async function show(i, a) {
+      const id = T.id,
+        r = T.s.r;
+      if (T.s.st !== 'show' || T.s.d[i] || !Array.isArray(a.d) || a.d.length !== 5) return;
+      const d = a.d.map(int);
+      if ((await mark(`${r}|${d.join('')}|${a.z}`)) !== T.s.c[i] || !T || T.id !== id || T.s.r !== r || T.s.st !== 'show') return;
+      T.s.d[i] = d;
+      allShown();
+    }
+    function allShown() {
+      if (standing(T).every(j => T.s.d[j])) {
+        RULES.liar.shown(T);
+        commit();
+      }
+    }
+    // the host's next step by itself: a bartender's move, a count after a round, hands that never came
+    function think() {
+      clearTimeout(botT);
+      clearTimeout(stepT);
+      if (!hosting() || T.ph !== 'play') return;
+      const s = T.s,
+        id = T.id,
+        k = T.k,
+        later = (ms, f) => {
+          stepT = setTimeout(() => {
+            if (!dead && T && T.id === id && T.k === k) f();
+          }, ms);
+        };
+      if (T.g === 'liar') {
+        if (s.st === 'roll') {
+          let n = 0;
+          T.ps.forEach((p, i) => {
+            if (p.bot && alive(T, i) && !s.c[i]) {
+              botDice[i] = roll5();
+              RULES.liar.act(T, i, { c: 'bot', r: s.r });
+              n++;
+            }
+          });
+          if (n) {
+            commit();
+            return;
+          }
+          later(20000, () => late(i => !s.c[i]));
+          return;
+        }
+        if (s.st === 'show') {
+          T.ps.forEach((p, i) => {
+            if (p.bot && alive(T, i)) s.d[i] = botDice[i];
+          });
+          if (standing(T).every(j => s.d[j])) {
+            allShown();
+            return;
+          }
+          later(20000, () => late(i => !s.d[i]));
+          return;
+        }
+        if (s.st === 'end') {
+          later(7500, () => {
+            RULES.liar.after(T);
+            commit();
+          });
+          return;
+        }
+      }
+      if (s.end) {
+        later(4200, () => {
+          RULES.bags.after(T);
+          commit();
+        });
+        return;
+      }
+      const p = T.ps[T.t];
+      if (!p || !p.bot) return;
+      botT = setTimeout(
+        () => {
+          if (dead || !T || T.id !== id || T.k !== k) return;
+          if (RULES[T.g].act(T, T.t, BOT[T.g](T, T.t, botDice[T.t] || []))) commit();
+        },
+        T.g === 'liar' ? rnd(1900, 3800) : T.g === 'bags' ? rnd(2100, 2900) : rnd(1100, 1700)
+      );
+    }
+    const late = f => {
+      const i = standing(T).find(f);
+      if (i === undefined) return;
+      T.left = T.ps[i].name;
+      RULES.liar.out(T, i);
+      commit();
+    };
+    // every phone at the table, whenever it changed: my dice are thrown or shown by themselves
+    async function taken() {
+      if (pend && pend.done()) pend = null;
+      const s = T.s,
+        i = mine(),
+        id = T.id;
+      if (T.g === 'liar' && T.ph === 'play' && i >= 0 && alive(T, i)) {
+        if (s.st === 'roll' && (!secret || secret.id !== id || secret.r !== s.r)) {
+          const q = (secret = { id, r: s.r, d: roll5(), z: uid() + uid() }),
+            c = await mark(`${q.r}|${q.d.join('')}|${q.z}`);
+          if (!T || T.id !== id || T.s.r !== q.r) return;
+          sound('dice');
+          act({ c, r: q.r }, () => T.s.r !== q.r || T.s.st !== 'roll' || !!T.s.c[i]);
+          return;
+        }
+        if (s.st === 'show' && !s.d[i] && secret && secret.r === s.r) {
+          if (hosting()) show(i, secret);
+          else if (!pend || pend.r !== s.r) {
+            act({ d: secret.d, z: secret.z }, () => T.s.r !== s.r || T.s.st !== 'show' || !!T.s.d[i]);
+            if (pend) pend.r = s.r;
+          }
+        }
+      }
+      if (T && T.id === id) {
+        remark();
+        render();
+        env.badge();
+      }
+    }
+    // what the table says about what just happened (each phone for itself)
+    let told = '';
+    function remark() {
+      const s = T.s,
+        key = T.id + T.k + T.ph;
+      if (told === key) return;
+      told = key;
+      const bot = i => T.ps[i] && T.ps[i].bot,
+        me = mine();
+      if (T.ph === 'done') {
+        const won = T.w === me,
+          b = T.ps.find(p => p.bot),
+          what = T.left ? `${T.left} left. ` : '';
+        if (me < 0) {
+          tell(`${what}${name(T.w)} won.`);
+          return;
+        }
+        if (bot(T.w)) quip('game_win', bot(T.w));
+        else if (b && won) quip('game_lose', b.bot);
+        else tell(`${what}${won ? 'You win!' : name(T.w) + ' wins.'}`);
+        sound(won ? 'win' : 'lose');
+        const f = { liar: 'wl', bags: 'wb', darts: 'wd' }[T.g];
+        if (won) brag({ [f]: int(save.rec[f]) + 1 });
+        return;
+      }
+      if (T.ph !== 'play') {
+        tell(T.ps.length > 1 ? 'Start when everyone is in.' : 'Waiting for somebody to sit down.');
+        return;
+      }
+      if (T.g === 'liar') {
+        if (s.st === 'roll') tell(s.r === 1 ? 'Dice are down. Ones are wild.' : `${T.left ? T.left + ' left. ' : ''}New dice.`);
+        else if (s.st === 'show') {
+          if (!bot(s.by) || !quip('liar_call', bot(s.by))) tell(`${name(s.by)} called it!`);
+        } else if (s.st === 'end') {
+          const l = s.lose,
+            [q, f] = s.b || [1, 1],
+            r = `${s.n === 1 ? 'There was' : 'There were'} ${face(s.n || 0, f).replace(/^ /, 'no ')}. `;
+          if (bot(l)) {
+            const z = env.quote('liar_lost', bot(l));
+            tell(r + (z ? `${z.name}: “${z.text}”` : ''));
+          } else tell(r + (s.n >= q ? 'The bid was good. ' : 'It was a lie. ') + (l === me ? 'You take a strike.' : name(l) + ' takes a strike.'));
+        } else if (s.b) {
+          const w = s.b[2];
+          const z = bot(w) && Math.random() < 0.55 && env.quote('liar_bid', bot(w));
+          tell(`${name(w)}: ${face(s.b[0], s.b[1])}.` + (z ? ` “${z.text}”` : '') + (T.t === me ? ' Your turn.' : ''));
+        } else tell(T.t === me ? 'You open the bidding.' : `${name(T.t)} opens the bidding.`);
+      } else if (T.g === 'bags') {
+        if (s.end) tell(`Round ${s.r}: ${T.ps.map((p, i) => `${name(i)} ${s.end[i]}`).join(', ')}.`);
+        else if (!s.f) tell(s.r === 1 ? `${name(T.t)} ${T.t === me ? 'throw' : 'throws'} first.` : 'Board’s clear.');
+        else {
+          const w = s.f[3],
+            b = s.b[s.b.length - 1];
+          if (bot(w) && b[3] && Math.random() < 0.5) quip(b[3] === 1 ? 'throw_good' : 'throw_bad', bot(w));
+          else tell(`${name(w)}: ${['on the board', 'in the hole!', 'off the board'][b[3]]}.`);
+        }
+      } else if (s.f) {
+        const [w, v, n, bust] = s.f;
+        if (bot(w) && (bust || v >= 50 || !v)) quip(v >= 50 && !bust ? 'throw_good' : 'throw_bad', bot(w));
+        else tell(`${name(w)}: ${n}${bust ? '. Bust!' : n === 'Miss' ? '.' : `, ${v}.`}`);
+      } else tell(`${name(T.t)} ${T.t === me ? 'throw' : 'throws'} first.`);
+    }
+
+    /* ---------- what is on the panel ---------- */
+    let pic = null,
+      bidQ = 1,
+      bidF = 2,
+      bidK = -1,
+      drawn = null,
+      aim = null;
+    function open_(v) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      view = v;
+      pic = null;
+      drawn = null;
+      aim = null;
+      body.replaceChildren();
+      foot.replaceChildren();
+      body.className = 'gb';
+      const g = GAMES.find(q => q.id === v);
+      title.textContent = g ? g.name : 'Games';
+      bBack.style.display = g ? '' : 'none';
+      if (env.size) env.size();
+      if (g) tell(g.how);
+      say.hidden = !g;
+      body.scrollTop = 0;
+    }
+    function home() {
+      open_('home');
+      render();
+    }
+    function go(id) {
+      const g = GAMES.find(q => q.id === id);
+      if (!g) return;
+      sound('blip');
+      if (g.table) {
+        if (!T || T.g !== id || T.ph === 'done') {
+          open_(id);
+          newTable(id);
+        } else {
+          open_(id);
+          told = '';
+          remark();
+          render();
+        }
+      } else {
+        open_(id);
+        SOLO[id]();
+        env.badge();
+      }
+    }
+    function join(id) {
+      const q = tables.get(id);
+      if (!q) return;
+      leave();
+      T = q.T;
+      open_(T.g);
+      tell('Pulling up a stool...');
+      if (T.ph === 'open') act({ join: 1 }, () => mine() >= 0 || T.ph !== 'open');
+      else {
+        told = '';
+        remark();
+      }
+      render();
+    }
+    function render() {
+      if (dead || panel.hidden) return;
+      if (view === 'home') {
+        body.className = 'gb roll';
+        const grid = el('div', 'tiles'),
+          l = [];
+        for (const [id, q] of tables) {
+          if (T && T.id === id) continue;
+          const g = GAMES.find(x => x.id === q.T.g),
+            own = q.T.ps[0];
+          l.push(btn(`${own.name}’s ${g.name}: ${q.T.ph === 'open' && q.T.ps.length < g.max ? 'sit down' : 'watch'}`, () => join(id), 'join'));
+        }
+        if (T) l.unshift(btn(`Back to ${GAMES.find(x => x.id === T.g).name}`, () => go(T.g), 'join'));
+        for (const g of GAMES) {
+          const b = btn('', () => go(g.id)),
+            c = el('canvas');
+          c.width = 24;
+          c.height = 20;
+          TILE[g.id](c.getContext('2d'));
+          b.append(c, g.name);
+          grid.append(b);
+        }
+        const at = body.scrollTop;
+        body.replaceChildren(...l, grid);
+        body.scrollTop = at;
+        return;
+      }
+      if (!T || view !== T.g) return;
+      if (T.ph === 'open') return lobby();
+      TABLE[T.g]();
+      if (T.ph === 'done') {
+        over();
+        if (pic) pic.fit();
+      }
+    }
+    function lobby() {
+      const g = GAMES.find(q => q.id === T.g),
+        seats = el('div', 'seats');
+      body.className = 'gb roll';
+      for (const p of T.ps) seats.append(el('div', 'seat', p.name));
+      body.replaceChildren(seats);
+      const l = [];
+      if (hosting()) {
+        if (T.ps.length < g.max)
+          for (const [id, n] of [
+            ['rachel', 'Rachel'],
+            ['debra', 'Debra']
+          ])
+            if (!T.ps.some(p => p.id === id))
+              l.push(
+                btn('Add ' + n, () => {
+                  T.ps.push({ id, name: n, bot: id });
+                  commit();
+                })
+              );
+        if (T.ps.length >= g.min) l.push(btn('Start', start));
+      } else body.append(el('div', 'wall', `${T.ps[0].name} starts the game.`));
+      foot.replaceChildren(...l);
+    }
+    function over() {
+      const me = mine(),
+        w = T.ps[T.w],
+        l = [];
+      if (me >= 0 && T.w !== me && w && !w.bot && env.list().some(p => p.id === w.id))
+        l.push(
+          btn(`Buy ${w.name} a beer`, e => {
+            e.target.disabled = true;
+            env.buy('beer', w.id);
+          })
+        );
+      if (hosting())
+        l.push(
+          btn('Play again', () => {
+            for (const p of T.ps.slice()) if (!p.bot && p.id !== ME && !env.list().some(q => q.id === p.id)) T.ps.splice(T.ps.indexOf(p), 1);
+            if (T.ps.length < GAMES.find(q => q.id === T.g).min) {
+              T.ph = 'open';
+              commit();
+            } else start();
+          })
+        );
+      l.push(
+        btn('Done', () => {
+          leave();
+          home();
+        })
+      );
+      foot.replaceChildren(...l);
+    }
+    const die = (v, cls) => {
+      const e = el('i', 'die' + (cls ? ' ' + cls : '')),
+        k = /\bb\b/.test(cls || '') ? 42 : 28;
+      e.style.cssText = `background-image:url("${env.url('dice')}");background-size:${k * 6}px ${k}px;background-position:${-k * (clamp(int(v), 1, 6) - 1)}px 0`;
+      e.setAttribute('role', 'img');
+      e.setAttribute('aria-label', String(v));
+      return e;
+    };
+    const pts = (l, now) => {
+      const e = el('div', 'pts');
+      l.forEach(([n, v], i) => {
+        const d = el('div', i === now ? 'now' : '', n);
+        d.append(el('strong', '', String(v)));
+        e.append(d);
+      });
+      return e;
+    };
+    function stage(w, draw) {
+      if (pic && pic.g === view && pic.c.isConnected) return pic;
+      body.className = 'gb';
+      pic = picture(w, draw);
+      pic.g = view;
+      body.replaceChildren(pic.c);
+      return pic;
+    }
+    const TABLE = {
+      liar() {
+        const s = T.s,
+          me = mine(),
+          open = s.st === 'end' || T.ph === 'done',
+          seats = el('div', 'seats');
+        body.className = 'gb roll';
+        T.ps.forEach((p, i) => {
+          const e = el('div', `seat${T.ph === 'play' && s.st === 'bid' && T.t === i ? ' now' : ''}${alive(T, i) ? '' : ' out'}`, p.id === ME ? 'You' : p.name);
+          e.append(el('u', '', '✕'.repeat(clamp(int(s.x[i]), 0, 3))));
+          if (open && Array.isArray(s.d[i])) {
+            const q = el('div', 'dice');
+            for (const v of s.d[i].slice().sort()) q.append(die(v, s.b && (v === s.b[1] || v === 1) ? '' : 'no'));
+            e.append(q);
+          } else if (Array.isArray(s.l[i])) e.append(el('span', s.b && s.b[2] === i ? 'top1' : '', `${int(s.l[i][0])} × ${int(s.l[i][1])}`));
+          seats.append(e);
+        });
+        const l = [seats];
+        if (s.b && (s.st === 'show' || open)) {
+          const b = el('div', 'bid', `${name(int(s.b[2]))} bid ${int(s.b[0])} ×`);
+          b.append(die(s.b[1]));
+          if (open && s.n >= 0) b.append(`found ${int(s.n)}`);
+          l.push(b);
+        }
+        if (me >= 0 && alive(T, me) && secret && secret.id === T.id && secret.r === s.r && !open) {
+          const m = el('div', 'mine');
+          for (const v of secret.d.slice().sort()) m.append(die(v, 'b'));
+          l.push(m);
+        }
+        body.replaceChildren(...l);
+        if (T.ph !== 'play') return;
+        if (s.st !== 'bid' || T.t !== me || me < 0) {
+          foot.replaceChildren();
+          return;
+        }
+        const most = standing(T).length * 5,
+          good = () => !s.b || bidQ > s.b[0] || (bidQ === s.b[0] && bidF > s.b[1]);
+        if (bidK !== T.k) {
+          bidK = T.k;
+          if (s.b) {
+            bidQ = Math.min(most, int(s.b[0]));
+            bidF = int(s.b[1]) + 1;
+            if (bidF > 6) {
+              bidF = 2;
+              bidQ = Math.min(most, bidQ + 1);
+            }
+          } else {
+            bidQ = Math.max(1, Math.round(most / 4));
+            bidF = secret ? secret.d.slice().sort((a, b) => secret.d.filter(v => v === b).length - secret.d.filter(v => v === a).length)[0] : 2;
+          }
+        }
+        const row = el('div', 'gf'),
+          val = el('span', 'val', String(bidQ)),
+          fv = el('span', 'val');
+        fv.append(die(bidF));
+        const set = (q, f) => {
+          bidQ = clamp(q, 1, most);
+          bidF = ((f + 5) % 6) + 1;
+          render();
+        };
+        const b = (t, label, f) => {
+          const e = btn(t, f, 'sm');
+          e.setAttribute('aria-label', label);
+          return e;
+        };
+        row.append(
+          b('−', 'Fewer', () => set(bidQ - 1, bidF)),
+          val,
+          b('+', 'More', () => set(bidQ + 1, bidF)),
+          b('‹', 'Lower face', () => set(bidQ, bidF - 1)),
+          fv,
+          b('›', 'Higher face', () => set(bidQ, bidF + 1))
+        );
+        body.append(row);
+        requestAnimationFrame(() => {
+          body.scrollTop = body.scrollHeight;
+        });
+        const bid = btn('Bid', () => act({ q: bidQ, f: bidF })),
+          liar = btn('Liar!', () => {
+            sound('dice');
+            act({ l: 1 });
+          });
+        bid.disabled = !good() || !!pend;
+        liar.disabled = !s.b || !!pend;
+        foot.replaceChildren(bid, liar);
+      },
+      bags() {
+        const s = T.s,
+          me = mine(),
+          p = stage(PW, (c, H) => bagDraw(c, H, aim && aim.list, aim && aim.fly)),
+          fresh = drawn !== T.id + T.k;
+        let head = body.querySelector('.pts');
+        const now = pts(
+          T.ps.map((q, i) => [name(i), int(s.p[i])]),
+          T.ph === 'play' && !s.end ? T.t : -1
+        );
+        if (head) head.replaceWith(now);
+        else body.prepend(now);
+        if (T.ph === 'play') foot.replaceChildren();
+        p.fit();
+        if (!fresh) return;
+        drawn = T.id + T.k;
+        if (!aim || !aim.busy) aim = { list: s.b };
+        if (s.f && s.b.length && !(aim.own === s.b.length))
+          fling(s.b.slice(0, -1), s.f, s.f[3], () => {
+            aim = { list: T && T.s.b ? T.s.b : [] };
+            p.draw();
+          });
+        else if (!aim.busy) {
+          aim = { list: s.b };
+          p.draw();
+        }
+        flick(p.c, (dir, v) => {
+          if (!T || T.ph !== 'play' || T.t !== me || T.s.end || pend || (aim && aim.busy)) return;
+          const q = [r1(clamp(dir * 62, -40, 40)), r1(18 + (v - 1.3) * 34), r1(clamp(dir * 33, -20, 20))],
+            r = bagSim(T.s.b, q, me),
+            n = T.s.b.length + 1;
+          fling(T.s.b, q, me, () => {
+            aim = { list: r.end, own: n };
+            p.draw();
+            act({ v: q, b: r.end });
+          });
+        });
+        function fling(list, v, who, then) {
+          const r = bagSim(list, v, who);
+          let t = 0;
+          aim = { list, busy: true };
+          sound('whoosh');
+          run(
+            dt => {
+              t += dt;
+              const f = Math.min(1, t / 0.62);
+              if (f < 1) {
+                aim.fly = [v[0] * f, -70 + (v[1] + 70) * f, Math.sin(f * Math.PI) * 34, who];
+              } else {
+                if (aim.fly) sound('thud');
+                aim.fly = null;
+                aim.list = r.frames[Math.min(r.frames.length - 1, Math.floor((t - 0.62) * 60))];
+              }
+              p.draw();
+              return t < 0.7 + r.frames.length / 60;
+            },
+            () => {
+              if (r.end[r.end.length - 1][3] === 1) sound('cup');
+              then();
+            }
+          );
+        }
+      },
+      darts() {
+        const s = T.s,
+          me = mine(),
+          p = stage(240, (c, H) => dartDraw(c, H, T ? T.s.d : [], aim)),
+          head = body.querySelector('.pts'),
+          now = pts(
+            T.ps.map((q, i) => [name(i), s.out[i] ? 'left' : int(s.p[i])]),
+            T.ph === 'play' ? T.t : -1
+          );
+        if (head) head.replaceWith(now);
+        else body.prepend(now);
+        if (T.ph === 'play') foot.replaceChildren();
+        p.fit();
+        const c = p.c,
+          can = () => T && T.ph === 'play' && T.t === me && !pend;
+        if (drawn !== T.id + T.k) {
+          drawn = T.id + T.k;
+          if (s.f) sound('thud');
+        }
+        c.onpointerdown = e => {
+          if (!can()) return;
+          try {
+            c.setPointerCapture(e.pointerId);
+          } catch (x) {
+            /* a test's finger */
+          }
+          const R = dartR(p.H),
+            at = q => [(q[0] - 120) / R, (q[1] - p.H / 2) / R - 0.5];
+          let t = Math.random() * 9,
+            held = 0;
+          aim = { p: at(p.at(e)), s: [0, 0] };
+          c.onpointermove = m => {
+            if (aim) aim.p = at(p.at(m));
+          };
+          run(dt => {
+            if (!aim) return false;
+            t += dt;
+            held += dt;
+            const k = 0.075 + Math.max(0, held - 2.5) * 0.03;
+            aim.s = [aim.p[0] + k * (Math.sin(t * 2.3) + 0.6 * Math.sin(t * 5.1)), aim.p[1] + k * (Math.sin(t * 2.9 + 1) + 0.6 * Math.sin(t * 4.3))];
+            p.draw();
+          });
+        };
+        c.onpointercancel = () => {
+          aim = null;
+          p.draw();
+        };
+        c.onpointerup = () => {
+          if (!aim) return;
+          const q = aim.s;
+          aim = null;
+          c.onpointermove = null;
+          cancelAnimationFrame(raf);
+          raf = 0;
+          p.draw();
+          if (can() && (q[0] || q[1])) act({ d: [q[0] + bell() * 0.012, q[1] + bell() * 0.012] });
+        };
+      }
+    };
+    function bagDraw(c, H, list, fly) {
+      const top = Math.round(H * 0.3);
+      box(c, 0, 0, PW, top, '#3a2217');
+      for (let i = 0; i < 9; i++) box(c, i * 20, 0, 1, top, '#2a1810');
+      box(c, 0, top, PW, H - top, '#8a5a34');
+      for (let y = top; y < H; y += 7 + (y - top) / 9) box(c, 0, y, PW, 1, '#774b2a');
+      const B = H * 0.93,
+        K = Math.min(1.25, H / 125),
+        at = (x, y, h = 0) => {
+          const f = (365 / (110 + y)) * K;
+          return [PW / 2 + x * f, B - (3.318 * K - f) * 62 - h * f, f];
+        };
+      const [, ya] = at(0, 0),
+        [, yb] = at(0, 48);
+      for (let y = Math.round(yb); y <= Math.round(ya); y++) {
+        const f = 3.318 * K - (B - y) / 62,
+          w = 12 * f;
+        box(c, PW / 2 - w - 1, y, w * 2 + 2, 1, '#14100e');
+        box(c, PW / 2 - w, y, w * 2, 1, (y & 7) === 3 ? '#b87e3e' : '#c98d4a');
+      }
+      box(c, PW / 2 - 12 * 3.318 * K - 1, ya + 1, 24 * 3.318 * K + 2, 5, '#6d4424');
+      const h = at(0, BAG.hole);
+      disc(c, h[0], h[1], 3.4 * h[2], 1.9 * h[2], '#14100e');
+      const bag = (x, y, o, z) => {
+        const [u, v, f] = at(x, y, z);
+        if (z > 1) {
+          const g = at(x, Math.max(-60, y));
+          disc(c, g[0], g[1], 2.6 * f, 1.1 * f, 'rgba(0,0,0,.35)');
+        }
+        disc(c, u, v - 1, 3.1 * f, 1.9 * f, '#14100e');
+        disc(c, u, v - 2, 2.8 * f, 1.5 * f, o ? '#e8641c' : '#3454b0');
+        box(c, u - 1.5 * f, v - 2 - f * 0.7, 1.6 * f, 1, o ? '#ffa060' : '#7f9cf0');
+      };
+      for (const b of (list || []).filter(q => !q[3]).sort((a, q) => q[1] - a[1])) bag(b[0], b[1], b[2], 0);
+      if (fly) bag(fly[0], fly[1], fly[3], fly[2]);
+    }
+    const dartR = H => Math.min(112, H / 2 - 5);
+    function dartDraw(c, H, list, a) {
+      const R = dartR(H),
+        X = 120,
+        Y = H / 2;
+      box(c, 0, 0, 240, H, '#3a2217');
+      if (dartDraw.k !== R) {
+        dartDraw.k = R;
+        const q = (dartDraw.c = document.createElement('canvas')),
+          n = Math.ceil(R * 2 + 10),
+          x = q.getContext('2d');
+        q.width = q.height = n;
+        const m = n / 2;
+        disc(x, m, m, R + 4, R + 4, '#14100e');
+        for (let j = 0; j < n; j++)
+          for (let i = 0; i < n; i++) {
+            const u = (i + 0.5 - m) / R,
+              v = (j + 0.5 - m) / R,
+              r = Math.hypot(u, v);
+            if (r > 1) continue;
+            const s = Math.round((Math.atan2(u, -v) / Math.PI) * 10 + 20) % 2;
+            x.fillStyle = r < 0.05 ? '#d83018' : r < 0.1 ? '#3c8a3c' : r > 0.93 || (r > 0.57 && r < 0.645) ? (s ? '#3c8a3c' : '#c83020') : s ? '#f0dcb4' : '#1c1714';
+            x.fillRect(i, j, 1, 1);
+          }
+      }
+      c.drawImage(dartDraw.c, Math.round(X - dartDraw.c.width / 2), Math.round(Y - dartDraw.c.height / 2));
+      c.font = '600 11px Oswald,sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = '#fff';
+      c.lineWidth = 3;
+      c.strokeStyle = '#14100e';
+      RING.forEach((n, i) => {
+        const q = dartAt(n, 0.8),
+          x = X + q[0] * R,
+          y = Y + q[1] * R;
+        c.strokeText(n, x, y);
+        c.fillText(n, x, y);
+      });
+      for (const d of list || []) {
+        const x = X + clamp(d[0], -1.3, 1.3) * R,
+          y = Y + clamp(d[1], -1.3, 1.3) * R;
+        box(c, x - 2, y - 2, 5, 5, '#14100e');
+        box(c, x - 1, y - 1, 3, 3, '#f2b632');
+        box(c, x + 2, y + 2, 2, 5, '#cfcfcf');
+        box(c, x + 1, y + 6, 5, 4, '#3a8ad8');
+      }
+      if (a && a.s) {
+        const x = X + a.s[0] * R,
+          y = Y + a.s[1] * R;
+        for (const k of [
+          [-9, 0, 6, 1],
+          [4, 0, 6, 1],
+          [0, -9, 1, 6],
+          [0, 4, 1, 6]
+        ]) {
+          box(c, x + k[0] - 1, y + k[1] - 1, k[2] + 2, k[3] + 2, '#14100e');
+          box(c, x + k[0], y + k[1], k[2], k[3], '#fff');
+        }
+      }
+    }
+
+    /* ---------- solo ---------- */
+    const SOLO = {
+      pin() {
+        const d = day(),
+          n = Math.floor(Date.parse(d) / 864e5),
+          h = HOLES[n % HOLES.length],
+          seed = k => {
+            const v = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453;
+            return v - Math.floor(v);
+          },
+          practice = () => save.pin === d;
+        const wy = Math.round(seed(1) * 24 - 12),
+          wx = (seed(2) < 0.5 ? -1 : 1) * Math.round(2 + seed(3) * 8);
+        let ph = 'power',
+          t = 0,
+          pw = 0,
+          ln = 0,
+          ball = null,
+          done = '';
+        const note = el('div', 'wall'),
+          p = stage(PW, (c, H) => scene(c, H)),
+          head = () => {
+            note.replaceChildren(
+              el('b', '', `${h.n}, ${h.yd} yards. `),
+              `Wind: ${wy ? `${Math.abs(wy)} yards ${wy > 0 ? 'short' : 'long'} and ` : ''}${Math.abs(wx)} yards ${wx > 0 ? 'right' : 'left'}.`
+            );
+          };
+        const board = () => {
+          const w = wall(r => (r.pn && r.pn[0] === d ? r.pn[1] : null), feet, true);
+          const o = body.querySelector('.wall.w');
+          w.classList.add('w');
+          if (o) o.replaceWith(w);
+          else body.append(w);
+        };
+        const scene = (c, H) => {
+          const hz = Math.round(H * 0.26),
+            M = 30;
+          box(c, 0, 0, PW, hz, '#79b7dd');
+          for (let i = 0; i < 19; i++) disc(c, i * 10, hz - 1, 7, 5 + ((i * 7) % 5), i % 2 ? '#1f5a2a' : '#276a33');
+          const G = H - M;
+          box(c, 0, hz, PW, G - hz, '#3f8f3a');
+          const sz = z => {
+              const f = 40 / (40 + (z + 45) * 0.5);
+              return [hz + (G - hz - 8) * clamp(f, 0, 1.25) + 2, f];
+            },
+            at = (x, z) => {
+              const [y, f] = sz(z);
+              return [PW / 2 + x * f * 1.55, y, f];
+            };
+          if (h.kind === 'island') box(c, 0, hz + 3, PW, G - hz, '#2f78b8');
+          if (h.kind === 'lake') {
+            for (let y = hz; y < G; y++) box(c, 0, y, PW * (0.1 + ((y - hz) / (G - hz)) * 0.3), 1, '#2f78b8');
+          }
+          const g = at(0, 0),
+            a = at(0, h.rz),
+            b = at(0, -h.rz),
+            mid = (a[1] + b[1]) / 2,
+            ry = (b[1] - a[1]) / 2;
+          if (h.kind === 'creek') {
+            const y = at(0, -h.rz - 9)[1];
+            box(c, 0, y - 2, PW, 8, '#2f6f98');
+            box(c, 0, y - 3, PW, 1, '#8a6a42');
+          }
+          disc(c, PW / 2, mid + 1, h.rx * g[2] * 1.55 + 4, ry + 3, '#4fa544');
+          disc(c, PW / 2, mid, h.rx * g[2] * 1.55, ry, '#86cf62');
+          if (h.kind === 'bunker' || h.kind === 'creek') {
+            disc(c, PW / 2 - 24, b[1] + 2, 13, 3, '#f0dfae');
+            disc(c, PW / 2 + 40, a[1] + 1, 11, 2, '#f0dfae');
+          }
+          const pin = at(0, 0);
+          box(c, pin[0] - 1, pin[1], 3, 1, '#14100e');
+          box(c, pin[0], pin[1] - 24, 1, 24, '#fff');
+          box(c, pin[0] + 1, pin[1] - 24, 9, 6, '#d83018');
+          if (ball) {
+            const q = at(ball[0], ball[1]),
+              y = q[1] - ball[2] * 0.55;
+            if (ball[2] > 1) disc(c, q[0], q[1], 2, 1, 'rgba(0,0,0,.35)');
+            disc(c, q[0], y - 1, 2, 2, '#14100e');
+            disc(c, q[0], y - 1, 1.3, 1.3, '#fff');
+          }
+          box(c, 0, G, PW, M, '#14100e');
+          const bar = (y, v, l, on) => {
+            box(c, 14, y, 152, 8, on ? '#4a2c1b' : '#2a1a12');
+            for (let i = 0; i <= 10; i += 2) box(c, 14 + i * 15.1, y, 1, 8, '#8d7a62');
+            c.font = '600 7px Oswald,sans-serif';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillStyle = '#fff';
+            for (const i of [1, 3, 5, 7, 9]) c.fillText(l(i), 14 + i * 15.1, y + 4.5);
+            if (v !== null) {
+              box(c, 14 + v * 152 - 2, y - 2, 4, 12, '#14100e');
+              box(c, 14 + v * 152 - 1, y - 2, 2, 12, '#f2b632');
+            }
+          };
+          bar(G + 4, ph === 'power' && !t ? null : pw, i => h.yd - 25 + i * 5, ph === 'power');
+          bar(G + 18, ph === 'line' || ph === 'fly' ? ln : null, i => (i === 5 ? '0' : Math.abs(i * 4 - 20) + (i < 5 ? 'L' : 'R')), ph === 'line');
+        };
+        const saw = v => 1 - Math.abs((v % 2) - 1),
+          sweep = () =>
+            run(dt => {
+              t += dt;
+              if (ph === 'power') pw = saw(t / 1.15);
+              else if (ph === 'line') ln = saw(t / 1.15);
+              p.draw();
+              return ph === 'power' || ph === 'line' ? undefined : false;
+            });
+        function tap() {
+          if (ph === 'fly') return;
+          if (ph === 'power' && !t) {
+            ball = null;
+            tell(practice() ? 'Practice. This one doesn’t count.' : 'This is the one that counts.');
+            sweep();
+            return;
+          }
+          if (ph === 'power') {
+            ph = 'line';
+            t = 0.5;
+            sound('blip');
+            return;
+          }
+          ph = 'fly';
+          sound('hit');
+          const counted = !practice();
+          if (counted) {
+            save.pin = d;
+            keep();
+          }
+          const z = (h.yd - 25 + pw * 50 - wy - h.yd) * 3,
+            x = (ln * 40 - 20 + wx) * 3,
+            on = Math.hypot(x / h.rx, z / h.rz) <= 1,
+            wet = !on && ((h.kind === 'island' && Math.hypot(x / (h.rx + 3), z / (h.rz + 4)) > 1) || (h.kind === 'creek' && z < -h.rz && z > -h.rz - 24) || (h.kind === 'lake' && x < -h.rx - 12));
+          let s = 0;
+          run(
+            dt => {
+              s += dt;
+              const f = Math.min(1, s / 1.7),
+                e = Math.min(1, Math.max(0, s - 1.7) / 0.6),
+                back = on ? 5 * (1 - e) : 0;
+              ball = [x * f, -45 + (z + 45 - (on ? 5 : 0)) * f + (on ? 5 - back : 0), Math.sin(f * Math.PI) * 62];
+              if (f === 1 && !done) {
+                done = 1;
+                sound(wet ? 'splash' : 'thud');
+              }
+              if (wet && f === 1) ball = null;
+              p.draw();
+              return s < 2.4;
+            },
+            () => {
+              const ft = Math.hypot(x, z),
+                cm = wet ? null : ft < 0.55 ? 0 : Math.round(ft * 30.48);
+              done = '';
+              ph = 'power';
+              t = 0;
+              ln = 0;
+              if (cm !== null && counted) brag({ pn: [d, cm] });
+              const text = wet ? 'In the water.' : cm === 0 ? 'IN THE HOLE!' : `${feet(cm)} from the hole.`;
+              if (cm === 0) {
+                sound('cup');
+                if (ball) ball = [0, 0, 0];
+              }
+              const q = env.quote(wet || cm > 900 ? 'pin_bad' : 'pin_good');
+              tell(text + (q ? ` ${q.name}: “${q.text}”` : ''));
+              if (counted) env.bubble(ME, `Closest to the pin: ${wet ? 'in the water' : cm ? feet(cm) : 'ACE!'}`, true);
+              board();
+              p.fit();
+            }
+          );
+        }
+        body.prepend(note);
+        head();
+        board();
+        if (practice()) tell(`Your swing today: ${save.rec.pn && save.rec.pn[0] === d ? feet(save.rec.pn[1]) : 'in the water'}. Practice all you like.`);
+        p.c.onpointerdown = tap;
+        p.fit();
+      },
+      putt() {
+        let n = 0,
+          D,
+          sl,
+          ball = [0, 0],
+          busy = false;
+        const note = el('div', 'wall'),
+          best = () => int(save.rec.pt),
+          W_ = 0.5,
+          p = stage(PW, (c, H) => {
+            box(c, 0, 0, PW, H, '#8a5a34');
+            const at = (x, y) => {
+              const f = 1 / (1 + y * 0.07),
+                b = H - 12;
+              return [PW / 2 + x * f * 24, b - (1 - f) * (b - 10) * 2.05, f];
+            };
+            for (let i = -9; i <= 9; i++) {
+              c.strokeStyle = '#774b2a';
+              c.beginPath();
+              const a = at(i * 1.1, 0),
+                b = at(i * 1.1, 17);
+              c.moveTo(a[0], a[1]);
+              c.lineTo(b[0], b[1]);
+              c.stroke();
+            }
+            const g = at(0, D),
+              g2 = at(0, D + 1.3),
+              w = W_ * g[2] * 24 + 2,
+              gh = w * 0.62,
+              len = g[1] - g2[1] + gh;
+            for (let i = 0; i <= len; i++) {
+              const q = w * (1 - (0.3 * i) / len),
+                y = g[1] - i;
+              box(c, g[0] - q, y, q * 2, 1, i > len - 3 ? '#e8f6fc' : 'rgba(170,210,228,.6)');
+              box(c, g[0] - q, y, 1, 1, '#e8f6fc');
+              box(c, g[0] + q - 1, y, 1, 1, '#e8f6fc');
+            }
+            disc(c, g[0], g[1] - gh * 0.5, w + 1, gh + 1, '#e8f6fc');
+            disc(c, g[0], g[1] - gh * 0.5, w - 1, gh - 1, '#4a3a34');
+            disc(c, g[0], g[1] - gh * 0.2, w - 3, gh * 0.5, '#6b5142');
+            const m = Math.round(Math.abs(sl) * 2.2) + 1,
+              dir = Math.sign(sl);
+            for (let i = 0; i < m; i++) for (let j = 0; j < 5; j++) box(c, PW / 2 + dir * (26 + i * 8 - Math.abs(j - 2) * 2), H - 30 + j, 2, 1, '#f2b632');
+            const b = at(ball[0], ball[1]),
+              r = Math.max(1.6, 4 * b[2]);
+            disc(c, b[0], b[1] + 1, r + 1, r * 0.6, 'rgba(0,0,0,.4)');
+            disc(c, b[0], b[1] - r + 1, r + 0.8, r + 0.8, '#14100e');
+            disc(c, b[0], b[1] - r + 1, r, r, '#fff');
+          });
+        const next = () => {
+          D = rnd(7, 9) + Math.min(5, n * 0.35);
+          sl = (Math.random() < 0.5 ? -1 : 1) * rnd(0.3, 0.8 + Math.min(1, n * 0.08));
+          ball = [0, 0];
+          busy = false;
+          head();
+          p.fit();
+        };
+        const head = () => {
+          note.replaceChildren(el('b', '', `In a row: ${n}. `), `Your best: ${best()}. ${Math.round(D)} feet, runs ${sl < 0 ? 'left' : 'right'}.`);
+          const w = wall(r => (r.pt > 0 ? r.pt : null), String),
+            o = body.querySelector('.wall.w');
+          w.classList.add('w');
+          if (o) o.replaceWith(w);
+          else body.append(w);
+        };
+        body.prepend(note);
+        next();
+        flick(p.c, (dir, v) => {
+          if (busy) return;
+          busy = true;
+          const L = clamp(D + 3 + (v - 1.25) * 9, 2, D + 16),
+            A = 7;
+          let u = Math.sqrt(2 * A * L),
+            a = Math.atan(dir),
+            vx = Math.sin(a) * u,
+            vy = Math.cos(a) * u,
+            res = '';
+          sound('tap');
+          run(
+            dt => {
+              for (let i = 0; i < 4 && !res; i++) {
+                const s = Math.hypot(vx, vy),
+                  h = dt / 4,
+                  k = Math.max(0, s - A * h) / (s || 1);
+                vx = vx * k + sl * 1.1 * h;
+                vy *= k;
+                const y0 = ball[1];
+                ball[0] += vx * h;
+                ball[1] += vy * h;
+                if (y0 < D && ball[1] >= D) {
+                  if (Math.abs(ball[0]) < W_) res = vy > 14.5 ? 'out' : 'in';
+                }
+                if (vy < 0.3 || ball[1] > 17 || Math.abs(ball[0]) > 8) res = res || (ball[1] > D ? 'long' : Math.abs(ball[0]) > W_ * 2 ? 'wide' : 'short');
+              }
+              p.draw();
+              return !res;
+            },
+            () => {
+              if (res === 'in') {
+                n++;
+                ball[1] = D + 0.7;
+                p.draw();
+                sound('glass');
+                if (n > best()) {
+                  brag({ pt: n });
+                  if (n === 5 || n % 10 === 0) {
+                    quip('solo_best');
+                    env.bubble(ME, `${n} putts in a row into the glass!`, true);
+                  } else tell(`In! That’s ${n}, your best.`);
+                } else tell(`In! That’s ${n}.`);
+                setTimeout(() => {
+                  if (!dead && view === 'putt') next();
+                }, 700);
+                return;
+              }
+              const q = env.quote('solo_miss');
+              tell(`${{ out: 'Too hard, it jumped out.', long: 'Past it.', wide: 'Wide.', short: 'Short.' }[res]}${n ? ` ${n} in a row.` : ''}${q ? ` ${q.name}: “${q.text}”` : ''}`);
+              n = 0;
+              setTimeout(() => {
+                if (!dead && view === 'putt') next();
+              }, 1100);
+            }
+          );
+        });
+      },
+      flip() {
+        let n = 1,
+          ph = 'set',
+          t = 0,
+          bits = [];
+        const best = () => int(save.rec.cf),
+          note = el('div', 'wall'),
+          AIR = 0.95,
+          win = () => Math.max(0.035, 0.1 - n * 0.0042),
+          p = stage(PW, (c, H) => {
+            box(c, 0, 0, PW, H, '#3a2217');
+            for (let i = 0; i < 9; i++) box(c, i * 20 + 9, 0, 1, H, '#2a1810');
+            const edge = Math.round(H * 0.72);
+            box(c, 0, edge, PW * 0.5, 7, '#c98d4a');
+            box(c, 0, edge + 7, PW * 0.5, H, '#7a4a28');
+            const X = PW * 0.58,
+              f = t / AIR,
+              y = ph === 'set' ? edge - 2 : edge - 6 - Math.sin(Math.min(1.1, f) * Math.PI) * (edge - 24),
+              a = ph === 'set' ? 0 : f * Math.PI,
+              k = Math.cos(a);
+            const good = ph === 'up' && Math.abs(t - AIR) < win();
+            box(c, X + 17, edge - 12, 26, 7, '#14100e');
+            box(c, X + 18, edge - 11, 30, 5, good ? '#ffd9a8' : '#d89a68');
+            box(c, X + 18, edge - 1, 30, 7, '#14100e');
+            box(c, X + 19, edge, 30, 5, '#d89a68');
+            box(c, X + 46, edge - 12, 40, 20, '#3454b0');
+            if (ph === 'down') {
+              for (const b of bits) {
+                disc(c, b.x, b.y, 7, Math.max(1, Math.abs(Math.cos(b.a)) * 5), '#14100e');
+                disc(c, b.x, b.y, 6, Math.max(1, Math.abs(Math.cos(b.a)) * 4), b.c);
+              }
+            } else {
+              const th = Math.min(3, 40 / n);
+              for (let i = 0; i < n; i++) {
+                const q = (i - (n - 1) / 2) * th;
+                disc(c, X, y - q * k - (ph === 'set' ? (n * th) / 2 : 0), 14, Math.max(1, Math.abs(Math.sin(a)) * 11 + 1.5), '#14100e');
+                disc(c, X, y - q * k - (ph === 'set' ? (n * th) / 2 : 0), 13, Math.max(0.8, Math.abs(Math.sin(a)) * 10 + 0.7), i % 2 ? '#d8a860' : '#c04028');
+              }
+            }
+          });
+        const head = () => {
+          note.replaceChildren(el('b', '', `Coasters: ${n}. `), `Your best: ${best()}.`);
+          const w = wall(r => (r.cf > 0 ? r.cf : null), String),
+            o = body.querySelector('.wall.w');
+          w.classList.add('w');
+          if (o) o.replaceWith(w);
+          else body.append(w);
+        };
+        const miss = () => {
+          bits = Array.from({ length: n }, (v, i) => ({
+            x: PW * 0.58 + rnd(-9, 9),
+            y: p.H * 0.6,
+            a: rnd(0, 6),
+            vx: rnd(-60, 60),
+            vy: rnd(-110, -20),
+            w: rnd(-14, 14),
+            c: i % 2 ? '#d8a860' : '#c04028'
+          }));
+          ph = 'down';
+          sound('clack');
+          let s = 0;
+          const was = n;
+          run(
+            dt => {
+              s += dt;
+              for (const b of bits) {
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+                b.vy += 300 * dt;
+                b.a += b.w * dt;
+              }
+              p.draw();
+              return s < 1.1;
+            },
+            () => {
+              ph = 'set';
+              t = 0;
+              n = 1;
+              p.draw();
+              head();
+            }
+          );
+          const q = env.quote('solo_miss');
+          tell(`Dropped ${was === 1 ? 'it' : 'all ' + was}.${q ? ` ${q.name}: “${q.text}”` : ''}`);
+        };
+        function tap() {
+          if (ph === 'down') return;
+          if (ph === 'set') {
+            ph = 'up';
+            t = 0;
+            sound('whoosh');
+            run(dt => {
+              if (ph !== 'up') return false;
+              t += dt;
+              p.draw();
+              if (t > AIR + win()) {
+                miss();
+                return;
+              }
+            });
+            return;
+          }
+          if (Math.abs(t - AIR) < win()) {
+            ph = 'set';
+            cancelAnimationFrame(raf);
+            raf = 0;
+            sound('clack');
+            const got = n;
+            n++;
+            t = 0;
+            if (got > best()) {
+              brag({ cf: got });
+              if (got === 5 || got % 10 === 0) {
+                quip('solo_best');
+                env.bubble(ME, `${got} coasters in one flip!`, true);
+              } else tell(`Caught ${got}. Your best!`);
+            } else tell(`Caught ${got}.`);
+            p.draw();
+            head();
+          } else miss();
+        }
+        body.prepend(note);
+        head();
+        p.c.onpointerdown = tap;
+        p.fit();
+      },
+      pull() {
+        let tab = null,
+          prize = null,
+          open = [0, 0, 0],
+          on = -1;
+        const note = el('div', 'wall'),
+          img = env.img,
+          p = stage(PW, (c, H) => {
+            box(c, 0, 0, PW, H, '#3a2217');
+            const w = 120,
+              x = 30,
+              h = H - 8;
+            box(c, x - 1, 3, w + 2, h + 2, '#14100e');
+            box(c, x, 4, w, h, '#f6e9d2');
+            box(c, x, 4, w, 13, '#c04028');
+            c.font = '700 10px Oswald,sans-serif';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillStyle = '#fff3dc';
+            c.fillText('THE BACK NINE', x + w / 2, 11);
+            const rh = (h - 17) / 3;
+            for (let i = 0; i < 3; i++) {
+              const y = 19 + i * rh;
+              if (tab) {
+                box(c, x + 4, y, w - 8, rh - 3, '#fff');
+                tab[i].forEach((s, j) => {
+                  const k = Math.min(1.1, (rh - 3) / 20),
+                    dw = Math.round(26 * k),
+                    dh = Math.round(22 * k);
+                  c.drawImage(img.icons, SYMS.indexOf(s) * 48, 0, 48, 40, Math.round(x + 22 + j * 38 - dw / 2), Math.round(y + (rh - 3 - dh) / 2), dw, dh);
+                });
+                if (prize && prize.row === i && open[i] >= 1) {
+                  box(c, x + 6, y + rh / 2 - 2, w - 12, 1, '#c04028');
+                }
+              }
+              const o = tab ? open[i] : 0;
+              if (o < 1) {
+                const s = Math.round((w - 8) * o);
+                box(c, x + 4 + s, y, w - 8 - s, rh - 3, '#3c8a3c');
+                if (s) box(c, x + 4 + s, y, 3, rh - 3, '#e8dcc0');
+                for (let j = 0; j < 11; j++) if (j * 10 > s) box(c, x + 6 + j * 10, y + rh / 2 - 2, 4, 1, '#8fd06a');
+              }
+            }
+          });
+        const head = () => {
+          note.replaceChildren(el('b', '', `Peanuts: ${save.nuts}. `), 'Three Chokers pay 250.');
+          const done = !tab || open.every(v => v >= 1),
+            b = btn(`${tab ? 'Another' : 'Buy a tab'} (${TABCOST} peanuts)`, buy);
+          b.disabled = !done;
+          foot.replaceChildren(b);
+        };
+        function buy() {
+          if (save.nuts < TABCOST) {
+            pity();
+            head();
+            return;
+          }
+          nuts(-TABCOST);
+          sound('paper');
+          let r = Math.random();
+          prize = null;
+          for (const q of PRIZES) {
+            if (r < q.p) {
+              prize = Object.assign({ row: (Math.random() * 3) | 0 }, q);
+              break;
+            }
+            r -= q.p;
+          }
+          tab = [0, 1, 2].map(i => {
+            if (prize && prize.row === i) return [prize.id, prize.id, prize.id];
+            for (;;) {
+              const a = [pick(SYMS), pick(SYMS), pick(SYMS)];
+              if (a[0] !== a[1] || a[1] !== a[2]) return a;
+            }
+          });
+          open = [0, 0, 0];
+          tell('Swipe each strip open.');
+          head();
+          p.fit();
+        }
+        const end = () => {
+          if (!open.every(v => v >= 1)) return;
+          if (!prize) {
+            quip('pull_none');
+            head();
+            return;
+          }
+          nuts(prize.nuts);
+          sound(prize.big ? 'win' : 'cup');
+          brag({ pw: int(save.rec.pw) + 1 });
+          if (prize.serve) env.serve(prize.id);
+          quip(prize.big ? 'pull_big' : 'pull_win');
+          if (prize.big) env.bubble(ME, 'THREE CHOKERS! 250 peanuts! I won the big one!', true);
+          else if (prize.id !== 'pretzel') env.bubble(ME, `Won a ${prize.id} on a pull tab!`, true);
+          head();
+        };
+        let x0 = 0;
+        p.c.onpointerdown = e => {
+          if (!tab) return;
+          const q = p.at(e),
+            i = Math.floor((q[1] - 19) / ((p.H - 25) / 3));
+          on = i >= 0 && i < 3 && open[i] < 1 ? i : -1;
+          x0 = q[0];
+          try {
+            p.c.setPointerCapture(e.pointerId);
+          } catch (x) {
+            /* a test's finger */
+          }
+        };
+        p.c.onpointermove = e => {
+          if (on < 0) return;
+          open[on] = Math.max(open[on], clamp((p.at(e)[0] - x0) / 85, 0, 1));
+          if (open[on] > 0.97) {
+            open[on] = 1;
+            on = -1;
+            sound('paper');
+            p.draw();
+            end();
+          } else p.draw();
+        };
+        p.c.onpointerup = p.c.onpointercancel = () => {
+          if (on >= 0 && open[on] > 0.55) {
+            open[on] = 1;
+            sound('paper');
+            end();
+          }
+          on = -1;
+          p.draw();
+        };
+        body.prepend(note);
+        head();
+        p.fit();
+      },
+      bets() {
+        body.className = 'gb roll';
+        const tv = env.tv();
+        if (!tv) {
+          tell('The TV’s off.');
+          return;
+        }
+        const g = tv.game,
+          info = el('div', 'wall'),
+          l = [info];
+        info.append(el('b', '', `Bears ${tv.score[0]}, Packers ${tv.score[1]}, ${['1st', '2nd', '3rd', '4th'][g.q]} quarter. `), `Peanuts: ${save.nuts}. Sacks this quarter: ${tv.sacks}.`);
+        const row = el('div', 'mk'),
+          sd = el('div');
+        row.append(el('p', '', 'Your bet, in peanuts'), sd);
+        for (const v of [5, 10, 25]) {
+          const b = btn(String(v), () => {
+            stake = v;
+            SOLO.bets();
+          });
+          b.setAttribute('aria-pressed', String(stake === v));
+          sd.append(b);
+        }
+        l.push(row);
+        for (const m of BETS) {
+          const q = el('div', 'mk'),
+            d = el('div'),
+            b0 = bets.find(b => b.id === m.id);
+          q.append(el('p', '', b0 ? `${m.q}: you have ${b0.n} on ${b0.what}` : m.q), d);
+          m.a.forEach(([n, pay, what], i) => {
+            const b = btn(n, () => place(m, i, pay, what));
+            b.append(el('small', '', `pays ${Math.round(stake * pay)}`));
+            b.disabled = !!b0;
+            if (b0) b.setAttribute('aria-pressed', String(b0.i === i));
+            d.append(b);
+          });
+          l.push(q);
+        }
+        l.push(
+          wall(
+            r => (r.nut > START ? r.nut : null),
+            v => String(v)
+          )
+        );
+        const at = body.scrollTop;
+        body.replaceChildren(...l);
+        body.scrollTop = at;
+      },
+      juke() {
+        let busy = false,
+          sh = 0,
+          glow = 0;
+        const note = el('div', 'wall'),
+          total = () => (env.games ? env.games.brags() : []).filter(q => q.pid !== env.pid).reduce((s, q) => s + Math.min(1e6, int(q.r && q.r.jk)), 0) + int(save.rec.jk),
+          p = stage(PW, (c, H) => {
+            box(c, 0, 0, PW, H, '#4a1c18');
+            box(c, 0, H - 14, PW, 14, '#7a4a28');
+            const k = (H - 10) / 100,
+              X = PW / 2 + sh,
+              b = (x, y, w, h, col) => box(c, X + x * k, 6 + y * k, w * k, h * k, col),
+              R = 31 * k;
+            disc(c, X, 6 + 33 * k, R + 2, R + 2, '#14100e');
+            b(-33, 33, 66, 65, '#14100e');
+            disc(c, X, 6 + 33 * k, R, R, glow > 0.5 ? '#ffe28a' : '#b8862a');
+            b(-31, 33, 62, 63, '#8a2c18');
+            disc(c, X, 6 + 33 * k, R * 0.8, R * 0.8, '#58301c');
+            b(-25, 33, 50, 14, '#58301c');
+            disc(c, X, 6 + 30 * k, R * 0.5, R * 0.5, '#14100e');
+            disc(c, X, 6 + 30 * k, R * 0.17, R * 0.17, glow > 0.5 ? '#f86000' : '#7c2413');
+            b(-25, 50, 50, 13, glow > 0.5 ? '#9fd8ff' : '#2c4a66');
+            for (let i = 0; i < 8; i++) b(-22 + i * 6, 53, 4, 2, glow > 0.5 ? '#fff' : '#56789a');
+            b(-25, 66, 50, 24, '#3a1410');
+            for (let i = 0; i < 6; i++) b(-22 + i * 8, 68, 4, 20, '#c98d4a');
+            b(-31, 33, 3, 60, glow > 0.5 ? '#ff7a50' : '#a04428');
+            b(28, 33, 3, 60, glow > 0.5 ? '#ff7a50' : '#a04428');
+            b(8, 79, 17, 9, '#f6e9d2');
+            c.font = `600 ${5.2 * k}px Oswald,sans-serif`;
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillStyle = '#14100e';
+            c.fillText('BROKE', X + 16.5 * k, 6 + 83.8 * k);
+          });
+        const head = () => note.replaceChildren(el('b', '', `Kicks by this crowd: ${total()}. `), `Yours: ${int(save.rec.jk)}.`);
+        let heard_ = [];
+        function kick() {
+          if (busy) return;
+          busy = true;
+          sound('clank');
+          brag({ jk: int(save.rec.jk) + 1 });
+          head();
+          let s = 0;
+          const lit = Math.random() < 0.5;
+          run(
+            dt => {
+              s += dt;
+              sh = Math.sin(s * 50) * 5 * Math.max(0, 1 - s * 2);
+              glow = lit && s > 0.3 && s < 1.1 ? Math.random() : 0;
+              p.draw();
+              return s < 1.2;
+            },
+            () => {
+              busy = false;
+              sh = glow = 0;
+              p.draw();
+            }
+          );
+          const fresh = KICKS.filter(k => !heard_.includes(k)),
+            t = pick(fresh.length ? fresh : KICKS);
+          heard_ = fresh.length > 1 ? heard_.concat(t) : [t];
+          if (Math.random() < 0.3) quip('juke');
+          else tell(t);
+          if (total() % 100 === 0) env.bubble(ME, `Kick number ${total()} for the jukebox!`, true);
+        }
+        body.prepend(note);
+        head();
+        p.c.onpointerdown = kick;
+        p.fit();
+      }
+    };
+    function pity() {
+      if (save.nuts >= TABCOST || bets.length) {
+        tell('Not enough peanuts.');
+        return;
+      }
+      save.nuts = PITY;
+      brag({});
+      const q = env.quote('broke');
+      tell(`${q ? q.text : 'Here.'} (${PITY} peanuts)`, q ? q.name : 'Rachel');
+    }
+
+    /* ---------- the football bets: settled by what the TV tells, even while another game is open ---------- */
+    function place(m, i, pay, what) {
+      const tv = env.tv();
+      if (!tv || bets.some(b => b.id === m.id)) return;
+      tv.sync();
+      if (bets.some(b => b.id === m.id)) return;
+      if (save.nuts < stake) {
+        if (save.nuts < 5) pity();
+        else tell('Not that many peanuts.');
+        SOLO.bets();
+        return;
+      }
+      nuts(-stake);
+      bets.push({ id: m.id, i, pay, what, n: stake, no: tv.no, qn: tv.qn + 1 });
+      sound('blip');
+      tell(`${stake} on ${what}.`);
+      env.bubble(ME, `${stake} peanuts on ${what}!`, true);
+      SOLO.bets();
+    }
+    function settle(b, won) {
+      bets = bets.filter(q => q !== b);
+      const v = Math.round(b.n * b.pay);
+      if (won) {
+        nuts(v);
+        env.bubble(ME, `Called it: ${b.what}! ${v} peanuts!`, true);
+        if (!panel.hidden) sound('cup');
+      }
+      if (view === 'bets' && !panel.hidden) {
+        const q = env.quote(won ? 'bet_win' : 'bet_lose');
+        tell(`${won ? `You win ${v}.` : `No: you lose ${b.n}.`}${q ? ` ${q.name}: “${q.text}”` : ''}`);
+      }
+    }
+    function tvSays(k, o) {
+      for (const b of bets.slice()) {
+        if (k === 'new') {
+          bets = bets.filter(q => q !== b);
+          nuts(b.n);
+        } else if (b.id === 'sack' && k === 'play' && o.o === 1 && o.no > b.no && o.kind !== 'punt') settle(b, o.kind === 'sack');
+        else if (b.id === 'score' && k === 'score' && o.no > b.no) settle(b, b.i === (o.who ? 2 : o.pts === 7 ? 0 : 1));
+        else if (b.id === 'count' && k === 'quarter' && o.qn === b.qn) settle(b, b.i === Math.min(3, o.sacks));
+      }
+      if (view === 'bets' && !panel.hidden && !dead) SOLO.bets();
+    }
+
+    /* ---------- for bar.js ---------- */
+    const undo = env.games
+      ? [
+          env.games.on((f, d) => {
+            heard(f, d).catch(e => console.warn(e));
+          }),
+          env.games.onBrag(() => {})
+        ]
+      : [];
+    const clean = setInterval(() => {
+      // (tables whose host has gone quiet)
+      const now = performance.now(),
+        here = new Set(env.list().map(p => p.id));
+      let n = 0;
+      for (const [id, q] of tables)
+        if (now - q.at > 40000 && !(T && T.id === id)) {
+          tables.delete(id);
+          n++;
+        }
+      if (T && T.host !== ME) {
+        if (here.has(T.host)) gone = 0;
+        else if (!gone) gone = now;
+        else if (now - gone > LOOSE.gone && T.ph !== 'done') {
+          tables.delete(T.id);
+          T = null;
+          n++;
+          if (GAMES.some(g => g.table && g.id === view)) {
+            home();
+          }
+        }
+      }
+      if (n) {
+        env.badge();
+        if (view === 'home') render();
+      }
+    }, 5000);
+    const api = {
+      el: panel,
+      get open() {
+        return !panel.hidden;
+      },
+      settle: tvSays,
+      // what stands on the Games button: my turn first, then a table to sit down at
+      get call() {
+        if (T && T.ph === 'play' && T.ps[T.t] && T.ps[T.t].id === ME && !(T.g === 'liar' && T.s.st !== 'bid')) return 'turn';
+        return [...tables.values()].some(q => q.T.ph === 'open' && !(T && T.id === q.T.id)) ? 'table' : '';
+      },
+      show() {
+        panel.hidden = false;
+        if (!view) home();
+        else if (view === 'home') render();
+        else if (pic) {
+          render();
+          pic.fit();
+        } else if (view === 'bets') SOLO.bets();
+        else render();
+      },
+      hide() {
+        panel.hidden = true;
+      },
+      back() {
+        if (view === 'home') return false;
+        if (T && T.ph === 'done') leave();
+        home();
+        return true;
+      },
+      fit() {
+        if (pic && !panel.hidden) pic.fit();
+      },
+      get playing() {
+        return !panel.hidden && view !== 'home';
+      },
+      chat(l) {
+        gl.replaceChildren(
+          ...l.slice(-8).map(m => {
+            const e = el('p', m.mine ? 'me' : '');
+            e.append(el('b', '', m.name), m.text);
+            return e;
+          })
+        );
+      },
+      // (typing: the keyboard is up, and the game makes way for the chat until it is gone)
+      look(tight, typing) {
+        panel.classList.toggle('tight', tight);
+        panel.classList.toggle('typing', typing);
+      },
+      // (bets still running are handed back)
+      stop() {
+        leave();
+        for (const b of bets) save.nuts += b.n;
+        bets = [];
+        keep();
+        dead = true;
+        cancelAnimationFrame(raf);
+        clearInterval(clean);
+        clearTimeout(bragT);
+        if (env.games && save.rec.nut !== undefined) {
+          save.rec.nut = save.nuts;
+        }
+        for (const f of undo) f();
+      },
+      get state() {
+        return { T, view, save, bets, secret, tables, pend };
+      },
+      go,
+      home,
+      test: a => act(a)
+    };
+    return api;
+  }
+  window.BarGames = { css, make, GAMES, RULES, BOT, bagSim, dartPts, atLeast };
+})();

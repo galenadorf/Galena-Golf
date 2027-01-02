@@ -8,6 +8,7 @@
 //   c/<dev> that device's own last BAR_OWN messages, each signed by itself (kept)
 //   x/<dev> messages taken back, and for an admin the muted players (kept)
 //   e/<dev> moments: cheers, roll:<item>:<1-6>, buy:<item>:<dev, or * for everyone>, and 'hello' from a newcomer, which everyone answers by sending p, c and x again
+//   g/<dev> the bar games (games.js): a table as its host has it, or a move for its host (not kept); b/<dev> that device's own bests at them (kept)
 //   l/<dev> the whole chat as that device has it, for a newcomer, from whoever has been in the bar longest (not kept)
 // barNet(true) only looks who is in there (the Players online list): it says nothing, and hears p/ alone.
 // Every device also keeps the last BAR_KEEP messages itself (localStorage ssg-barlog), so the chat is there again after a server lost it.
@@ -15,9 +16,9 @@ const BAR_T = 'galena/bar1/', BAR_OWN = 50, BAR_KEEP = 100, BAR_TEXT = 200, BAR_
 
 function barNet(watch) {
   const pid = PID.reg.pid, dev = pid + '_' + PID.fp.replace(/[^A-Za-z0-9]/g, '').slice(0, 10), since = Date.now(), te = new TextEncoder(), td = new TextDecoder();
-  const mine = { seat: -1, plate: '' }, peers = new Map(), msgs = new Map(), seen = new Map(), mods = new Map(), moments = new Set(), keys = new Map();
-  const subs = { room: new Set(), event: new Set(), chat: new Set(), status: new Set() };
-  let roster = null, links = [], beat = 0, soon = 0, dead = false, lastSent = 0, xAt = 0;
+  const mine = { seat: -1, plate: '' }, peers = new Map(), msgs = new Map(), seen = new Map(), mods = new Map(), moments = new Set(), keys = new Map(), brags = new Map();
+  const subs = { room: new Set(), event: new Set(), chat: new Set(), status: new Set(), game: new Set(), brag: new Set() };
+  let roster = null, links = [], beat = 0, soon = 0, dead = false, leaving = null, lastSent = 0, xAt = 0;
   const tell = (k, ...a) => { for (const f of [...subs[k]]) try { f(...a); } catch (e) { console.warn(e); } };
   const on = k => f => { subs[k].add(f); return () => subs[k].delete(f); };
   const player = id => (roster || []).find(p => p && p.id === id), isMod = id => !!(player(id) || {}).admin;
@@ -58,7 +59,7 @@ function barNet(watch) {
   let said = ''; const tellStatus = () => { const s = status(); if (s !== said) { said = s; tell('status', s); } };
   async function here() { if (watch) return; const e = await sign({ t: 'p', dev, at: Date.now(), since, seat: mine.seat, plate: mine.plate }); if (!dead) send('p', e, true); }
   function ownLog() { return [...msgs.values()].filter(q => q.dev === dev && !gone(q)).sort((a, b) => a.at - b.at).slice(-BAR_OWN).map(q => q.env); }
-  function all() { here(); const l = ownLog(); if (l.length) send('c', l, true); const x = mods.get(dev); if (x) send('x', x.env, true); }
+  function all() { here(); const l = ownLog(); if (l.length) send('c', l, true); const x = mods.get(dev); if (x) send('x', x.env, true); const b = brags.get(dev); if (b) send('b', b.env, true); }
   // (40 messages a piece: a server may refuse a big one)
   function hand() {
     if ([...peers.values()].some(p => p.since < since)) return;
@@ -76,6 +77,7 @@ function barNet(watch) {
     roster = r.filter(p => p && typeof p.id === 'string' && Array.isArray(p.keys)); seen.clear(); if (watch) { connect(); return; }
     const saved = lsGet('ssg-barlog', []), taken = lsGet('ssg-barmods', []);   // (what was taken back, and the muted: kept like the chat itself)
     for (const env of Array.isArray(taken) ? taken.slice(-40) : []) { const o = await read(env); if (o && o.t === 'x' && typeof o.dev === 'string') takeMods(o.dev, env, o); }
+    for (const env of lsGet('ssg-barbest', []) || []) { const o = await read(env); if (o && o.t === 'b' && typeof o.dev === 'string') takeBrag(o.dev, env, o); }
     await takeLog(Array.isArray(saved) ? saved.slice(-BAR_KEEP) : []);
     connect();
   }
@@ -123,7 +125,14 @@ function barNet(watch) {
       if (from === dev || !nearNow(o.at) || moments.has(o.id)) return;
       if (moments.size > 400) moments.clear(); moments.add(o.id);
       if (o.type === 'hello') { clearTimeout(soon); soon = setTimeout(() => { if (!dead) { all(); hand(); } }, 200 + Math.random() * 800); } else tell('event', { from, type: String(o.type).slice(0, 60) });
-    } else if (kind === 'x' && o.t === 'x') takeMods(from, d, o);
+    } else if (kind === 'g' && o.t === 'g') {
+      if (from !== dev && nearNow(o.at) && !moments.has(o.id) && o.d && typeof o.d === 'object') { moments.add(o.id); tell('game', from, o.d); }
+    } else if (kind === 'b' && o.t === 'b') takeBrag(from, d, o); else if (kind === 'x' && o.t === 'x') takeMods(from, d, o);
+  }
+  // the bests of everybody ever heard of, each signed by its own device; the newest of each is kept here too
+  function takeBrag(from, env, o) {
+    const was = brags.get(from); if ((was && was.at >= o.at) || !o.r || typeof o.r !== 'object' || o.at > Date.now() + 120000) return;
+    brags.set(from, { pid: o.pid, at: o.at, r: o.r, env }); lsSet('ssg-barbest', [...brags.values()].sort((a, b) => b.at - a.at).slice(0, 40).map(q => q.env)); tell('brag');
   }
   async function takeLog(list) {
     let n = 0;
@@ -156,12 +165,21 @@ function barNet(watch) {
   start();
 
   return {
-    stop() { if (dead) return; drop(); dead = true; clearTimeout(soon); document.removeEventListener('visibilitychange', vis); for (const s of Object.values(subs)) s.clear(); },
+    // (a last word to a game's table, still being signed, goes first)
+    stop() { if (dead) return; dead = true; if (leaving) Promise.race([leaving, new Promise(z => setTimeout(z, 400))]).then(drop,
+        drop); else drop(); clearTimeout(soon); document.removeEventListener('visibilitychange', vis); for (const s of Object.values(subs)) s.clear(); },
     room: {
       me: dev,
       list: () => [...(watch ? [] : [{ id: dev, pid, name: PID.reg.name, seat: mine.seat, plate: mine.plate, since }]), ...peers.values()],
       subscribe: on('room'), onEvent: on('event'), send: moment,
       update(o) { if (o.seat === mine.seat && o.plate === mine.plate) return; Object.assign(mine, { seat: o.seat | 0, plate: o.plate || '' }); here(); }
+    },
+    games: {
+      send(d) { const id = Math.random().toString(36).slice(2, 12), q = leaving = sign({ t: 'g', dev, at: Date.now(), id, d })
+        .then(e => { send('g', e); if (leaving === q) leaving = null; }); return q; },
+      on: on('game'),
+      async brag(r) { const o = { t: 'b', dev, at: Date.now(), r }, env = await sign(o); takeBrag(dev, env, Object.assign({ pid }, o)); send('b', env, true); },
+      brags: () => [...brags.values()].filter(q => player(q.pid)).map(q => ({ pid: q.pid, name: cleanName(player(q.pid).name) || 'Player', r: q.r })), onBrag: on('brag')
     },
     chat: {
       status, onStatus: on('status'), subscribe: on('chat'), get canModerate() { return isMod(pid); }, get muted() { return mute(); },

@@ -1,6 +1,7 @@
 // tv.js: what is on the bar's television: an 8-bit football game, Chicago against Green Bay, and Chicago is always ahead. window.BarTV.make(ctx, rnd)
 // gives { tick(seconds), draw(), score }: a picture of TW x TH pixels painted on ctx. All of it is drawn here (no picture files, no team logos), it knows
-// nothing of the bar or the golf game, and bar.js decides when it runs. The score rules are in `next` and `settle`: Green Bay never gets a score that
+// nothing of the bar or the golf game, and bar.js decides when it runs. BarTV.live(ctx, hear) is the same game on every phone: a new one each SLOT, its dice
+// thrown from the clock, played in steps of a tenth of a second up to now; hear(kind, what) tells what happened (for the bets, games.js). The score rules are in `next` and `settle`: Green Bay never gets a score that
 // would draw it level, and a new game is joined with Chicago a touchdown up.
 (function () {
   'use strict';
@@ -28,7 +29,7 @@
   });
   const QTR = ['1ST', '2ND', '3RD', '4TH'];
 
-  function make(ctx, rnd = Math.random) {
+  function make(ctx, rnd = Math.random, hear = () => {}) {
     const box = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
     function text(s, x, y, c, k = 1) {   // x: the left end, or null for the middle of the screen
       x = x === null ? Math.round((TW - (s.length * 6 - 1) * k) / 2) : x; ctx.fillStyle = c;
@@ -43,7 +44,7 @@
     /* ---------- the game ---------- */
     // at: the line of scrimmage in yards from Chicago's goal line; Chicago goes right
     const g = { sc: [0, 0], q: 0, clock: 300, t: 0, at: 30, down: 1, to: 10 };
-    let now = null, t = 0;
+    let now = null, t = 0, no = 0, qn = 0, sacks = 0;   // (no: plays and kicks so far; qn: quarters; sacks: Green Bay's quarterback's, this quarter)
     const own = (t_, y) => (t_ ? 100 - y : y), lead = () => g.sc[0] - g.sc[1];   // (own: yards from the team's own goal line)
     function fresh(q, a, b) { Object.assign(g, { sc: [a, b], q, clock: 300, t: rnd() < .6 ? 0 : 1, down: 1, to: 10 }); g.at = own(g.t, 25 + (rnd() * 30 | 0)); }
     function turn(at) { g.t = 1 - g.t; g.at = Math.max(5, Math.min(95, at)); g.down = 1; g.to = 10; }
@@ -52,12 +53,13 @@
     // what comes next: a play, chosen with its result
     function next() {
       if (g.clock <= 0) {
+        hear('quarter', { qn: qn++, sacks }); sacks = 0;
         if (g.q === 3) return card('final', 6);
         g.q++; g.clock = 300; return card('board', 3);
       }
       const o = g.t, up = own(o, g.at), left = 100 - up;
       if (g.down === 4) {
-        if (left <= 35 && (o === 0 || lead() > 3)) return card('kick', 3.4, { good: o === 0 || rnd() < .6 });
+        if (left <= 35 && (o === 0 || lead() > 3)) return card('kick', 3.4, { no: ++no, good: o === 0 || rnd() < .6 });
         if (left > 45) return play('punt', 0);
       }
       // (Green Bay's quarterback spends much of the day on his back: about six sacks a game; Chicago's hardly ever)
@@ -72,10 +74,11 @@
     // once a play is over: the down, the ball, the score; and what is shown before the next one
     function settle(p) {
       const o = g.t, d = TEAMS[o].d; g.clock = Math.max(0, g.clock - Math.round(rand(14, 32)));
+      if (o && p.kind === 'sack') sacks++; hear('play', { no: p.no, o, kind: p.kind });
       if (p.kind === 'punt') { turn(g.at + d * p.len); return null; }
       if (p.kind === 'int') { turn(p.spot); return null; }
       g.at += d * p.gain;
-      if (own(o, g.at) >= 100) { g.sc[o] += 7; g.at = own(1 - o, 25); g.t = 1 - o; g.down = 1; g.to = 10; return card('td', 3.2, { who: o }); }
+      if (own(o, g.at) >= 100) { g.sc[o] += 7; hear('score', { no: p.no, who: o, pts: 7 }); g.at = own(1 - o, 25); g.t = 1 - o; g.down = 1; g.to = 10; return card('td', 3.2, { who: o }); }
       g.to -= p.gain;
       if (g.to <= 0) { g.down = 1; g.to = Math.min(10, 100 - own(o, g.at)); } else if (++g.down > 4) turn(g.at);
       return null;
@@ -90,7 +93,7 @@
       for (const y of [-13, -5, 5, 13]) add(1 - o, 'rush', 5, y);
       for (const y of [-15, 1, 16]) add(1 - o, 'chase', 15, y);
       add(1 - o, 'corner', 9, -24); add(1 - o, 'corner', 9, 26); add(1 - o, 'chase', 34, -10); add(1 - o, 'chase', 34, 12);
-      const p = { kind, gain, o, d, L, men, qb: men[8], back: men[9], set: 1.3, phase: 'set', at: 0, cam: L + d * 12, over: 0, msg: '' };
+      const p = { no: ++no, kind, gain, o, d, L, men, qb: men[8], back: men[9], set: 1.3, phase: 'set', at: 0, cam: L + d * 12, over: 0, msg: '' };
       p.ball = { x: L - d, y: MID - 2, z: 0 }; p.goal = L + d * gain * YD; p.wave = rand(0, 6); p.len = 0;
       const far = gain * YD;
       if (kind === 'pass' || kind === 'miss' || kind === 'int') {
@@ -236,11 +239,25 @@
       t += dt;
       if (now.men) { move(now, dt); if (now.over ? now.at < now.over : now.at < 14) return; now = settle(now) || next(); t = 0; return; }
       if (t < now.end) return;
-      if (now.kind === 'kick') { const at = g.at; if (now.good) { g.sc[g.t] += 3; turn(own(1 - g.t, 25)); } else turn(at); g.clock = Math.max(0, g.clock - 20); } else if (now.kind === 'final') fresh(0, 7, 0);
+      if (now.kind === 'kick') { const at = g.at; if (now.good) { g.sc[g.t] += 3; hear('score', { no: now.no, who: g.t, pts: 3 }); turn(own(1 - g.t, 25)); } else turn(at);
+        g.clock = Math.max(0, g.clock - 20); } else if (now.kind === 'final') fresh(0, 7, 0);
       now = next(); t = 0;
     }
     { const b = pick([0, 3, 7, 10]); fresh(rnd() * 4 | 0, b + pick([7, 10, 14, 17]), b); } now = next();
-    return { tick, draw, board: () => board(`${QTR[g.q]} QUARTER`), get score() { return g.sc.slice(); }, get now() { return now; }, game: g };
+    return { tick, draw, board: () => board(`${QTR[g.q]} QUARTER`), get score() { return g.sc.slice(); }, get now() { return now; }, get no() { return no; }, get qn() { return qn; }, get sacks() { return sacks; }, game: g };
   }
-  window.BarTV = { TW, TH, make };
+  // the same dice on every phone (mulberry32)
+  const SLOT = 1200000, STEP = 100, dice = s => () => { s = s + 0x6D2B79F5 | 0; let x = Math.imul(s ^ s >>> 15, 1 | s); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; };
+  function live(ctx, hear = () => {}, clock = Date.now) {
+    let slot = -1, n = 0, v = null, quiet = false; const say = (k, o) => { if (!quiet) hear(k, o); };
+    function sync() {
+      const at = clock(), s = Math.floor(at / SLOT), to = Math.floor((at - s * SLOT) / STEP);
+      if (s !== slot) { const was = slot; slot = s; n = 0; v = make(ctx, dice(s * 7919 | 0), say); if (was >= 0) hear('new', {}); quiet = true; }   // (what came before I looked is nobody's bet)
+      for (; n < to; n++) v.tick(STEP / 1000); quiet = false;
+    }
+    sync();
+    return { sync, draw: () => v.draw(), board: () => v.board(), get score() { return v.score; }, get now() { return v.now; },
+      get no() { return v.no; }, get qn() { return v.qn; }, get sacks() { return v.sacks; }, get game() { return v.game; } };
+  }
+  window.BarTV = { TW, TH, make, live };
 }());

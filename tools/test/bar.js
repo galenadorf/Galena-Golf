@@ -34,7 +34,7 @@ const { open } = require('./browser'), path = require('path');
   const tv = await q(async () => {
     const c = $('bar').shadowRoot.querySelectorAll('canvas')[1], pic = () => c.toDataURL(), z = ms => new Promise(r => setTimeout(r, ms)), v = BAR.h.tv(), still = async () => { const a = pic(); for (let i = 0; i < 9; i++) { await z(130); if (a !== pic()) return false; } return true; };
     const runs = !await still(); BAR.h.pause(); const stops = await still(); BAR.h.resume(); const again = !await still(); let ahead = true, n = 0;
-    for (let i = 0; i < 36000; i++) { const s = v.score; if (s[0] <= s[1]) ahead = false; const k = v.now; v.tick(.1); if (v.now !== k) n++; } v.draw(); return [runs, stops, again, ahead, n > 300];
+    const w = BarTV.make(document.createElement('canvas').getContext('2d')); for (let i = 0; i < 36000; i++) { const s = w.score; if (s[0] <= s[1]) ahead = false; const k = w.now; w.tick(.1); if (w.now !== k) n++; } if (v.score[0] <= v.score[1]) ahead = false; return [runs, stops, again, ahead, n > 300];
   });
   check('the game on TV: runs, stops, runs again, Chicago ahead', tv.every(Boolean), tv);
   await p.touchscreen.tap(195, 143); await p.waitForTimeout(300); await shot('tv');
@@ -67,5 +67,9 @@ const { open } = require('./browser'), path = require('path');
     h.unmount(); el.remove(); return [res, off];
   });
   check('Rachel alone to 3, Debra from 4', JSON.stringify(staff) === JSON.stringify([[[1, false, false, true], [3, false, false, true], [4, true, true, true], [7, 'behind friends', true, true], [3, false, false, true]], true]), staff);
+  // the games in the real game: every one opens, its sounds play, and the peanuts are kept on the phone
+  const played = await p.evaluate(async () => { const z = ms => new Promise(r => setTimeout(r, ms)); document.getElementById('bar') && barClose(); await z(200); $('title').classList.add('on'); await barOpen(); await z(900); if (!BAR.h) return 'no bar'; const g = BAR.h.games(), sh = $('bar').shadowRoot; [...sh.querySelectorAll('.row button')].find(q => /Games/.test(q.textContent)).click();
+    for (const q of BarGames.GAMES) { g.home(); g.go(q.id); await z(120); if (sh.querySelector('.play').hidden) return q.id; } for (const n of Object.keys(BAR_SND)) BAR_SND[n](); g.go('juke'); sh.querySelector('.play .gb canvas').onpointerdown({}); await z(200); const k = lsGet('ssg-bargames', {}); barClose(); return [k.rec.jk, k.nuts, !!$('bar')]; });
+  check('the games open in the real game, with sound, and are remembered', JSON.stringify(played) === '[1,50,false]', played);
   check('page errors', !errors.length, errors.slice(0, 5)); await browser.close(); process.exit(bad ? 1 : 0);
 })();
