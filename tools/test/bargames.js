@@ -1,5 +1,5 @@
 // bargames.js [outdir]: the bar's games between phones (bar/games.js over bar/net.js): four light phones on two pretend servers that lose one message in five. A
-// table of liar's dice, bags and darts opened, joined, watched and played to the end; hidden dice never sent before the call; somebody walks out; the host goes;
+// table of liar's dice, bags, darts and ponies opened, joined, watched and played to the end; hidden dice never sent before the call; somebody walks out; the host goes;
 // peanuts, bests and words reach the others.
 const { chromium } = require('playwright'), path = require('path'), { links, net, wire, STUB } = require('./barnet.js');
 const BASE = 'http://localhost:8765/', out = process.argv[2], wait = ms => new Promise(z => setTimeout(z, ms)); let roster = [], bad = 0;
@@ -29,13 +29,15 @@ const check = (w, ok, x) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', 
   await on(0, () => { press('‹'); g.go('darts'); }); check('the host clears the table: the others are told', await until(1, () => !g.state.T && g.state.view === 'home'));
 
   // darts and bags to the end, both by the bartenders' own aim
-  for (const game of ['darts', 'bags']) {
-    if (game === 'bags') await on(0, () => { press('Done'); g.home(); g.go('bags'); }); await until(1, () => !!sh.querySelector('.join') && /sit down/.test(sh.querySelector('.join').textContent)); await on(1, () => sh.querySelector('.join').click()); await until(0, () => g.state.T.ps.length === 2); await on(0, () => press('Start'));
+  for (const game of ['darts', 'pony', 'bags']) {
+    if (game !== 'darts') await on(0, x => { press('Done'); g.home(); g.go(x); }, game); await until(1, () => !!sh.querySelector('.join') && /sit down/.test(sh.querySelector('.join').textContent)); await on(1, () => sh.querySelector('.join').click()); await until(0, () => g.state.T.ps.length === 2); await on(0, () => press('Start'));
     const step = () => { const T = g.state.T, me = T && T.ps.findIndex(p => p.id === BAR.net.room.me); return [T && T.ph, T && T.t === me && !T.s.end]; }; let done = false; const t0 = Date.now();
     // (their fingers are barplay.js's business: here the table's own way in, short games)
-    await on(0, x => { const T = g.state.T; if (x === 'darts') T.s.p = [60, 60]; else T.s.p = [15, 15]; }, game);
+    await on(0, x => { const T = g.state.T; if (x === 'darts') T.s.p = [60, 60]; else if (x === 'bags') T.s.p = [15, 15]; else T.s.p = BarGames.PEGS.map(v => v - 2); }, game);
+    const had = await Promise.all([0, 1].map(i => on(i, () => g.state.save.nuts - (g.state.T.s.net || [0, 0])[g.state.T.ps.findIndex(p => p.id === BAR.net.room.me)])));
     while (Date.now() - t0 < 50000 && !done) { for (const i of [0, 1]) { const [ph, turn] = await on(i, step); if (ph === 'done') done = true; else if (turn) await on(i, () => { const { T, pend } = g.state; if (!pend) g.test(BarGames.BOT[T.g]({ ...T, ps: T.ps.map(() => ({ bot: 'debra' })) }, T.t, [])); }); } await wait(120); }
-    check(game + ' played to the end between two phones, the same winner on both', done && await until(1, () => g.state.T.ph === 'done') && await on(0, () => g.state.T.w) === await on(1, () => g.state.T.w), await on(1, () => [g.state.T.w, g.state.T.s.p, sh.querySelector('.gq').textContent])); await wait(1600); await shot(1, game); if (game === 'darts') await on(1, () => { press('Done'); g.home(); });
+    check(game + ' played to the end between two phones, the same winner on both', done && await until(1, () => g.state.T.ph === 'done') && await on(0, () => g.state.T.w) === await on(1, () => g.state.T.w), await on(1, () => [g.state.T.w, g.state.T.s.p, sh.querySelector('.gq').textContent])); if (game === 'pony') { const paid = await Promise.all([0, 1].map(i => on(i, () => [g.state.save.nuts, g.state.T.s.net]))); check('ponies: what one paid the other won, and both pockets agree', paid[0][1].join() === paid[1][1].join() && paid[0][1][0] + paid[0][1][1] === 0 && paid.every((q, i) => (q[0] - had[i] - q[1][i]) % 20 === 0), [had, paid]); }
+    await wait(1600); await shot(1, game); if (game !== 'bags') await on(1, () => { press('Done'); g.home(); });
   }
   const loser = await on(0, () => (g.state.T.w === 0 ? 1 : 0)); check('the loser can buy the winner a beer', await on(loser, () => press('Buy ')) && await until(1 - loser, () => BAR.net.room.list().find(p => p.id === BAR.net.room.me).plate === 'beer'));
   // chat from inside a game

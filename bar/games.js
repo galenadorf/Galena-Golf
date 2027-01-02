@@ -1,10 +1,12 @@
 // games.js: the bar's games. window.BarGames = { css, make(env) }; bar.js mounts the panel in its own shadow root and is reached only through env. They are for
 // fun: nothing here touches a round, the golf records or the lifetime counts.
 //
-// TABLE GAMES (liar's dice, bags, darts) are played at a table: one plain object, kept by the phone that opened it (its host) and sent whole after every move, so
+// TABLE GAMES (liar's dice, bags, darts, Pegs and Ponies) are played at a table: one plain object, kept by the phone that opened it (its host) and sent whole after every move, so
 // a lost message costs nothing. The others send the host their moves and repeat them until the table shows them. T = { id, g: game, host, n: version, k: move
 // number, ph: open | play | done, ps: [{ id, name, bot }], t: whose turn, w: winner, s: the game's own }. The bartenders play on the host's phone.
 // Liar's dice stay secret though anyone can read the message servers: each phone throws its own, sends only their mark (a hash), and shows them when called.
+// Pegs and Ponies: the host's phone throws everybody's dice, so nobody can help theirs along. The peanuts are each phone's own: the table only says what everyone
+// has paid or won in this race (s.net), and each phone settles the difference with its player's pocket (purse).
 // THE REST are solo; each phone signs its own bests and everyone keeps everyone's (net.js, b/). Peanuts are the bar's money, worth nothing.
 // Nothing is drawn while nothing moves: each game's picture runs frames only during a throw.
 (function () {
@@ -21,6 +23,14 @@
     },
     { id: 'bags', name: 'Bags', table: true, min: 2, max: 2, how: 'Flick a bag up the board. On the board 1, in the hole 3. First to 21.' },
     { id: 'darts', name: 'Darts', table: true, min: 2, max: 4, how: 'Hold below the board to aim, let go to throw. Get from 301 to exactly nothing. Too many, and the turn is a bust.' },
+    {
+      id: 'pony',
+      name: 'Ponies',
+      table: true,
+      min: 2,
+      max: 6,
+      how: 'Pegs and Ponies. Your cards are your shares in the ponies. Two dice say who moves. First pony home pays its cards the pot.'
+    },
     { id: 'pin', name: 'Closest', how: 'Stop the line, then stop the spot. The wind moves the ball as far as its arrow. One swing a day counts.' },
     { id: 'putt', name: 'Glass putt', how: 'Flick the ball into the glass. The floor is never level: aim against the arrows.' },
     { id: 'flip', name: 'Coasters', how: 'Tap to flip them, tap again to catch them as they come down. One more every time.' },
@@ -50,6 +60,14 @@
       'Three darts a turn. Start at 301 and get down to exactly nothing.',
       'The thin outer ring counts double, the thin inner ring triple. Green round the middle is 25, red is 50.',
       'Go below nothing and the turn is a bust: you are back where it started.'
+    ],
+    pony: [
+      'Eleven ponies, 2 to 12. All 44 cards are dealt, four for each pony. Yours are the gold ones by its number.',
+      'First, four ponies are scratched by the dice. Each of their cards costs its holder 1 peanut for the first pony, then 2, 3 and 4.',
+      'Then the race: take turns rolling two dice, and that pony moves up a peg. Everybody’s roll moves everybody’s ponies.',
+      'Roll a scratched pony and you pay its price into the pot.',
+      'The numbers that come up most have the most pegs to go: 4 for the 2 and the 12, 15 for the 7.',
+      'First pony home wins, and its four cards split the pot. Out of peanuts? Rachel finds you some more.'
     ],
     pin: [
       'Tap to start. A line sweeps across: tap to stop it. A spot runs along the line: tap to stop that too.',
@@ -135,6 +153,12 @@
     'Three clicks and a smell.',
     'For a moment it was beautiful. Nobody else heard it.'
   ];
+  // Pegs and Ponies, 2 to 12: how many pegs to the finish (evened out over 40,000 races: each wins 7-13 of a hundred), their coats and names
+  const PEGS = [4, 6, 9, 11, 13, 15, 13, 11, 9, 6, 4],
+    COATS = ['#f4f0e6', '#e0483c', '#f09a2c', '#f6d84a', '#58b848', '#a8683a', '#38b0b0', '#4878d8', '#9858c0', '#f088b0', '#8c9298'],
+    PONIES = [
+      'Snake Eyes', 'Three Putt', 'Fore', 'Lost Ball', 'Sandbagger', 'Lucky Bounce', 'Snowman', 'Back Nine', 'Big Mulligan', 'Cart Path', 'Shank You'
+    ];
   const NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 
   const css = `
@@ -165,6 +189,8 @@
     .mine{display:flex;align-items:center;justify-content:center;gap:5px;flex:none;min-height:44px}.bid{display:flex;align-items:center;justify-content:center;gap:8px;font:600 19px Oswald,sans-serif;flex:none;min-height:30px}
     .pts{display:flex;gap:7px;flex:none}.pts div{flex:1;text-align:center;padding:4px 2px;font:600 14px/1.2 Oswald,sans-serif;background:#14100e;border:2px solid #14100e}.pts div.now{border-color:#f2b632}
     .pts strong{display:block;font-size:21px}
+    .rail{display:flex;align-items:center;justify-content:center;gap:6px;flex:none;height:30px;font:600 17px Oswald,sans-serif}.rail b{color:#f2b632;font-weight:600}.rail span{margin:0 auto 0 2px}
+    .rail em{margin:0 2px 0 auto;font-style:normal;color:#cdb48c;font-size:15px}.pts.many{gap:3px}.pts.many div{padding:3px 0;font-size:12px;letter-spacing:-.01em;overflow:hidden;white-space:nowrap}.pts.many strong{font-size:17px}
     .wall{font-size:14px;line-height:1.35;color:#cdb48c;flex:none}.wall b{color:#f2b632;font-weight:600}
     .mk{flex:none}.mk p{font-size:14px;margin:0 0 4px;color:#cdb48c}.mk div{display:flex;gap:6px}.mk button{flex:1;min-height:46px;padding:2px;font-size:14px;letter-spacing:0;text-transform:none;line-height:1.15}
     .mk small{display:block;font:500 12px Barlow,sans-serif;opacity:.85}
@@ -352,6 +378,36 @@
     return o;
   }
 
+  // a pony facing right, 16 x 12 with its outline; x, y: its top left
+  const PONY = [
+    '..........b....',
+    '.........mbb...',
+    '........mbbebb.',
+    '........mbbbbbb',
+    '.......mbbb..b.',
+    '.mbbbbbbbbb....',
+    'm.bbbbbbbbb....',
+    'm.bbb...bbb....',
+    '..b.b...b.b....',
+    '..h.h...h.h....'
+  ];
+  const pony = (c, x, y, coat, up) => {
+    for (const edge of [true, false])
+      PONY.forEach((l, j) => {
+        for (let i = 0; i < l.length; i++) {
+          const q = l[i];
+          if (q === '.') continue;
+          // (in the air its legs reach out)
+          const X = x + 1 + i + (up && j > 7 ? (i < 6 ? -1 : 1) : 0),
+            Y = y + 1 + j;
+          if (edge) {
+            box(c, X - 1, Y, 3, 1, '#14100e');
+            box(c, X, Y - 1, 1, 3, '#14100e');
+          } else box(c, X, Y, 1, 1, q === 'b' ? coat : '#14100e');
+        }
+      });
+  };
+
   // the tiles' pictures, 24 x 20
   const TILE = {
     liar: c => {
@@ -383,6 +439,11 @@
       disc(c, 11, 10, 1, 1, '#d83018');
       box(c, 12, 8, 9, 1, '#b8b8b8');
       box(c, 19, 6, 4, 4, '#f2b632');
+    },
+    pony: c => {
+      box(c, 1, 12, 22, 7, '#c98d4a');
+      for (let i = 0; i < 5; i++) box(c, 3 + i * 4, 15, 2, 2, '#4a2c1b');
+      pony(c, 4, 1, '#a8683a');
     },
     pin: c => {
       box(c, 1, 1, 22, 9, '#58a8d8');
@@ -684,6 +745,81 @@
           T.t = this.next(T, i);
         }
       }
+    },
+    // s: st: scratch | race; h: everyone's cards, [per pony]; x: the scratched ponies in order; p: the pegs climbed; net: paid and won; go: which race this is;
+    // f: the last roll, [who, die, die, what it did: scratch | pay | move | win, peanuts]
+    pony: {
+      start(T) {
+        const n = T.ps.length,
+          deck = Array.from({ length: 44 }, (v, i) => i >> 2);
+        for (let i = 43; i > 0; i--) {
+          const j = (Math.random() * (i + 1)) | 0;
+          [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+        T.t = (Math.random() * n) | 0;
+        T.k++;
+        T.s = { st: 'scratch', go: T.k, h: T.ps.map(() => Array(11).fill(0)), x: [], p: Array(11).fill(0), pot: 0, net: Array(n).fill(0), f: null, out: Array(n).fill(false) };
+        deck.forEach((q, i) => T.s.h[i % n][q]++);
+      },
+      act(T, i, a) {
+        const s = T.s;
+        if (i !== T.t || !a.roll || T.ph !== 'play') return false;
+        const d = () => 1 + ((Math.random() * 6) | 0),
+          pay = (j, v) => {
+            s.net[j] -= v;
+            s.pot += v;
+          };
+        let b = d(),
+          c = d();
+        // (at the scratching a pony that is out already does not count: roll again)
+        while (s.st === 'scratch' && s.x.includes(b + c - 2)) {
+          b = d();
+          c = d();
+        }
+        const q = b + c - 2,
+          k = s.x.indexOf(q);
+        T.k++;
+        delete T.left;
+        if (s.st === 'scratch') {
+          s.x.push(q);
+          s.h.forEach((h, j) => {
+            if (!s.out[j]) pay(j, h[q] * s.x.length);
+          });
+          s.f = [i, b, c, 'scratch', s.x.length];
+          if (s.x.length === 4) s.st = 'race';
+        } else if (k >= 0) {
+          pay(i, k + 1);
+          s.f = [i, b, c, 'pay', k + 1];
+        } else if (++s.p[q] < PEGS[q]) s.f = [i, b, c, 'move', 0];
+        else {
+          s.f = [i, b, c, 'win', s.pot];
+          this.home(T, s.h.map((h, j) => (s.out[j] ? 0 : h[q])));
+          return true;
+        }
+        T.t = RULES.darts.next(T, i);
+        return true;
+      },
+      // the pot, by the cards held: whole peanuts, the odd ones to whoever holds most
+      home(T, cards) {
+        const s = T.s;
+        if (!cards.some(Boolean)) cards = s.out.map(o => (o ? 0 : 1));   // (its cards left with somebody: all who stayed share)
+        const n = cards.reduce((a, b) => a + b, 0),
+          won = cards.map(v => Math.floor((s.pot * v) / n)),
+          top = cards.indexOf(Math.max(...cards));
+        won[top] += s.pot - won.reduce((a, b) => a + b, 0);
+        s.won = won;
+        s.net = s.net.map((v, i) => v + won[i]);
+        T.ph = 'done';
+        T.w = top;
+      },
+      out(T, i) {
+        const s = T.s,
+          l = (s.out[i] = true) && s.out.map((o, j) => (o ? -1 : j)).filter(j => j >= 0);
+        T.k++;
+        s.f = null;
+        if (l.length < 2) this.home(T, s.out.map(o => (o ? 0 : 1)));
+        else if (T.t === i) T.t = RULES.darts.next(T, i);
+      }
     }
   };
   // how a bartender plays: Rachel trusts everybody, Debra nobody
@@ -698,6 +834,7 @@
     return s;
   };
   const BOT = {
+    pony: () => ({ roll: 1 }),
     liar(T, i, own) {
       const s = T.s,
         n = (standing(T).length - 1) * 5,
@@ -861,12 +998,35 @@
         if (!dead && env.games) env.games.brag(save.rec);
       }, 2500);
     }
+    // what the race has cost or won me so far goes through my pocket once, however often the table is sent. Short of it, Rachel finds some
+    let purse = { k: '', n: 0 };
+    function pocket() {
+      const i = mine();
+      if (!T || T.g !== 'pony' || i < 0 || T.ph === 'open' || !Array.isArray(T.s.net)) return 0;
+      const k = T.id + T.s.go;
+      if (purse.k !== k) purse = { k, n: 0 };
+      const d = clamp(int(T.s.net[i]), -500, 500) - purse.n;
+      if (!d) return 0;
+      purse.n += d;
+      let lent = 0;
+      while (save.nuts + d + lent < 0) lent += PITY;
+      nuts(lent + d);
+      return lent;
+    }
+    // a race that will never finish because its host is gone: everybody's peanuts back
+    function refund(t) {
+      if (t.g !== 'pony' || t.ph !== 'play' || purse.k !== t.id + t.s.go) return;
+      nuts(-purse.n);
+      purse = { k: '', n: 0 };
+    }
     function nuts(n) {
       save.nuts = Math.max(0, save.nuts + n);
       brag({});
     }
     // what somebody says: a line of a bartender's, or plain words
+    let hush = false;   // (a table that goes on while another game is on the panel keeps its words to itself)
     function tell(text, who) {
+      if (hush) return;
       say.replaceChildren(...(who ? [el('b', '', who + ': ')] : []), document.createTextNode(text));
     }
     function quip(when, npc) {
@@ -1034,7 +1194,7 @@
       hostRun();
       if (!friends().length) {
         T.ps.push({ id: 'rachel', name: 'Rachel', bot: 'rachel' });
-        if (g === 'liar') T.ps.push({ id: 'debra', name: 'Debra', bot: 'debra' });
+        if (g === 'liar' || g === 'pony') T.ps.push({ id: 'debra', name: 'Debra', bot: 'debra' });
         start();
         return;
       }
@@ -1109,6 +1269,7 @@
         if (t && t.T.host === from) {
           tables.delete(d.x);
           if (T && T.id === d.x) {
+            refund(T);
             T = null;
             home();
             tell('The table was cleared.');
@@ -1238,13 +1399,18 @@
         return;
       }
       const p = T.ps[T.t];
+      // (a roll is only luck: for somebody who is looking elsewhere the host's phone throws it, so the race goes on)
+      if (p && !p.bot && T.g === 'pony')
+        later(15000, () => {
+          if (RULES.pony.act(T, T.t, { roll: 1 })) commit();
+        });
       if (!p || !p.bot) return;
       botT = setTimeout(
         () => {
           if (dead || !T || T.id !== id || T.k !== k) return;
           if (RULES[T.g].act(T, T.t, BOT[T.g](T, T.t, botDice[T.t] || []))) commit();
         },
-        T.g === 'liar' ? rnd(1900, 3800) : T.g === 'bags' ? rnd(2100, 2900) : rnd(1100, 1700)
+        T.g === 'liar' ? rnd(1900, 3800) : T.g === 'bags' ? rnd(2100, 2900) : T.g === 'pony' ? (T.s.st === 'scratch' ? 2300 : rnd(1300, 1600)) : rnd(1100, 1700)
       );
     }
     const late = f => {
@@ -1259,7 +1425,8 @@
       if (pend && pend.done()) pend = null;
       const s = T.s,
         i = mine(),
-        id = T.id;
+        id = T.id,
+        loan = pocket();
       if (T.g === 'liar' && T.ph === 'play' && i >= 0 && alive(T, i)) {
         if (s.st === 'roll' && (!secret || secret.id !== id || secret.r !== s.r)) {
           const q = (secret = { id, r: s.r, d: roll5(), z: uid() + uid() }),
@@ -1279,6 +1446,10 @@
       }
       if (T && T.id === id) {
         remark();
+        if (loan && view === 'pony') {
+          const q = env.quote('broke', 'rachel');
+          tell(`${q ? q.text : 'Here.'} (${loan} peanuts)`, 'Rachel');
+        }
         render();
         env.badge();
       }
@@ -1286,12 +1457,21 @@
     // what the table says about what just happened (each phone for itself)
     let told = '';
     function remark() {
+      hush = !!view && view !== T.g;
+      comment();
+      hush = false;
+    }
+    function comment() {
       const s = T.s,
         key = T.id + T.k + T.ph;
       if (told === key) return;
       told = key;
       const bot = i => T.ps[i] && T.ps[i].bot,
         me = mine();
+      if (T.g === 'pony' && T.ph !== 'open') {
+        ponySays(me, bot);
+        return;
+      }
       if (T.ph === 'done') {
         const won = T.w === me,
           b = T.ps.find(p => p.bot),
@@ -1352,6 +1532,62 @@
       } else tell(`${name(T.t)} ${T.t === me ? 'throw' : 'throws'} first.`);
     }
 
+    function ponySays(me, bot) {
+      const s = T.s,
+        left = T.left ? `${T.left} left. ` : '',
+        rolls = i => `${name(i)} ${i === me ? 'roll' : 'rolls'}`,
+        next = T.ph === 'play' && T.t === me ? ' Your roll.' : '';
+      if (T.ph === 'done') {
+        const q = s.f && s.f[3] === 'win' ? s.f[1] + s.f[2] : 0,
+          l = s.won.map((v, i) => [v, i]).filter(v => v[0] > 0).sort((a, b) => b[0] - a[0]),
+          won = me >= 0 && s.won[me] > 0,
+          b = T.ps.find(p => p.bot),
+          paid = l.map(v => bot(v[1])).find(Boolean),
+          z = b && env.quote(paid ? 'race_won' : 'race_lost', paid || b.bot);
+        later_(() => {
+          tell(`${q ? `${PONIES[q - 2]} wins! ` : left}${l.map((v, k) => `${k && v[1] === me ? 'you' : name(v[1])} ${v[1] === me ? 'get' : 'gets'} ${v[0]}`).join(', ')}.` + (z ? ` ${z.name}: “${z.text}”` : ''));
+          sound(won ? 'win' : 'lose');
+          roomy();   // (three lines of it want a taller panel)
+        });
+        if (won) brag({ wp: int(save.rec.wp) + 1 });
+        return;
+      }
+      if (!s.f) {
+        if (s.st === 'race' || left) tell(`${left}${next ? next.trim() : rolls(T.t) + '.'}`);
+        else tell(`The cards are dealt. Now four ponies get scratched.${next || ` ${rolls(T.t)} first.`}`);
+        return;
+      }
+      const [i, a, b, what, n] = s.f,
+        q = a + b,
+        nm = PONIES[q - 2];
+      // (the words wait for the dice)
+      later_(() => {
+        if (what === 'scratch') {
+          const own = me >= 0 ? s.h[me][q - 2] : 0;
+          tell(`${q}: ${nm} is scratched. ${me < 0 ? '' : own ? `Your ${own === 1 ? 'card costs' : own + ' cards cost'} you ${own * n}.` : 'You hold none.'}${s.st === 'race' ? ' And they’re off!' : ''}${next}`);
+        } else if (what === 'pay') {
+          const z = bot(i) && Math.random() < 0.5 && env.quote('race_pay', bot(i));
+          tell(`${left}${rolls(i)} ${q}, scratched: ${n} in the pot.${z ? ` “${z.text}”` : ''}${next}`);
+        } else {
+          const go = PEGS[q - 2] - s.p[q - 2];
+          tell(`${left}${rolls(i)} ${q}. ${nm} ${go === 1 ? 'has one peg to go!' : go === 2 ? 'is two from home.' : 'moves up.'}${next}`);
+        }
+      });
+    }
+    // once the dice of this roll have stopped, if the table still stands as it did
+    function later_(f) {
+      const key = T.id + T.k;
+      setTimeout(
+        () => {
+          if (dead || !T || T.id + T.k !== key) return;
+          hush = view !== 'pony';
+          f();
+          hush = false;
+        },
+        view === 'pony' && !panel.hidden ? 620 : 0
+      );
+    }
+
     /* ---------- what is on the panel ---------- */
     let pic = null,
       bidQ = 1,
@@ -1363,7 +1599,7 @@
     let grow = 0;
     function roomy() {
       const more = panel.hidden || typing || panel.classList.contains('ruling') ? 0 : body.scrollHeight - body.clientHeight;
-      if (view !== 'liar' || more < 1 || grow > 300) return;
+      if ((view !== 'liar' && view !== 'pony') || more < 1 || grow > 300) return;
       grow += more;
       if (env.size) env.size();
     }
@@ -1539,6 +1775,54 @@
       body.replaceChildren(pic.c);
       return pic;
     }
+    // the board: a lane a pony, its number, my cards in it, the pegs, the finish. o: { h: my cards, p: pegs climbed, x: scratched, hit: the lane just rolled, win }
+    function ponyDraw(c, H, o) {
+      box(c, 0, 0, PW, H, '#14100e');
+      if (!o || !o.p) return;
+      const L = Math.floor((H - 4) / 11),
+        y0 = Math.floor((H - L * 11) / 2),
+        A = 45,
+        Z = PW - 15;
+      box(c, 1, y0 - 1, PW - 2, L * 11 + 2, '#5c3318');
+      c.textBaseline = 'middle';
+      c.textAlign = 'center';
+      for (let i = 0; i < 11; i++) {
+        const y = y0 + i * L,
+          mid = y + Math.floor(L / 2),
+          k = o.x.indexOf(i);
+        box(c, 2, y, PW - 4, L - 1, k >= 0 ? '#4a3626' : o.win === i ? '#ffd98a' : o.hit === i ? '#e8b468' : i % 2 ? '#c98d4a' : '#d49a56');
+        box(c, 2, y + L - 2, PW - 4, 1, k >= 0 ? '#3c2a1c' : '#b0763a');
+        // number
+        box(c, 3, y, 13, L - 1, '#14100e');
+        c.font = '700 8px Oswald,sans-serif';
+        c.fillStyle = k >= 0 ? '#8c7a68' : '#fff3dc';
+        c.fillText(String(i + 2), 9.5, mid + 0.4);
+        // my cards
+        for (let j = 0; o.h && j < o.h[i]; j++) {
+          box(c, 18 + j * 5, y + 1, 4, L - 3, '#14100e');
+          box(c, 18 + j * 5, y + 1, 3, L - 4, k >= 0 ? '#7a6650' : '#f2c84a');
+        }
+        if (k >= 0) {
+          c.fillStyle = '#e0a088';
+          c.font = '600 7px Oswald,sans-serif';
+          c.fillText(`SCRATCHED: ${k + 1} PEANUT${k ? 'S' : ''} A ROLL`, (A + Z) / 2 + 2, mid + 0.4);
+          continue;
+        }
+        // finish
+        for (let a = 0; a < 2; a++) for (let b = 0; b < L - 1; b += 2) box(c, Z + 6 + a * 2, y + b, 2, Math.min(2, L - 1 - b), (a + b / 2) % 2 ? '#14100e' : '#fff3dc');
+        for (let j = 0; j <= PEGS[i]; j++) {
+          const x = Math.round(A + ((Z - A) * j) / PEGS[i]);
+          box(c, x - 1, mid - 1, 2, 2, j <= o.p[i] ? '#7a4a20' : '#3a2010');
+        }
+      }
+      // the ponies last, so a hop may reach into the next lane
+      for (let i = 0; i < 11; i++) {
+        if (o.x.includes(i)) continue;
+        const up = o.hit === i ? o.hop || 0 : 0,
+          x = A + ((Z - A) * o.p[i]) / PEGS[i];
+        pony(c, Math.round(x - 8), y0 + (i + 1) * L - 13 - Math.round(up), COATS[i], up > 1);
+      }
+    }
     const TABLE = {
       liar() {
         const s = T.s,
@@ -1701,6 +1985,105 @@
             }
           );
         }
+      },
+      pony() {
+        const s = T.s,
+          me = mine(),
+          many = T.ps.length > 4,
+          key = T.id + T.k,
+          fresh = drawn !== key,
+          p = stage(PW, (c, H) => ponyDraw(c, H, aim)),
+          // what the picture shows: the ponies as they stood before the last roll until its dice have stopped
+          f = s.f,
+          q = f ? f[1] + f[2] - 2 : -1,
+          now = { h: me >= 0 ? s.h[me] : null, p: s.p.slice(), x: s.x.slice(), win: f && f[3] === 'win' ? q : -1 };
+        p.c.style.minHeight = '202px';
+        const words = dice => {
+          const head = pts(
+              T.ps.map((w, i) => [name(i), s.out[i] ? 'left' : (s.net[i] > 0 ? '+' : s.net[i] < 0 ? '−' : '') + Math.abs(int(s.net[i]))]),
+              T.ph === 'play' ? T.t : -1
+            ),
+            rail = el('div', 'rail'),
+            pot = el('span', '', 'Pot '),
+            own = el('em', '', me >= 0 ? `Yours ${save.nuts}` : 'Watching');
+          if (many) head.classList.add('many');
+          pot.append(el('b', '', String(T.ph === 'done' && s.won ? s.won.reduce((a, b) => a + b, 0) : s.pot)));
+          rail.append(pot, ...dice.map(v => die(v)), own);
+          for (const e of body.querySelectorAll('.pts,.rail')) e.remove();
+          body.prepend(head, rail);
+        };
+        const roll = btn(T.t === me ? 'Roll' : `${name(T.t)}...`, () => {
+          roll.disabled = true;
+          act({ roll: 1 });
+        });
+        roll.disabled = T.t !== me || !!pend;
+        if (T.ph === 'play') {
+          if (me >= 0) foot.replaceChildren(roll);
+          else foot.replaceChildren();
+        }
+        if (!fresh) {
+          if (!aim || !aim.busy) {
+            aim = now;
+            words(f ? [f[1], f[2]] : []);
+          }
+          p.fit();
+          return;
+        }
+        drawn = key;
+        if (!f || !aim || !aim.p) {
+          aim = now;
+          words(f ? [f[1], f[2]] : []);
+          p.fit();
+          return;
+        }
+        // the dice tumble, then the pony hops a peg, or is led off
+        const was = now.p.slice(),
+          out = f[3] === 'scratch' ? now.x.slice(0, -1) : now.x;
+        if (f[3] === 'move' || f[3] === 'win') was[q]--;
+        aim = { h: now.h, p: was, x: out, win: -1, busy: true };
+        // (the peanuts change when the dice have stopped)
+        const rail = body.querySelector('.rail'),
+          d = [die(f[1]), die(f[2])];
+        for (const e of rail.querySelectorAll('.die')) e.remove();
+        rail.querySelector('span').after(...d);
+        let t = 0,
+          n = -1,
+          landed = false;
+        sound('dice');
+        p.fit();
+        run(
+          dt => {
+            t += dt;
+            if (t < 0.5) {
+              const m = Math.floor(t / 0.08);
+              if (m !== n) {
+                n = m;
+                d.forEach((e, i) => (e.style.backgroundPositionX = -28 * ((m * (i ? 5 : 1) + i * 2 + 1) % 6) + 'px'));
+              }
+              return;
+            }
+            if (!landed) {
+              landed = true;
+              if (T && T.id + T.k === key) words([f[1], f[2]]);
+              if (f[3] === 'pay') sound('clack');
+              if (f[3] === 'scratch') sound('thud');
+              aim.x = now.x;
+              aim.hit = q;
+            }
+            const u = Math.min(1, (t - 0.5) / 0.32);
+            if (f[3] === 'move' || f[3] === 'win') {
+              aim.p[q] = now.p[q] - 1 + u;
+              aim.hop = u < 1 ? Math.sin(u * Math.PI) * 4 : 0;
+            }
+            p.draw();
+            return u < 1;
+          },
+          () => {
+            if (f[3] === 'move') sound('clack');
+            aim = Object.assign(now, { hit: q });
+            p.draw();
+          }
+        );
       },
       darts() {
         const s = T.s,
@@ -2748,6 +3131,7 @@
         else if (!gone) gone = now;
         else if (now - gone > LOOSE.gone && T.ph !== 'done') {
           tables.delete(T.id);
+          refund(T);
           T = null;
           n++;
           if (GAMES.some(g => g.table && g.id === view)) {
@@ -2839,5 +3223,5 @@
     };
     return api;
   }
-  window.BarGames = { css, make, GAMES, RULES, BOT, bagSim, dartPts, atLeast };
+  window.BarGames = { css, make, GAMES, RULES, BOT, PEGS, bagSim, dartPts, atLeast };
 })();

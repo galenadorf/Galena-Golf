@@ -10,7 +10,7 @@
 // one), many (a fourth and more), cheers, good / bad (the die), bad_whiskey, limit (a second roll), buy (bought for others), treat (a friend bought you one),
 // tv (the game up close), chat (a tap on her), poke (tapped again and again)
 // and at the games (games.js): liar_bid, liar_call, liar_lost (she took a strike), game_win (she won), game_lose (you beat her), throw_good / throw_bad (her bag or
-// dart), pin_good / pin_bad, solo_best / solo_miss, pull_none / pull_win / pull_big, bet_win / bet_lose, broke (out of peanuts), juke
+// dart), race_pay (she rolled a scratched pony), race_won / race_lost (the ponies paid her / paid you), pin_good / pin_bad, solo_best / solo_miss, pull_none / pull_win / pull_big, bet_win / bet_lose, broke (out of peanuts), juke
 window.BarLines = {
   rachel: {
     greet: [
@@ -216,6 +216,21 @@ window.BarLines = {
       'laugh|Good for you! Mulligan beats me too.',
       'wink|I let you. I didn’t. But let’s say I did.',
       'calm|You needed that more than I did, hon.'
+    ],
+    race_pay: [
+      'calm|Poor thing isn’t even running.',
+      'shock|Again?! I’m going to need a second job.',
+      'wink|It’s for a good cause. It’s for somebody else.'
+    ],
+    race_won: [
+      'laugh|My pony! I picked it for the color!',
+      'happy|I’ve never met a winner before, and it’s me!',
+      'wink|I whisper to them. Mostly about you.'
+    ],
+    race_lost: [
+      'happy|Look at you, big spender. Drinks?',
+      'laugh|Mine stopped for a snack. I respect it.',
+      'calm|I loved him anyway, hon.'
     ],
     throw_good: [
       'shock|That went in?! On purpose?',
@@ -486,6 +501,21 @@ window.BarLines = {
       'eyeroll|Great. I’ll be hearing about this one till I’m dead.',
       'think|Beginner’s luck. What is it, year eighteen?',
       'happy|All right. That was good. Get out of my sight.'
+    ],
+    race_pay: [
+      'grump|Paying for a horse that’s in the barn. Like my second marriage.',
+      'eyeroll|These dice are on your side. I can smell it.',
+      'chat|Put it on my tab. I run the tabs.'
+    ],
+    race_won: [
+      'laugh|Ha! First thing that ever ran for me instead of from me.',
+      'chat|Read the card and weep, {name}.',
+      'think|I’d have shot that horse an hour ago. Shows what I know.'
+    ],
+    race_lost: [
+      'grump|My horse is still parking.',
+      'eyeroll|Enjoy it. It’s peanuts. It’s actually peanuts.',
+      'happy|Fine. Somebody had to win and it’s never the good-looking one.'
     ],
     throw_good: [
       'laugh|Ha! That’s what Tuesdays are for.',
