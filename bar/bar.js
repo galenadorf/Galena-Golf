@@ -25,8 +25,11 @@
     { id: 'debra', name: 'Debra', row: 1, x: 88, from: 4, faces: { happy: 0, laugh: 1, grump: 2, eyeroll: 3, think: 4, chat: 5 } }
   ];
   const IDLE = ['idle', 'chat', 'idle', 'wipe', 'idle', 'restock', 'shake'];
-  // the eight stools: x, the top of the back, and where a plate or glass stands on the counter
-  const SEATS = [[20, 217, 44, 217], [47, 230, 70, 219], [83, 234, 104, 221], [119, 236, 138, 222], [156, 236, 176, 221], [196, 232, 213, 218], [229, 228, 208, 217], [254, 213, 232, 213]];
+  // the eight stools: x, the top of the back, the counter's edge before it (where a plate or glass stands), and how the counter slopes there
+  const SEATS = [[20, 217, 216, .16], [47, 230, 219, .13], [83, 234, 222, .06], [119, 236, 223, 0], [156, 236, 223, 0], [196, 232, 221, -.06], [229, 228, 217, -.14], [254, 213, 211, -.2]];
+  // what is served stands toward the middle of the bar: right of whoever sits on the left half, left of whoever sits on the right half. turn: the half where its
+  // picture is mirrored (the mug's handle to its drinker, the hot dog along the counter); flat: it lies along the counter's slope
+  const PW = 22, PH = 18, MIDS = 4, side = k => (k < MIDS ? 1 : -1), LIE = { hot_dog: { turn: 1, flat: true }, beer: { turn: 1 }, burger: { turn: -1 }, whiskey: { turn: -1 }, pretzel: { turn: -1, flat: true } };
   const LINES = [
     { npc: 'rachel', when: 'greet', face: 'happy', text: 'Look who it is! Best swing in Stockton. Sit anywhere, hon.' },
     { npc: 'rachel', when: 'greet', face: 'laugh', text: 'You made it! I was this close to talking to the pretzels.' },
@@ -40,6 +43,14 @@
     { npc: 'debra', when: 'order', face: 'grump', text: 'Fine. But you carry that the way you putt and I am not mopping.' },
     { npc: 'debra', when: 'order', face: 'think', text: 'That should help your back nine. Nothing else has.' },
     { npc: 'debra', when: 'many', face: 'eyeroll', text: 'Another one? You know the cart has a weight limit.' },
+    { npc: 'rachel', when: 'buy', face: 'happy', text: 'Well, aren\'t you sweet! I am telling everybody.' },
+    { npc: 'rachel', when: 'buy', face: 'wink', text: 'Big spender! That is more than your skins winnings, hon.' },
+    { npc: 'debra', when: 'buy', face: 'think', text: 'You are buying? Let me write down the date.' },
+    { npc: 'debra', when: 'buy', face: 'grump', text: 'Generous. Now tip like it.' },
+    { npc: 'rachel', when: 'treat', face: 'laugh', text: 'Somebody likes you! Drink up before they change their mind.' },
+    { npc: 'rachel', when: 'treat', face: 'happy', text: 'On the house! Well. On their house.' },
+    { npc: 'debra', when: 'treat', face: 'eyeroll', text: 'Say thank you. You were raised better than that. Probably.' },
+    { npc: 'debra', when: 'treat', face: 'chat', text: 'Free one. They want something. Count your clubs.' },
     { npc: 'rachel', when: 'many', face: 'shock', text: 'Wow! Somebody came hungry!' },
     { npc: 'rachel', when: 'many', face: 'laugh', text: 'I am going to need a bigger tab!' },
     { npc: 'rachel', when: 'cheers', face: 'happy', text: 'Cheers! May your next one find the short grass!' },
@@ -71,7 +82,8 @@
     test: 'Leave (test)', before: 'Leave', after: 'Leave', turn: 'To the 10th tee', menu: 'Menu', cheers: 'Cheers', tab: 'Your tab', none: 'Nothing on your tab yet.',
     chat: 'Chat', send: 'Send', say: 'Say something', pub: 'Chat is public', off: 'No connection. Trying again...', quiet: 'Nobody has said anything yet.',
     unsent: 'Not sent. Try again in a moment.', muted: 'You have been muted.', del: 'Delete', mute: 'Mute', unmute: 'Unmute', more: 'more standing', tv: 'Tap to close', close: 'Close',
-    hint: 'Tap a stool to move, a bartender to talk, or your food to finish it.',
+    hint: 'Tap a stool to move, a bartender to talk, a friend to buy them one, or your food to finish it.',
+    forMe: 'For me', bar: 'Whole bar', buyFor: 'Who is it for?', left: 'They just left. Order again?', slow: 'One at a time, big spender.',
     fail: 'The bar is closed for a moment. Try again later.', sorry: 'The kitchen lost that one. Try again.' };
   const QUICK = ['Cheers!', 'Nice shot', 'Next round?', '🍺', '🌭', '⛳', '😂'];
   const SHIRTS = ['#6f8fb8', '#a8574f', '#5f9a68', '#b08a3c', '#8a6fb0', '#4f9a9a', '#b06f92', '#8f8f8f'];   // whoever has no likeness yet: a shirt by player
@@ -126,6 +138,8 @@
     .grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:112px;padding:6px 2px;font-size:14px;background:#4a2c1b;
       box-shadow:inset 0 3px 0 #6d4429,inset 0 -3px 0 #301a0f}
     .grid i{width:96px;height:80px;background-repeat:no-repeat;image-rendering:pixelated;max-width:100%}
+    .for{margin-bottom:10px}.for[hidden]{display:none}.for b{display:block;font:600 14px Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#f2b632;margin:0 2px 6px}
+    .for button[aria-pressed=true]{background:#f2b632;color:#14100e;box-shadow:inset 0 -3px 0 #a87410}
     .tabl{margin:12px 2px;font:400 15px/1.5 "Courier Prime",monospace;color:#f3dfbd}
     .tabl b{display:block;font:600 14px Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#f2b632}
     .panel>button{width:100%}
@@ -148,17 +162,17 @@
     // everyone at the bar, me included; just me while the host has no room of others
     const people = () => { let n = 1; try { if (host.room) n = Math.max(1, host.room.list().length); } catch (e) { n = 1; } return n; };
     const working = s => st.people >= s.from;
-    st.people = people();
+    st.people = people(); st.to = (host.room && host.room.me) || 'me';
 
     /* ---------- the page ---------- */
     const style = el('style'); style.textContent = CSS;
     const all = el('div', 'all'), scene = el('div', 'scene'), cv = el('canvas'), over = el('div', 'over');
     const exit = el('button', 'exit', TEXT[where] || TEXT.before), dock = el('div', 'dock'), say = el('div', 'say'), face = el('i'), words = el('div');
     const who = el('b'), line = el('p'), row = el('div', 'row'), bMenu = el('button', '', TEXT.menu), bCheers = el('button', '', TEXT.cheers), bChat = el('button', '', TEXT.chat), fresh = el('span', 'new');
-    const panel = el('div', 'panel'), grid = el('div', 'grid'), tabl = el('div', 'tabl'), shut = el('button', '', TEXT.close);
+    const panel = el('div', 'panel'), grid = el('div', 'grid'), whom = el('div', 'for'), whoms = el('div', 'quick'), tabl = el('div', 'tabl'), shut = el('button', '', TEXT.close);
     cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'The bar: eight stools, the bartender'); line.setAttribute('aria-live', 'polite');
     words.append(who, line); say.append(face, words); row.append(bMenu, bCheers); if (host.chat) { bChat.append(fresh); fresh.hidden = true; row.append(bChat); } dock.append(say, row);
-    panel.append(grid, tabl, shut); panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', TEXT.menu);
+    whom.append(el('b', '', TEXT.buyFor), whoms); whom.hidden = true; panel.append(whom, grid, tabl, shut); panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', TEXT.menu);
     // the chat: its own panel over the floor, so the room stays in view
     const talk = el('div', 'panel chat'), top = el('div', 'top'), note = el('span'), cShut = el('button', '', TEXT.close), log = el('div', 'log'), quick = el('div', 'quick');
     const write = el('form', 'write'), inp = el('input'), bSend = el('button', '', TEXT.send);
@@ -176,7 +190,17 @@
 
     /* ---------- drawing ---------- */
     let raf = 0, timer = 0, scale = 1, oy = 0, ox = 0;
-    const plateBox = k => { const q = SEATS[k]; return [q[2] - 11, q[3] - 18]; }, item = id => MENU.find(m => m.id === id) || null, ME = (host.room && host.room.me) || 'me';
+    // (the two in the middle share one gap: closer to their own when both have something)
+    const fed = k => { const p = st.sat.get(k); return !!(p && item(p.plate)); };
+    const plateBox = k => { const q = SEATS[k], near = (k === MIDS - 1 || k === MIDS) && fed(MIDS - 1) && fed(MIDS); return [Math.max(0, q[0] + side(k) * (near ? 12 : 18) - PW / 2), q[2] - PH]; };
+    const plates = new Map();
+    function plate(m, k) {
+      const key = m.id + k; if (plates.has(key)) return plates.get(key);
+      const c = document.createElement('canvas'), d = c.getContext('2d'), l = LIE[m.id] || {}, flip = l.turn === side(k), t = l.flat ? SEATS[k][3] : 0; c.width = PW; c.height = PH + 8;
+      for (let x = 0; x < PW; x++) d.drawImage(img.small, m.icon * PW + (flip ? PW - 1 - x : x), 0, 1, PH, x, 4 + Math.round((x - PW / 2) * t), 1, PH);
+      plates.set(key, c); return c;
+    }
+    const item = id => MENU.find(m => m.id === id) || null, ME = (host.room && host.room.me) || 'me';
     // who sits where, the same on every phone: whoever came first keeps the stool, a later one takes the nearest free one
     function seating() {
       const all_ = (host.room ? host.room.list() : [{ id: ME, name: (host.player && host.player.name) || 'Player', since: 0 }]).map(p => (p.id === ME ? Object.assign({}, p, { seat: st.seat, plate: st.plate && st.plate.id }) : p));
@@ -202,11 +226,14 @@
       STAFF.forEach((s, i) => working(s) && c.drawImage(img.bartenders, POSES.indexOf(st.pose[i].p) * 46, s.row * 62, 46, 62, s.x - 23, 215 - 62, 46, 62));
       c.drawImage(img.front, 0, 180);
       const order_ = [...st.sat.keys()].sort((a, b) => SEATS[a][1] - SEATS[b][1]), names = [];
-      for (const k of order_) { const p = st.sat.get(k), m = item(p.plate); if (m && !st.lifts.has(p.id)) c.drawImage(img.small, m.icon * 22, 0, 22, 18, ...plateBox(k), 22, 18); }
       for (const k of order_) {
-        const p = st.sat.get(k), q = SEATS[k], up = st.lifts.has(p.id) ? 4 : 0, m = item(p.plate) || MENU[1];
-        c.drawImage(guest(p), q[0] - 18, q[1] - 46 - up); if (up) c.drawImage(img.small, m.icon * 22, 0, 22, 18, q[0] + (k > 6 ? -34 : 12), q[1] - 52, 22, 18);
+        const p = st.sat.get(k), q = SEATS[k]; c.drawImage(guest(p), q[0] - 18, q[1] - 46 - (st.lifts.has(p.id) ? 4 : 0));
         const t = el('div', p.id === ME ? 'tag me' : 'tag', p.name); place(t, q[0], q[1] + (k % 2 ? 9 : 22), 30); names.push(t);
+      }
+      // (over the people, so a neighbour's head never hides it; raised beside the head for a cheers)
+      for (const k of order_) {
+        const p = st.sat.get(k), q = SEATS[k], up = st.lifts.has(p.id), m = item(p.plate) || (up ? MENU[1] : null), b = plateBox(k);
+        if (m) c.drawImage(plate(m, k), up ? Math.max(0, Math.min(W - PW, q[0] + side(k) * 20 - PW / 2)) : b[0], up ? q[1] - 56 : b[1] - 4);
       }
       for (const k of order_) { const p = st.sat.get(k), b = st.bubs.get(p.id); if (b) { const e = b.el = el('div', 'bub', b.text); place(e, SEATS[k][0], SEATS[k][1] - (st.rolls.has(p.id) ? 82 : 50), 92); names.push(e); } }
       if (st.over) { const e = el('div', 'more', `+${st.over} ${TEXT.more}`); e.style.top = (325 - oy) * scale + 'px'; names.push(e); }
@@ -307,7 +334,33 @@
       if (!t.length) tabl.append(el('div', '', TEXT.none));
       for (const q of t) { const m = MENU.find(x => x.id === q.itemId); if (m) tabl.append(el('div', '', `${q.count} x ${m.name}`)); }
     }
-    function open() { showTab(); panel.hidden = false; }
+    // who the next order is for: me, one of the others, or '*' for the whole bar; only asked when somebody else is in
+    const others = () => (host.room && host.buy ? host.room.list().filter(p => p.id !== ME) : []);
+    function forWhom() {
+      const l = others(); if (st.to !== ME && st.to !== '*' && !l.some(p => p.id === st.to)) st.to = ME; if (!l.length) st.to = ME;
+      whom.hidden = !l.length; const at = whoms.scrollLeft;
+      whoms.replaceChildren(...[[ME, TEXT.forMe], ['*', TEXT.bar], ...l.map(p => [p.id, p.name])].map(([id, name]) => {
+        const b = el('button', '', name); b.type = 'button'; b.setAttribute('aria-pressed', String(st.to === id)); b.onclick = () => { st.to = id; forWhom(); }; return b;
+      })); whoms.scrollLeft = at;
+    }
+    function open(to) { st.to = typeof to === 'string' ? to : ME; showTab(); panel.hidden = false; forWhom(); const b = whoms.querySelector('[aria-pressed=true]'); if (b) whoms.scrollLeft = b.offsetLeft - whoms.offsetLeft - 60; }
+    const buyText = (m, to) => (to === '*' ? `${m.name}s for everyone, on me!` : `A ${m.name} for ${(others().concat(host.room.list()).find(p => p.id === to) || {}).name || 'you'}, on me!`);
+    // paid for by me: it stands before them at once and never rolls a die (nobody's back nine is wrecked by a friend)
+    function buy(m) {
+      const to = st.to, l = to === '*' ? others() : others().filter(p => p.id === to); panel.hidden = true;
+      if (!l.length) { who.textContent = TEXT.menu; line.textContent = TEXT.left; return; }
+      if (performance.now() - (st.buyAt || -1e9) < 4000) { who.textContent = TEXT.menu; line.textContent = TEXT.slow; return; }
+      st.buyAt = performance.now(); host.room.send(`buy:${m.id}:${to}`); host.buy(m.id, l.length, to === '*');
+      st.bubs.set(ME, { text: buyText(m, to), until: performance.now() + 9000 }); if (to === '*') { st.plate = m; seating(); raise(ME); }
+      const i = speak('buy'); if (i != null) pose(i, m.pose, 3500); redraw(); wait();
+    }
+    function bought(from, m, to) {
+      const p = others().find(q => q.id === from); if (!p) return;
+      st.bubs.set(from, { text: buyText(m, to), until: performance.now() + 9000 }); redraw(); wait(); if (to !== '*' && to !== ME) return;
+      const last = st.gift || (st.gift = new Map()), n = performance.now(); if (n - (last.get(from) || -1e9) < 3000) return; last.set(from, n);
+      st.plate = m; seating(); if (host.treated) host.treated(m.id); raise(ME);
+      const i = speak('treat'), e = el('span', 'out good'); e.append(el('strong', '', `${p.name} bought you a ${m.name}!`)); words.prepend(e); if (i != null) pose(i, m.pose, 3500);
+    }
     function back() {
       if (!ask.hidden) { ask.hidden = true; return true; }
       if (!talk.hidden) { inp.blur(); talk.hidden = true; dock.hidden = false; return true; }
@@ -385,8 +438,10 @@
       if (!st.ready) return;
       const b = scene.getBoundingClientRect(), x = (e.clientX - b.left) / scale + ox, y = (e.clientY - b.top) / scale + oy;
       if (tv && Math.abs(x - TV.x - TV.w / 2) < 32 && Math.abs(y - TV.y - TV.h / 2) < 22) { big.hidden = false; bigDraw(); return; }
-      if (st.plate) { const [px, py] = plateBox(st.seat); if (Math.abs(x - px - 11) < 13 && Math.abs(y - py - 9) < 12) { st.plate = null; seating(); redraw(); return; } }
+      if (st.plate) { const [px, py] = plateBox(st.seat); if (Math.abs(x - px - PW / 2) < 14 && y > py - 4 && y < py + PH + 4) { st.plate = null; seating(); redraw(); return; } }
       const s = STAFF.findIndex(q => working(q) && Math.abs(x - q.x) < 21 && y > 150 && y < 212);
+      const pal = [...st.sat].find(([k, p]) => p.id !== ME && Math.abs(x - SEATS[k][0]) < 16 && y > SEATS[k][1] - 44 && y < SEATS[k][1] + 26);
+      if (pal && host.buy) { open(pal[1].id); return; }
       if (s >= 0) { speak('chat', STAFF[s].id); pose(s, 'chat', 3000); return; }
       if (y < 205 || y > 320) return;
       let k = 0; SEATS.forEach((q, i) => { if (Math.abs(q[0] - x) < Math.abs(SEATS[k][0] - x)) k = i; });
@@ -394,13 +449,14 @@
     }
     for (const m of MENU) {
       const b = el('button'), i = el('i'); i.style.cssText = `background-image:url("${url('icons')}");background-size:576px 80px;background-position:${-96 * m.icon}px 0`;
-      b.append(i, m.name); b.onclick = () => (gamble(m) && !(host.had && host.had(m.id)) ? dare(m) : order(m)); grid.append(b);
+      b.append(i, m.name); b.onclick = () => (st.to !== ME ? buy(m) : gamble(m) && !(host.had && host.had(m.id)) ? dare(m) : order(m)); grid.append(b);
     }
-    bMenu.onclick = open; bCheers.onclick = cheers; big.onclick = () => { big.hidden = true; }; shut.onclick = bNever.onclick = back; exit.onclick = () => host.exit(); scene.onclick = tap;
+    bMenu.onclick = () => open(); bCheers.onclick = cheers; big.onclick = () => { big.hidden = true; }; shut.onclick = bNever.onclick = back; exit.onclick = () => host.exit(); scene.onclick = tap;
     const vis = () => { if (!document.hidden) { redraw(); wait(); } else { clearTimeout(timer); timer = 0; } tvRun(); };
     // people come and go: with the fourth the second bartender comes in, and she goes again after
-    const crowd = () => { const n = people(); if (!st.ready) return; seating(); redraw(); if (n !== st.people) { st.people = n; wait(); } };
+    const crowd = () => { const n = people(); if (!st.ready) return; seating(); redraw(); if (!panel.hidden) forWhom(); if (n !== st.people) { st.people = n; wait(); } };
     const undo = []; if (host.room) undo.push(host.room.subscribe(crowd), host.room.onEvent(e => { if (e.type === 'cheers') raise(e.from);
+      const g = /^buy:(\w+):([\w*]+)$/.exec(e.type), gm = g && item(g[1]); if (gm) bought(e.from, gm, g[2]);
       const q = /^roll:(\w+):([1-6])$/.exec(e.type), m = q && item(q[1]); if (m && m.dice) toss(e.from, +q[2], () => { st.bubs.set(e.from, { text: `${m.name}: rolled a ${q[2]}!`, until: performance.now() + 7500 }); });
     }));
     if (host.chat) undo.push(host.chat.subscribe(chatFill), host.chat.onStatus(() => chatNote()));

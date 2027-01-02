@@ -7,12 +7,13 @@
 //   p/<dev> who is there, which stool, what is before them (kept, with a heartbeat; empty = gone)
 //   c/<dev> that device's own last BAR_OWN messages, each signed by itself (kept)
 //   x/<dev> messages taken back, and for an admin the muted players (kept)
-//   e/<dev> moments: cheers, and 'hello' from a newcomer, which everyone answers by sending p, c and x again
+//   e/<dev> moments: cheers, roll:<item>:<1-6>, buy:<item>:<dev, or * for everyone>, and 'hello' from a newcomer, which everyone answers by sending p, c and x again
 //   l/<dev> the whole chat as that device has it, for a newcomer, from whoever has been in the bar longest (not kept)
+// barNet(true) only looks who is in there (the Players online list): it says nothing, and hears p/ alone.
 // Every device also keeps the last BAR_KEEP messages itself (localStorage ssg-barlog), so the chat is there again after a server lost it.
 const BAR_T = 'galena/bar1/', BAR_OWN = 50, BAR_KEEP = 100, BAR_TEXT = 200, BAR_BEAT = 25000, BAR_GONE = 70000;
 
-function barNet() {
+function barNet(watch) {
   const pid = PID.reg.pid, dev = pid + '_' + PID.fp.replace(/[^A-Za-z0-9]/g, '').slice(0, 10), since = Date.now(), te = new TextEncoder(), td = new TextDecoder();
   const mine = { seat: -1, plate: '' }, peers = new Map(), msgs = new Map(), seen = new Map(), mods = new Map(), moments = new Set(), keys = new Map();
   const subs = { room: new Set(), event: new Set(), chat: new Set(), status: new Set() };
@@ -55,7 +56,7 @@ function barNet() {
   }
   const status = () => (up().length ? 'online' : links.length ? 'connecting' : 'offline');
   let said = ''; const tellStatus = () => { const s = status(); if (s !== said) { said = s; tell('status', s); } };
-  async function here() { const e = await sign({ t: 'p', dev, at: Date.now(), since, seat: mine.seat, plate: mine.plate }); if (!dead) send('p', e, true); }
+  async function here() { if (watch) return; const e = await sign({ t: 'p', dev, at: Date.now(), since, seat: mine.seat, plate: mine.plate }); if (!dead) send('p', e, true); }
   function ownLog() { return [...msgs.values()].filter(q => q.dev === dev && !gone(q)).sort((a, b) => a.at - b.at).slice(-BAR_OWN).map(q => q.env); }
   function all() { here(); const l = ownLog(); if (l.length) send('c', l, true); const x = mods.get(dev); if (x) send('x', x.env, true); }
   // (40 messages a piece: a server may refuse a big one)
@@ -72,7 +73,7 @@ function barNet() {
     } catch (e) { /* offline: the last one */ }
     r = r || lsGet('ssg-roster', null); if (dead) return;
     if (!Array.isArray(r)) { setTimeout(() => { if (!dead) start(); }, 15000); return; }
-    roster = r.filter(p => p && typeof p.id === 'string' && Array.isArray(p.keys)); seen.clear();
+    roster = r.filter(p => p && typeof p.id === 'string' && Array.isArray(p.keys)); seen.clear(); if (watch) { connect(); return; }
     const saved = lsGet('ssg-barlog', []), taken = lsGet('ssg-barmods', []);   // (what was taken back, and the muted: kept like the chat itself)
     for (const env of Array.isArray(taken) ? taken.slice(-40) : []) { const o = await read(env); if (o && o.t === 'x' && typeof o.dev === 'string') takeMods(o.dev, env, o); }
     await takeLog(Array.isArray(saved) ? saved.slice(-BAR_KEEP) : []);
@@ -84,8 +85,8 @@ function barNet() {
     if (dead || links.length || document.hidden) return;
     links = MP_BROKERS.map(url => {
       const c = lib.connect(url, { clientId: 'gbar_' + Math.random().toString(36).slice(2, 12), clean: true, keepalive: 60, reconnectPeriod: 8000, connectTimeout: 15000,
-        will: { topic: BAR_T + 'p/' + dev, payload: '', retain: true, qos: 0 } });
-      c.on('connect', () => { c.subscribe(BAR_T + '+/+', () => { if (dead) return; all(); moment('hello'); }); tellStatus(); });
+        ...(watch ? {} : { will: { topic: BAR_T + 'p/' + dev, payload: '', retain: true, qos: 0 } }) });
+      c.on('connect', () => { c.subscribe(BAR_T + (watch ? 'p/+' : '+/+'), () => { if (dead || watch) return; all(); moment('hello'); }); tellStatus(); });
       c.on('message', (t, buf) => { if (links.includes(c)) got(t, buf, c); });
       for (const ev of ['close', 'offline', 'error']) c.on(ev, tellStatus);
       return c;
@@ -95,6 +96,7 @@ function barNet() {
   // (the app hidden or the bar left: gone from the room at once; an open socket would keep the phone's radio awake)
   function drop() {
     clearInterval(beat); beat = 0; const old = links; links = [];
+    if (watch) { for (const c of old) try { c.end(true); } catch (e) { /* closed */ } peers.clear(); tellStatus(); return; }
     for (const c of old) try { c.publish(BAR_T + 'p/' + dev, '', { retain: true }, () => c.end(false)); setTimeout(() => { try { c.end(true); } catch (e) { /* closed */ } }, 2500); } catch (e) { /* closed */ }
     peers.clear(); tellStatus();
   }
@@ -120,7 +122,7 @@ function barNet() {
     } else if (kind === 'e' && o.t === 'e') {
       if (from === dev || !nearNow(o.at) || moments.has(o.id)) return;
       if (moments.size > 400) moments.clear(); moments.add(o.id);
-      if (o.type === 'hello') { clearTimeout(soon); soon = setTimeout(() => { if (!dead) { all(); hand(); } }, 200 + Math.random() * 800); } else tell('event', { from, type: String(o.type).slice(0, 24) });
+      if (o.type === 'hello') { clearTimeout(soon); soon = setTimeout(() => { if (!dead) { all(); hand(); } }, 200 + Math.random() * 800); } else tell('event', { from, type: String(o.type).slice(0, 60) });
     } else if (kind === 'x' && o.t === 'x') takeMods(from, d, o);
   }
   async function takeLog(list) {
@@ -157,7 +159,7 @@ function barNet() {
     stop() { if (dead) return; drop(); dead = true; clearTimeout(soon); document.removeEventListener('visibilitychange', vis); for (const s of Object.values(subs)) s.clear(); },
     room: {
       me: dev,
-      list: () => [{ id: dev, pid, name: PID.reg.name, seat: mine.seat, plate: mine.plate, since }, ...peers.values()],
+      list: () => [...(watch ? [] : [{ id: dev, pid, name: PID.reg.name, seat: mine.seat, plate: mine.plate, since }]), ...peers.values()],
       subscribe: on('room'), onEvent: on('event'), send: moment,
       update(o) { if (o.seat === mine.seat && o.plate === mine.plate) return; Object.assign(mine, { seat: o.seat | 0, plate: o.plate || '' }); here(); }
     },

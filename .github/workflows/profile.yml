@@ -4,6 +4,8 @@ name: Player profile
 # player in players.json. This workflow checks the signature and the choices (the body is only ever data), writes profiles/<id>.json and closes
 # the issue. Only the newest change counts (at), so an old request sent again changes nothing. Like the leaderboard's, each run also files every
 # other open [profile] issue, since GitHub cancels a waiting run when a newer one queues.
+# A message with tab: [Chokers, beers, whiskeys, bought for others] and no choices is that device's own lifetime count at the bar: the highest of each device is
+# kept in bartab.json {pid: {last 10 characters of the device key: [...]}}, so it can only grow and two phones never overwrite each other.
 on:
   issues:
     types: [opened]
@@ -41,6 +43,14 @@ jobs:
                 if (!crypto.verify('sha256', Buffer.from(env.msg), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(env.sig, 'base64'))) throw new Error('bad');
               } catch (e) { return finish(issue, false, 'The signature does not match.'); }
               if (r.v !== 1 || !Number.isInteger(r.at) || r.at > Date.now() + 10 * 60e3) return finish(issue, false, 'The request is not valid.');
+              if (r.tab !== undefined) {
+                if (!Array.isArray(r.tab) || r.tab.length !== 4 || !r.tab.every(v => Number.isInteger(v) && v >= 0 && v <= 100000)) return finish(issue, false, 'The tab is not valid.');
+                let all = {}; try { all = JSON.parse(fs.readFileSync('bartab.json', 'utf8')); } catch (e) { }
+                const mine = all[pl.id] || (all[pl.id] = {}), dev = env.key.slice(-10), was = mine[dev] || [0, 0, 0, 0], now = r.tab.map((v, i) => Math.max(v, was[i] | 0));
+                if (mine[dev] && now.join() === was.join()) return finish(issue, true, 'Already on the tab.');
+                mine[dev] = now; fs.writeFileSync('bartab.json', JSON.stringify(all) + '\n');
+                await exec.exec('git', ['add', 'bartab.json']); await exec.exec('git', ['commit', '-m', `Bar tab: ${pl.id}`]); saved.push([issue, 'Tab saved.']); return;
+              }
               // each choice is a short lower-case word; the game looks it up in its own lists and draws the standard ball for one it does not know
               const b = r.ball, word = s => typeof s === 'string' && /^[a-z]{2,12}$/.test(s);
               if (!b || typeof b !== 'object' || !word(b.c) || !word(b.d) || !word(b.i)) return finish(issue, false, 'The ball is not valid.');

@@ -459,6 +459,7 @@ body.pg.swing #pgBar,body.pg.flight #pgBar{opacity:0;pointer-events:none}
 .mpLr{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:14px;padding:6px 6px 6px 12px;font:600 15px var(--cond);text-transform:uppercase}
 .mpLr i{width:9px;height:9px;border-radius:50%;flex:none}.mpLr .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mpLr .w{color:var(--ink2);font-size:13px;white-space:nowrap}.mpLr .t{min-width:30px;text-align:right}
+.mpLr.bar .n{white-space:normal;line-height:1.25}.mpLr.bar small{display:block;color:var(--ink3);font-size:12px;letter-spacing:.06em}.mpLr.bar .mpb{height:44px}
 .mpLr .mpb{height:34px;padding:0 12px;font-size:13px}.mpLr.on .mpb{background:#c0392b}
 .mpInfo{font:500 13px var(--sans,system-ui);color:var(--ink2);padding:2px 4px 4px;line-height:1.35}.mpInfo b{color:var(--ink)}
 .mpBtns{display:flex;gap:6px;margin-top:6px}.mpBtns .mpb{flex:1;background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--hair)}
@@ -11250,9 +11251,10 @@ function mpPlace(el) {
 function mpList() {
   const el = $('mpList'); if (!el) return;
   const all = [...MP.peers.values()].filter(pr => Date.now() - pr.at < MP_GHOST && COURSES[pr.c]).sort((a, b) => (a.c === COURSE.key ? 0 : 1) - (b.c === COURSE.key ? 0 : 1) || a.tp - b.tp);
-  const sig = MP.st + '|' + all.map(pr => [pr.id, pr.n, pr.c, pr.h, pr.tp, pr.th].join(',')).join('|') + (MP.follow || '');   // (the connection state too: an empty list says "Not connected." until it is, then "No one else...")
+  const crowd = barCrowd(), way = crowd.length ? barWay() : '';
+  const sig = crowd.join() + way + '|' + MP.st + '|' + all.map(pr => [pr.id, pr.n, pr.c, pr.h, pr.tp, pr.th].join(',')).join('|') + (MP.follow || '');   // (the connection state too: an empty list says "Not connected." until it is, then "No one else...")
   if (sig === MP.listSig) return; MP.listSig = sig; el.textContent = '';
-  if (!all.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = MP.st === 'on' ? 'No one else is playing right now.' : 'Not connected.'; el.appendChild(e); return; }
+  if (!all.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = MP.st === 'on' ? 'No one else is playing right now.' : 'Not connected.'; el.appendChild(e); }
   for (const pr of all.slice(0, 30)) {
     const row = document.createElement('div'); row.className = 'mpLr' + (pr.id === MP.follow ? ' on' : '');
     const dot = document.createElement('i'); dot.style.background = pr.col;
@@ -11263,6 +11265,11 @@ function mpList() {
     b.onclick = e => { e.stopPropagation(); if (MP.follow === pr.id) { mpResume(); syncMenu(); } else mpFollow(pr.id); };
     row.append(dot, nm, wh, tp, b); el.appendChild(row);
   }
+  if (!crowd.length) return;
+  const row = document.createElement('div'), nm = document.createElement('span'), at = document.createElement('small'); row.className = 'mpLr bar'; nm.className = 'n'; nm.textContent = crowd.join(', ');
+  at.textContent = 'In the bar' + (way ? '' : ' · stop in at the turn or after your round'); nm.prepend(at); row.append(nm);
+  if (way) { const b = document.createElement('button'); b.className = 'mpb'; b.textContent = 'Join them'; b.onclick = e => { e.stopPropagation(); barJoin(); }; row.append(b); }
+  el.appendChild(row);
 }
 // following: their hole is built and the camera rides with their ball; my round waits where it was (the ball at rest, aimed)
 function mpFollow(id) {
@@ -13923,17 +13930,17 @@ function mapClubFit() {
   if (ci === G.club) return;
   G.club = ci; G.suggested = ci; G.carryKey = ''; updateAim(true);
 }
-function hideSheets() { if (['ballSheet', 'clubSheet', 'setSheet', 'avSheet'].some(q => $(q).classList.contains('on'))) profSend(); if ($('mapSheet').classList.contains('on')) mapClubFit(); const hv = $('howVid'); if (hv && !hv.paused) hv.pause(); document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on')); }
+function hideSheets() { barWatch(false); if (['ballSheet', 'clubSheet', 'setSheet', 'avSheet'].some(q => $(q).classList.contains('on'))) profSend(); if ($('mapSheet').classList.contains('on')) mapClubFit(); const hv = $('howVid'); if (hv && !hv.paused) hv.pause(); document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on')); }
 function syncBack() { const on = document.querySelector('.sheet.on'); document.querySelectorAll('.sheet').forEach(s => s.classList.toggle('hasBack', s === on && SHEET_BACK.length > 0)); }
 function openSheet(id) {
   const cur = document.querySelector('.sheet.on'), cid = cur && cur.id;
   if (!cid) SHEET_BACK.length = 0;
   else if (cid !== id) { const k = SHEET_BACK.indexOf(id); if (k >= 0) SHEET_BACK.length = k; else SHEET_BACK.push(cid); }
-  hideSheets(); addStatsChip(id); $(id).classList.add('on'); $('scrim').classList.add('on'); syncBack(); SFX.blip();
+  hideSheets(); addStatsChip(id); $(id).classList.add('on'); if (id === 'menuSheet') barWatch(true); $('scrim').classList.add('on'); syncBack(); SFX.blip();
 }
 function sheetBack() {
   const id = SHEET_BACK.pop(); if (!id) { closeSheets(); return; }
-  hideSheets(); if (id === 'menuSheet') syncMenu(); else if (id === 'profSheet' && !profView) openProfile(true); $(id).classList.add('on'); syncBack(); SFX.blip();
+  hideSheets(); if (id === 'menuSheet') syncMenu(); else if (id === 'profSheet' && !profView) openProfile(true); $(id).classList.add('on'); if (id === 'menuSheet') barWatch(true); syncBack(); SFX.blip();
 }
 // every menu screen except the main menu and Stats itself carries a small Stats shortcut with the player's level in its header
 function addStatsChip(id) {
@@ -14785,6 +14792,7 @@ function profDraw(o) {
     (o.pid ? '' : '<div class="stFun"><div>These are this device\'s numbers. Get a Player ID in Settings for a handicap, records and a profile on every device.</div></div>') +
     `<div class="stGrid">${card('Rounds', rounds)}${card('Best round', top ? fmtToPar(top.d) : '–', top ? top.best + ' · ' + top.c.short : '')}` +
     `${card('World records', o.pid ? held : '–', o.pid ? 'held now' : '')}${card('Holes in one', o.aces)}</div>` +
+    (o.tab ? `<div class="sub"><span>At the bar</span></div><div class="stGrid">${card('Chokers', o.tab[0])}${card('Beers', o.tab[1])}${card('Whiskeys', o.tab[2])}${card('Bought for others', o.tab[3])}</div>` : '') +
     `<div class="sub"><span>In ${o.mine ? 'my' : 'the'} bag</span></div>` +
     `<${tag} class="pfBall pfSet" id="pfSet"><div class="pfBag">${o.set.map(id => `<span>${clubTag(id)}</span>`).join('')}</div>${o.mine ? '<i>Change \u203a</i>' : ''}</${tag}>` +
     `<${tag} class="pfBall" id="pfBall"><canvas></canvas><span>${ballText(o.ball)}</span>${o.mine ? '<i>Change \u203a</i>' : ''}</${tag}>` +
@@ -14803,11 +14811,11 @@ function openProfile(again) {
   const reg = isReg(), st = reg ? PID.stats : null; profView = null;
   profDraw({
     name: playerName(), pid: reg ? PID.reg.pid : null, by: profCareer(st, histLocal()), rounds: reg ? 0 : ST.rounds,
-    aces: st && Array.isArray(st.aces) ? st.aces.length : ST.aces, ball: PROF.ball, av: PROF.av, bag: PROF.bag, set: PROF.set, mine: true
+    aces: st && Array.isArray(st.aces) ? st.aces.length : ST.aces, ball: PROF.ball, av: PROF.av, bag: PROF.bag, set: PROF.set, mine: true, tab: isAdmin() ? tabOf(PID.reg.pid) : null   // (while the bar is the admin's alone, so are its numbers)
   });
   if (again) return;
   $('profBody').parentNode.scrollTop = 0; openSheet('profSheet');
-  if (reg) Promise.all([pidRounds(), loadHcp(), profSync()]).then(() => { if ($('profSheet').classList.contains('on') && !profView) openProfile(true); }).catch(() => { });
+  if (reg) Promise.all([pidRounds(), loadHcp(), profSync(), isAdmin() && loadTabs()]).then(() => { if ($('profSheet').classList.contains('on') && !profView) openProfile(true); }).catch(() => { });
 }
 // another player's profile, from a tap on their name on a leaderboard, also during a round: the same page from their filed files, nothing to change on it.
 // A tap on my own name opens my own profile (outside a round). Kept 10 minutes a player
@@ -14823,14 +14831,14 @@ function openPlayer(pid, name) {
   if (c) playerDraw(); else $('profBody').innerHTML = '<div class="lb"><div class="empty">Loading\u2026</div></div>';
   openSheet('profSheet');
   if (c && Date.now() - c.at < 6e5) return;
-  Promise.all([rawJson(`stats/${pid}.json`), rawJson(`profiles/${pid}.json`), loadHcp(), ...Object.values(COURSES).filter(q => !q.alpha).map(q => loadRecords(q.key).catch(() => { }))]).then(
+  Promise.all([rawJson(`stats/${pid}.json`), rawJson(`profiles/${pid}.json`), loadHcp().then(() => isAdmin() && loadTabs()), ...Object.values(COURSES).filter(q => !q.alpha).map(q => loadRecords(q.key).catch(() => { }))]).then(
     ([st, pf]) => { PLAYERS[pid] = { at: Date.now(), st, ball: ballOf(pf && pf.ball), av: avOf(pf && pf.av), bag: bagOf(pf && pf.bag), set: bagIds(pf && pf.set) }; if (here()) playerDraw(); },
     () => { if (here() && !c) $('profBody').innerHTML = '<div class="lb"><div class="empty">This profile could not be reached.</div></div>'; }
   );
 }
 function playerDraw() {
   const v = profView, c = v && PLAYERS[v.pid]; if (!c) return;
-  profDraw({ name: v.name, pid: v.pid, by: profCareer(c.st, []), aces: c.st && Array.isArray(c.st.aces) ? c.st.aces.length : 0, ball: c.ball, av: c.av, bag: c.bag, set: c.set });
+  profDraw({ name: v.name, pid: v.pid, by: profCareer(c.st, []), aces: c.st && Array.isArray(c.st.aces) ? c.st.aces.length : 0, ball: c.ball, av: c.av, bag: c.bag, set: c.set, tab: isAdmin() ? tabOf(v.pid) : null });
 }
 // makes a leaderboard row open its player's profile
 function playerTap(el, pid, name) {
@@ -15517,16 +15525,52 @@ function barRoll(id) {
   return v;
 }
 function barDoor() { $('barDoor').hidden = !isAdmin(); }
+// A player's lifetime at the bar: [Chokers, beers, whiskeys, bought for others]. This device counts what it was served here (ordered or bought by a friend; one of a
+// kind every BAR_SIP ms at most, so a busy thumb does not count) and files its own total when the bar is left, as a signed "[profile]" issue; profile.yml keeps the
+// highest of each device in bartab.json {pid: {device: [...]}}, and a player's number is the sum of their devices.
+const BAR_SIP = 3e5, BAR_N = BAR_ITEMS.length, TAB = { n: [0, 0, 0, 0], sent: '', pid: null, last: {}, map: lsGet('ssg-bartabs', {}), at: 0, busy: false };
+{ const t = lsGet('ssg-bartab', null); if (t && Array.isArray(t.n) && t.n.length === 4) Object.assign(TAB, { n: t.n.map(v => v | 0), sent: String(t.sent || ''), pid: t.pid }); }
+const tabKeep = () => lsSet('ssg-bartab', { pid: TAB.pid, n: TAB.n, sent: TAB.sent });
+function barTally(i, n = 1, key = i) {
+  if (i < 0 || Date.now() - (TAB.last[key] || 0) < BAR_SIP) return; TAB.last[key] = Date.now();
+  if (TAB.pid !== PID.reg.pid) Object.assign(TAB, { pid: PID.reg.pid, n: [0, 0, 0, 0], sent: '' });   // (this device was another player's)
+  TAB.n[i] += n; tabKeep();
+}
+async function tabSend() {
+  if (!isReg() || !ghKey() || TAB.pid !== PID.reg.pid || TAB.busy || TAB.sent === TAB.n.join()) return; TAB.busy = true; const s = TAB.n.join();
+  try { if ((await ghIssue(`[profile] ${TAB.pid}`, 'From Galena!!! Pocket Edition.', await pidSign({ v: 1, pid: TAB.pid, at: Date.now(), tab: TAB.n }))).ok) { TAB.sent = s; tabKeep(); } } catch (e) { /* with the next visit */ }
+  TAB.busy = false;
+}
+async function loadTabs() {
+  if (Date.now() - TAB.at < 3e5) return; TAB.at = Date.now();
+  try { const m = await rawJson('bartab.json'); if (m && typeof m === 'object') lsSet('ssg-bartabs', TAB.map = m); } catch (e) { TAB.at = 0; }
+}
+function tabOf(pid) {
+  const t = [0, 0, 0, 0], d = Object.assign({}, (pid && own(TAB.map, pid) && TAB.map[pid]) || {}), me = isReg() && pid === PID.reg.pid && TAB.pid === pid ? PID.pub.slice(-10) : '';
+  if (me) d[me] = TAB.n.map((v, i) => Math.max(v, (Array.isArray(d[me]) && d[me][i]) || 0));
+  for (const a of Object.values(d)) if (Array.isArray(a)) a.forEach((v, i) => { if (i < 4) t[i] += v | 0; }); return t;
+}
+// who is in the bar, for Players online: looked up only while that list is open. "Join them" walks in where the bar's own doors do: from the title, or at the turn
+function barWatch(on) {
+  if (!on) { if (BAR.eye) { BAR.eye.stop(); BAR.eye = null; } BAR.look = false; return; }
+  if (!isAdmin() || BAR.eye || BAR.look || BAR.h) return; BAR.look = true;
+  (window.barNet ? Promise.resolve() : loadScript('bar/net.js')).then(() => {
+    if (!BAR.look || BAR.eye || !window.barNet || !isAdmin()) return; BAR.eye = window.barNet(true); BAR.eye.room.subscribe(mpList); mpList();
+  }).catch(() => { BAR.look = false; });
+}
+const barCrowd = () => (BAR.eye ? [...new Set(BAR.eye.room.list().map(p => p.name))] : []);
+const barWay = () => ($('title').classList.contains('on') && !MP.spec ? 'title' : $('done').classList.contains('on') && barTurn() ? 'turn' : '');
+function barJoin() { const w = barWay(); if (!w) return; closeSheets(); barOpen(w === 'turn'); }
 function barClose() {
   if (!BAR.h) return;
-  const h = BAR.h; BAR.h = null; h.unmount(); if (BAR.net) { BAR.net.stop(); BAR.net = null; } const el = $('bar'); if (el) el.remove();
+  const h = BAR.h; BAR.h = null; h.unmount(); if (BAR.net) { BAR.net.stop(); BAR.net = null; } tabSend(); const el = $('bar'); if (el) el.remove();
   W.stillDrawn = false; stillWake(); SFX.blip();
 }
 async function barOpen(turn) {
   turn = turn === true; if (!isAdmin() || BAR.h || BAR.ld || (turn && !barTurn())) return;
   BAR.ld = true;
-  try { if (!window.GalenaBar) await Promise.all([loadScript('bar/tv.js'), loadScript('bar/bar.js'), loadScript('bar/net.js')]); } catch (e) { console.warn(e); } finally { BAR.ld = false; }
-  if (!window.GalenaBar || !$(turn ? 'done' : 'title').classList.contains('on')) return;
+  try { if (!window.GalenaBar) await Promise.all([loadScript('bar/tv.js'), loadScript('bar/bar.js'), window.barNet || loadScript('bar/net.js')]); } catch (e) { console.warn(e); } finally { BAR.ld = false; }
+  if (!isAdmin() || !window.GalenaBar || !$(turn ? 'done' : 'title').classList.contains('on')) return;
   BAR.turn = turn;
   const el = document.createElement('div'), tab = {}; el.id = 'bar'; document.body.appendChild(el);
   const num = v => parseFloat(v) || 0, rows = () => Object.keys(tab).map(itemId => ({ itemId, count: tab[itemId] }));
@@ -15539,9 +15583,10 @@ async function barOpen(turn) {
     load: () => lsGet('ssg-bar', null), save: o => lsSet('ssg-bar', o), tab: rows,
     exit: () => { barClose(); if (turn) $('dNext').click(); },   // (to the 10th tee)
     had: id => turn && !!(G.bar && G.bar[id]),
+    buy: (id, n, all) => { tab[id] = (tab[id] || 0) + n + (all ? 1 : 0); barTally(BAR_N, n, 'buy' + id); if (all) barTally(BAR_ITEMS.indexOf(id)); }, treated: id => barTally(BAR_ITEMS.indexOf(id)),
     order: async id => {
       const dice = BAR_ITEMS.includes(id); if (dice && turn && G.bar && G.bar[id]) return { ok: false, error: 'limit', roll: null, outcome: null, tab: rows() };
-      const v = dice ? barRoll(id) : 0; tab[id] = (tab[id] || 0) + 1;
+      const v = dice ? barRoll(id) : 0; tab[id] = (tab[id] || 0) + 1; barTally(BAR_ITEMS.indexOf(id));
       return { ok: true, error: '', roll: v ? { sides: 6, value: v } : null, outcome: v ? barOutcome(id, v, turn ? G.bar.p : pals()) : null, tab: rows() };
     }
   });
@@ -17151,7 +17196,7 @@ function boot(data) {
   calibrateClubs(); calibrateDiscs();
   initThree(); initInput(); syncMenu();
   // a round restored after an update stays on its course (rounds from before the course switch were on the Legacy Course)
-  setCourse(courseStartKey(data)); initBoard(); pidSync().then(() => { profSync(); if (isReg()) Object.keys(COURSES).forEach(k => loadRecords(k)); }).catch(() => { }); refreshResume(); setTimeout(retryUnposted, 4000);
+  setCourse(courseStartKey(data)); initBoard(); pidSync().then(() => { profSync(); tabSend(); if (isReg()) Object.keys(COURSES).forEach(k => loadRecords(k)); }).catch(() => { }); refreshResume(); setTimeout(retryUnposted, 4000);
   showTitleHole();
   sizeCanvases();
   if (data && data.scores) { G.practice = !!data.practice; G.scores = data.scores; G.putts = data.putts || G.putts; if (data.pins) G.pins = data.pins; titleOff(); startHole(data.hole || 0); }

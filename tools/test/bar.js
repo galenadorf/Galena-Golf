@@ -15,6 +15,7 @@ const { open } = require('./browser'), path = require('path');
   check('open and greeted', await q(() => !!BAR.h && !$('bar').shadowRoot.querySelector('.tag.me').hidden && $('bar').shadowRoot.querySelector('p').textContent.length > 10));
   const btn = async (sel, n = 0) => p.locator('#bar ' + sel).nth(n).tap();
   await btn('.row button'); await p.waitForTimeout(300); await shot('menu'); await btn('.grid button', 1); await btn('.ask button', 1); await p.waitForTimeout(2200); await shot('beer');
+  const mine = () => q(() => BAR.net.room.list()[0].plate), had = await mine(); await p.touchscreen.tap(257, 298); check('served, and a tap on it (left of me, on the right half) finishes it', had === 'beer' && await mine() === '', [had, await mine()]);
   await btn('.row button', 1); await p.waitForTimeout(200); await shot('cheers');
   await btn('.row button'); check('tab counts', /1 x Beer/.test(await q(() => $('bar').shadowRoot.querySelector('.tabl').textContent)));
   await btn('.panel > button'); await p.touchscreen.tap(128, 400); check('stool moved and kept', (await q(() => lsGet('ssg-bar', {}).seat)) === 2, await q(() => lsGet('ssg-bar', {}).seat));
@@ -31,7 +32,7 @@ const { open } = require('./browser'), path = require('path');
   check('turned and back: same size', w0.join() === w1.join(), [w0, w1]); await shot('turned');
   // the television: it runs, stops with the app hidden, and Chicago is ahead (an hour of it)
   const tv = await q(async () => {
-    const c = $('bar').shadowRoot.querySelectorAll('canvas')[1], pic = () => c.toDataURL(), z = ms => new Promise(r => setTimeout(r, ms)), v = BAR.h.tv(), still = async () => { const a = pic(); await z(900); return a === pic(); };
+    const c = $('bar').shadowRoot.querySelectorAll('canvas')[1], pic = () => c.toDataURL(), z = ms => new Promise(r => setTimeout(r, ms)), v = BAR.h.tv(), still = async () => { const a = pic(); for (let i = 0; i < 9; i++) { await z(130); if (a !== pic()) return false; } return true; };
     const runs = !await still(); BAR.h.pause(); const stops = await still(); BAR.h.resume(); const again = !await still(); let ahead = true, n = 0;
     for (let i = 0; i < 36000; i++) { const s = v.score; if (s[0] <= s[1]) ahead = false; const k = v.now; v.tick(.1); if (v.now !== k) n++; } v.draw(); return [runs, stops, again, ahead, n > 300];
   });

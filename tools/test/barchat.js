@@ -41,10 +41,21 @@ const STUB = `<!doctype html><body><script>
   const BAR = {}; function barOpen() { const el = document.createElement('div'); el.id = 'bar'; el.style.cssText = 'position:fixed;inset:0'; document.body.append(el); BAR.net = barNet();
     BAR.h = GalenaBar.mount(el, { assetBase: 'bar/', room: BAR.net.room, chat: BAR.net.chat, order: async () => ({ ok: true }) }); }
 </script><script src="bar/bar.js"></script><script src="bar/net.js"></script>`;
+// profile.yml's own script, run here on what the game sent: the highest of each device is kept, a second device is added, rubbish is refused
+async function filed(env, players) {
+  const y = fs.readFileSync(path.join(__dirname, '../../.github/workflows/profile.yml'), 'utf8'), code = y.slice(y.indexOf('script: |') + 9), disk = { 'players.json': JSON.stringify(players) }, said = [];
+  const fake = { readFileSync: f => { if (!(f in disk)) throw new Error('none'); return disk[f]; }, writeFileSync: (f, t) => { disk[f] = t; }, mkdirSync() {}, readdirSync: () => [] };
+  const run = async msg => { const e = msg ? Object.assign({}, env, msg) : env, issue = { number: 1, body: '```json\n' + JSON.stringify(e) + '\n```' };
+    await new (async () => {}).constructor('require', 'github', 'context', 'core', 'exec', code)(m => (m === 'fs' ? fake : require(m)), { rest: { issues: { createComment: async o => said.push(o.body), update: async () => {}, listForRepo: 0 } }, paginate: async () => [] },
+      { payload: { issue }, repo: {} }, { warning: t => said.push(t), setFailed: t => said.push(t) }, { exec: async () => 0 }); };
+  await run(); const key = env.key.slice(-10), one = disk['bartab.json']; check('profile.yml keeps the tab', one && JSON.parse(one).P002[key].join() === '1,0,0,2', said);
+  disk['bartab.json'] = JSON.stringify({ P002: { [key]: [5, 0, 0, 1], other: [1, 1, 1, 1] } }); await run(); check('never down, other phones kept', disk['bartab.json'].trim() === JSON.stringify({ P002: { [key]: [5, 0, 0, 2], other: [1, 1, 1, 1] } }), disk['bartab.json']);
+  await run({ msg: env.msg.replace('[1,0,0,2]', '[999,0,0,2]') }); check('a changed tab is refused', !/999/.test(disk['bartab.json']) && /signature/.test(said[said.length - 1]), said[said.length - 1]);
+}
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] }), errors = [];
   const add = async game => {
-    const c = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true }), p = await c.newPage(), i = pages.length;
+    const c = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true }), p = await c.newPage(), i = pages.length; p.setDefaultTimeout(9000);
     p.on('pageerror', e => errors.push(i + ': ' + e.message));
     await p.route('**/*', r => {
       const u = r.request().url(); if (/\/players\.json/.test(u)) return r.fulfill({ json: roster, headers: { 'access-control-allow-origin': '*' } });
@@ -53,6 +64,7 @@ const STUB = `<!doctype html><body><script>
     await wire(p); await p.goto(BASE + (game ? 'index.html' : 'stub.html')); pages.push(p); return p;
   };
   const games = await Promise.all([add(true), add(true)]), light = await Promise.all(Array.from({ length: 7 }, () => add(false))), P = [...games, ...light]; await wait(3000);
+  await Promise.all(games.map(p => p.waitForFunction(() => PID.at > 0 && PID.key, null, { timeout: 40000 }))); await wait(1500);   // (the start's own look at the roster is over)
   const pubs = await Promise.all(P.map(p => p.evaluate(async () => { await pidInit(); return PID.pub; })));
   roster = pubs.map((k, i) => ({ id: 'P' + String(i + 1).padStart(3, '0'), name: ['Kalle', 'Andy', 'Bo', 'Cal', 'Dan', 'Ed', 'Fred', 'Gus', 'Hank'][i], keys: [{ k }], admin: i === 0 }));
   const enter = i => P[i].evaluate(r => { PID.reg = { pid: r.id, name: r.name, admin: true }; lsSet('ssg-bar', { seat: 5 }); if (window.barDoor) barDoor(); return barOpen(); }, roster[i]);
@@ -82,6 +94,16 @@ const STUB = `<!doctype html><body><script>
     const s = $('bar').shadowRoot, r = s.querySelector('.chat').getBoundingClientRect(), i = s.querySelector('input').getBoundingClientRect(); return r.bottom <= 470 && r.top > 60 && i.bottom < 470 && s.querySelector('.log').clientHeight > 50; }));
   await key(0); await P[1].locator('#bar .top button').tap(); const heard = P[0].evaluate(() => new Promise(z => { BAR.net.room.onEvent(e => z(e.type)); setTimeout(() => z('none'), 5000); }));
   await wait(200); await P[1].locator('#bar .row button').nth(1).tap(); check('cheers seen', await heard === 'cheers', await heard);
+  // buying: one for a friend (picked in the menu, then by a tap on them), a round for everyone; it stands before them, and both count it
+  await P[0].locator('#bar .top button').tap(); const sh = (i, f) => P[i].evaluate(f), menu = (i, w, n) => P[i].locator('#bar .row button').nth(0).tap().then(() => P[i].locator('#bar .for button').nth(w).tap()).then(() => P[i].locator('#bar .grid button').nth(n).tap());
+  for (const i of [0, 1]) await sh(i, () => { window.sent = []; window.ghIssue = async (t, x, e) => { window.sent.push(e); return { ok: true }; }; window.ghKey = () => 'k'; });
+  await P[1].locator('#bar .row button').nth(0).tap(); await wait(200); await shot(1, 'for'); await P[1].locator('#bar .panel > button').first().tap();
+  await menu(1, 2, 1); check('a beer for a friend', await until(0, () => /Andy bought you a Beer!/.test($('bar').shadowRoot.querySelector('.say').textContent) && BAR.net.room.list()[0].plate === 'beer')); await wait(300); await shot(0, 'bought');
+  check('no die, and not before me', await sh(0, () => !G.bar) && await sh(1, () => BAR.net.room.list()[0].plate === '')); await wait(4100);
+  await menu(1, 1, 0); check('a round for everyone', await until(0, () => BAR.net.room.list().every(p => p.plate === 'hot_dog')) && await until(1, () => BAR.net.room.list().every(p => p.plate === 'hot_dog'))); await wait(300); await shot(0, 'round');
+  check('both count it', (await sh(0, () => TAB.n.join())) === '1,1,0,0' && (await sh(1, () => TAB.n.join())) === '1,0,0,2', [await sh(0, () => TAB.n), await sh(1, () => TAB.n)]);
+  const at = await sh(0, () => { const r = [...$('bar').shadowRoot.querySelectorAll('.tag:not(.me)')][0].getBoundingClientRect(); return [r.left + r.width / 2, r.top - 25]; });
+  await P[0].touchscreen.tap(...at); await wait(200); check('a tap on a friend: for them', await sh(0, () => $('bar').shadowRoot.querySelector('.for [aria-pressed=true]').textContent) === 'Andy'); await P[0].locator('#bar .panel > button').first().tap(); await P[0].locator('#bar .row button').nth(2).tap();
   // a newcomer, with both who spoke: the chat so far; then one who spoke leaves and the last copy comes from the friends
   await enter(2); check('a newcomer gets the chat', await until(2, has, 'Who three-putted 7?') && await until(2, has, 'Nice shot'), await talk(2));
   for (const i of [3, 4]) await enter(i); await wait(700); check('Debra comes in with the fourth', await P[0].evaluate(() => BAR.net.room.list().length) === 5);
@@ -115,7 +137,12 @@ const STUB = `<!doctype html><body><script>
   await P[7].evaluate(() => { BAR.net.stop(); }); await P[8].evaluate(() => { BAR.net.stop(); BAR.h.unmount(); document.getElementById('bar').remove(); localStorage.clear(); }); await until(0, crowd, 7); kept.clear();
   await enter(8); check('a friend hands a newcomer the chat', await until(8, has, 'Next round is on Andy')); await until(0, crowd, 8);
   await P[8].context().close(); check('a phone that vanishes leaves', await until(0, crowd, 7));
-  kept.clear(); await P[1].evaluate(() => { barClose(); }); check('leaving empties the stool', await until(0, crowd, 6)); await enter(1); check('back in: the chat is kept', await until(1, has, 'Next round is on Andy') && await until(1, crowd, 7), (await talk(1)).length);
+  kept.clear(); await P[1].evaluate(() => { barClose(); }); check('leaving empties the stool', await until(0, crowd, 6));
+  const env = (await sh(1, () => window.sent))[0]; check('the tab is filed on leaving', !!env && JSON.parse(env.msg).tab.join() === '1,0,0,2', env && env.msg);
+  await filed(env, roster); await sh(1, () => { lsSet('ssg-bartabs', TAB.map = { P001: { a: [3, 2, 0, 1], b: [1, 0, 0, 0] } }); TAB.at = Date.now(); openProfile(); });
+  check('on the profile', await sh(1, () => /At the bar\s*Chokers1Beers0Whiskeys0Bought for others2/.test($('profBody').textContent)) && await sh(1, () => tabOf('P001').join()) === '4,2,0,1'); await shot(1, 'profile'); await sh(1, () => closeSheets());
+  await sh(1, () => openSheet('menuSheet')); check('Players online shows the bar', await until(1, () => /In the bar/.test($('mpList').textContent) && /Kalle/.test($('mpList').textContent)), await sh(1, () => $('mpList').textContent)); await wait(300); await shot(1, 'online');
+  check('looking is not being there', await sh(0, () => BAR.net.room.list().length) === 6); await P[1].locator('.mpLr.bar button').tap(); await until(1, () => !!BAR.h); check('back in: the chat is kept', await until(1, has, 'Next round is on Andy') && await until(1, crowd, 7), (await talk(1)).length);
   // no connection at all: said so, and nothing pretends to be sent
   down = true; await P[2].evaluate(() => { BAR.net.stop(); BAR.h.unmount(); document.getElementById('bar').remove(); barOpen(); }); await wait(800);
   const off = await say(2, 'hello?'); check('offline is said', off.error === 'offline' && !(await talk(2)).includes('Bo: hello?'), off);
