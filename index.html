@@ -15566,10 +15566,15 @@ function barClose() {
   const h = BAR.h; BAR.h = null; h.unmount(); if (BAR.net) { BAR.net.stop(); BAR.net = null; } tabSend(); const el = $('bar'); if (el) el.remove();
   W.stillDrawn = false; stillWake(); SFX.blip();
 }
+// the front nine in the bartenders' words, and what they make of it (the game gives up birdies easily: even par is nothing special)
+function barFront() {
+  const d = G.scores.slice(0, 9).reduce((a, v, i) => a + (v || 0) - HOLE_DEFS[i].par, 0);
+  return { front: d ? Math.abs(d) + (d < 0 ? ' under' : ' over') : 'Even par', mood: d <= -4 ? 'turnGood' : d >= 2 ? 'turnBad' : 'turnOk' };
+}
 async function barOpen(turn) {
   turn = turn === true; if (!isAdmin() || BAR.h || BAR.ld || (turn && !barTurn())) return;
   BAR.ld = true;
-  try { if (!window.GalenaBar) await Promise.all([loadScript('bar/tv.js'), loadScript('bar/bar.js'), window.barNet || loadScript('bar/net.js')]); } catch (e) { console.warn(e); } finally { BAR.ld = false; }
+  try { if (!window.GalenaBar) await Promise.all([loadScript('bar/tv.js'), loadScript('bar/lines.js').then(() => loadScript('bar/bar.js')), window.barNet || loadScript('bar/net.js')]); } catch (e) { console.warn(e); } finally { BAR.ld = false; }
   if (!isAdmin() || !window.GalenaBar || !$(turn ? 'done' : 'title').classList.contains('on')) return;
   BAR.turn = turn;
   const el = document.createElement('div'), tab = {}; el.id = 'bar'; document.body.appendChild(el);
@@ -15579,7 +15584,7 @@ async function barOpen(turn) {
   BAR.net = window.barNet();   // (who else is there, and the chat: bar/net.js)
   BAR.h = window.GalenaBar.mount(el, {
     room: BAR.net.room, chat: BAR.net.chat,
-    assetBase: 'bar/', assetQuery: '?v=' + BUILD, context: { where: turn ? 'turn' : 'test', courseName: 'Woodbine' }, player: { id: PID.reg.pid, name: PID.reg.name }, safe,
+    assetBase: 'bar/', assetQuery: '?v=' + BUILD, context: { where: turn ? 'turn' : 'test', courseName: 'Woodbine', ...(turn ? barFront() : {}) }, player: { id: PID.reg.pid, name: PID.reg.name }, safe,
     load: () => lsGet('ssg-bar', null), save: o => lsSet('ssg-bar', o), tab: rows,
     exit: () => { barClose(); if (turn) $('dNext').click(); },   // (to the 10th tee)
     had: id => turn && !!(G.bar && G.bar[id]),

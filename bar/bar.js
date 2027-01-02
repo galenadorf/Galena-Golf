@@ -30,54 +30,13 @@
   // what is served stands toward the middle of the bar: right of whoever sits on the left half, left of whoever sits on the right half. turn: the half where its
   // picture is mirrored (the mug's handle to its drinker, the hot dog along the counter); flat: it lies along the counter's slope
   const PW = 22, PH = 18, MIDS = 4, side = k => (k < MIDS ? 1 : -1), LIE = { hot_dog: { turn: 1, flat: true }, beer: { turn: 1 }, burger: { turn: -1 }, whiskey: { turn: -1 }, pretzel: { turn: -1, flat: true } };
-  const LINES = [
-    { npc: 'rachel', when: 'greet', face: 'happy', text: 'Look who it is! Best swing in Stockton. Sit anywhere, hon.' },
-    { npc: 'rachel', when: 'greet', face: 'laugh', text: 'You made it! I was this close to talking to the pretzels.' },
-    { npc: 'rachel', when: 'greet', face: 'wink', text: 'Hey, you! I saved you every stool.' },
-    { npc: 'debra', when: 'greet', face: 'grump', text: 'Spikes off the stool. I just wiped that.' },
-    { npc: 'debra', when: 'greet', face: 'eyeroll', text: 'Oh good. Another golfer with a story.' },
-    { npc: 'rachel', when: 'order', face: 'wink', text: 'Coming right up. You earned it, whatever you shot.' },
-    { npc: 'rachel', when: 'order', face: 'laugh', text: 'Great choice! I say that to everybody, but I mean it with you.' },
-    { npc: 'rachel', when: 'order', face: 'happy', text: 'Ooh, yes. That pairs beautifully with a three-putt.' },
-    { npc: 'rachel', when: 'order', face: 'calm', text: 'One of those, and zero judgment. Okay, a little judgment.' },
-    { npc: 'debra', when: 'order', face: 'grump', text: 'Fine. But you carry that the way you putt and I am not mopping.' },
-    { npc: 'debra', when: 'order', face: 'think', text: 'That should help your back nine. Nothing else has.' },
-    { npc: 'debra', when: 'many', face: 'eyeroll', text: 'Another one? You know the cart has a weight limit.' },
-    { npc: 'rachel', when: 'buy', face: 'happy', text: 'Well, aren\'t you sweet! I am telling everybody.' },
-    { npc: 'rachel', when: 'buy', face: 'wink', text: 'Big spender! That is more than your skins winnings, hon.' },
-    { npc: 'debra', when: 'buy', face: 'think', text: 'You are buying? Let me write down the date.' },
-    { npc: 'debra', when: 'buy', face: 'grump', text: 'Generous. Now tip like it.' },
-    { npc: 'rachel', when: 'treat', face: 'laugh', text: 'Somebody likes you! Drink up before they change their mind.' },
-    { npc: 'rachel', when: 'treat', face: 'happy', text: 'On the house! Well. On their house.' },
-    { npc: 'debra', when: 'treat', face: 'eyeroll', text: 'Say thank you. You were raised better than that. Probably.' },
-    { npc: 'debra', when: 'treat', face: 'chat', text: 'Free one. They want something. Count your clubs.' },
-    { npc: 'rachel', when: 'many', face: 'shock', text: 'Wow! Somebody came hungry!' },
-    { npc: 'rachel', when: 'many', face: 'laugh', text: 'I am going to need a bigger tab!' },
-    { npc: 'rachel', when: 'cheers', face: 'happy', text: 'Cheers! May your next one find the short grass!' },
-    { npc: 'rachel', when: 'cheers', face: 'laugh', text: 'Cheers! To the ones that stayed in bounds!' },
-    { npc: 'debra', when: 'cheers', face: 'chat', text: 'Cheers. To your scorecard, may it rest in peace.' },
-    { npc: 'rachel', when: 'good', face: 'laugh', text: 'Look at you! I knew it. I had my fingers crossed and everything.' },
-    { npc: 'rachel', when: 'good', face: 'happy', text: 'Ooh, that is a good one! Go show that tenth tee who is boss.' },
-    { npc: 'rachel', when: 'good', face: 'wink', text: 'See? I gave you the lucky one.' },
-    { npc: 'debra', when: 'good', face: 'eyeroll', text: 'Great. Now you have no excuses.' },
-    { npc: 'debra', when: 'good', face: 'grump', text: 'Even a blind squirrel finds a fairway.' },
-    { npc: 'rachel', when: 'bad', face: 'shock', text: 'Oh no. Oh, honey. Maybe walk it off?' },
-    { npc: 'rachel', when: 'bad', face: 'think', text: 'That one had been sitting there a while. I should have said something.' },
-    { npc: 'rachel', when: 'bad', face: 'calm', text: 'Well, it builds character. You are about to have so much character.' },
-    { npc: 'debra', when: 'bad', face: 'laugh', text: 'Ha! Made my whole shift.' },
-    { npc: 'debra', when: 'bad', face: 'happy', text: 'Restroom is on 14. Good luck getting there.' },
-    { npc: 'rachel', when: 'limit', face: 'calm', text: 'One of those per round, hon. House rule.' },
-    { npc: 'debra', when: 'limit', face: 'grump', text: 'You had yours. Live with it.' },
-    { npc: 'rachel', when: 'chat', face: 'think', text: 'You know what I love about your swing? There is just so much of it.' },
-    { npc: 'rachel', when: 'chat', face: 'calm', text: 'Somebody left a 7 iron in the restroom again. I do not ask.' },
-    { npc: 'rachel', when: 'chat', face: 'happy', text: 'You look like somebody who is about to par something.' },
-    { npc: 'rachel', when: 'chat', face: 'shock', text: 'You hit it WHERE? No, no, that is impressive. In its way.' },
-    { npc: 'rachel', when: 'chat', face: 'wink', text: 'That was not a bad shot. The hole was just in the wrong place.' },
-    { npc: 'rachel', when: 'chat', face: 'laugh', text: 'Is it a lost ball if you know exactly which pond it is in?' },
-    { npc: 'debra', when: 'chat', face: 'eyeroll', text: 'I have seen better lies in a marriage.' },
-    { npc: 'debra', when: 'chat', face: 'think', text: 'You ever think about bowling? It has gutters. You would feel at home.' },
-    { npc: 'debra', when: 'chat', face: 'happy', text: 'I like you. You make everybody else feel good about their game.' }
-  ];
+  // what they say is lines.js, flattened here; id: a short mark of each, for remembering what this player has heard
+  const mark = t => { let h = 5381; for (const c of t) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h.toString(36); };
+  const { people: KNOWN = {}, ...SAID } = window.BarLines || {};
+  const flat = by => Object.entries(by).flatMap(([npc, kinds]) => Object.entries(kinds).flatMap(([when, l]) => l.map(q => {
+    const k = q.indexOf('|'); return { npc, when, face: q.slice(0, k), text: q.slice(k + 1), id: mark(npc + q) };
+  })));
+  const LINES = flat(SAID), OWN = ['greet', 'turn', 'chat'];   // (OWN: when what they know about this player may come up)
   const TEXT = { roll: 'Roll it', never: 'Never mind', gamble: 'This one is a gamble. It could help your back nine, or wreck it.', show: 'Test roll: it will not touch any round.', rolling: 'Rolling...',
     test: 'Leave (test)', before: 'Leave', after: 'Leave', turn: 'To the 10th tee', menu: 'Menu', cheers: 'Cheers', tab: 'Your tab', none: 'Nothing on your tab yet.',
     chat: 'Chat', send: 'Send', say: 'Say something', pub: 'Chat is public', off: 'No connection. Trying again...', quiet: 'Nobody has said anything yet.',
@@ -153,10 +112,12 @@
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
     const where = (host.context && host.context.where) || 'before', calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const url = n => host.assetBase + 'img/' + n + '.webp' + (host.assetQuery || '');
-    const saved = (host.load && host.load()) || {}, img = {};
+    const saved = (host.load && host.load()) || {}, img = {}; const me = (host.player && host.player.id) || '', about = Object.prototype.hasOwnProperty.call(KNOWN, me) ? KNOWN[me] : {};
+    const lines = LINES.concat(flat(Object.fromEntries(Object.entries(about).map(([npc, l]) => [npc, { own: l }])))), heard = Array.isArray(saved.heard) ? saved.heard.slice(-lines.length) : [];
+    const keep = () => { if (host.save) host.save({ seat: st.moved ? st.seat : saved.seat, heard: heard.slice(-lines.length) }); };
     const st = {
       dead: false, paused: false, ready: false, seat: SEATS[saved.seat] ? saved.seat : 5, plate: null, lifts: new Map(), bubs: new Map(), rolls: new Map(), unread: 0, sat: new Map(), busy: false, orders: 0,
-      pose: STAFF.map((s, i) => ({ p: 'idle', i: i * 3, until: 0 })), used: {}
+      pose: STAFF.map((s, i) => ({ p: 'idle', i: i * 3, until: 0 })), pokes: []
     };
 
     // everyone at the bar, me included; just me while the host has no room of others
@@ -299,11 +260,15 @@
     /* ---------- what happens ---------- */
     function speak(when, npc) {
       for (const h of words.querySelectorAll('small, .out')) h.remove();   // (the hint goes with the first thing said after the greeting)
-      const all_ = LINES.filter(l => l.when === when && (npc ? l.npc === npc : working(STAFF.find(q => q.id === l.npc)))), used = st.used[when + (npc || '')] || (st.used[when + (npc || '')] = []);
-      let pool = all_.filter(l => !used.includes(l)); if (!pool.length) { used.length = 0; pool = all_; }
-      const l = pool[Math.random() * pool.length | 0]; if (!l) return null;
-      used.push(l); const s = STAFF.find(q => q.id === l.npc);
-      who.textContent = s.name; line.textContent = l.text;
+      // (when: one or more kinds, one of them picked evenly, so the lines about this very thing are not lost among the general ones. Of those, one not heard
+      // yet; once all are, the one heard longest ago or close to it. heard goes with the player from visit to visit)
+      const can = k => lines.filter(l => l.when === k && (npc ? l.npc === npc : working(STAFF.find(q => q.id === l.npc)))), kinds = [].concat(when);
+      const own = kinds.some(k => OWN.includes(k)) ? can('own') : [], sets = own.length && Math.random() < (own.some(l => !heard.includes(l.id)) ? .5 : .08) ? [own] : kinds.map(can).filter(l => l.length);
+      const pool = sets[Math.random() * sets.length | 0] || [], fresh_ = pool.filter(l => !heard.includes(l.id));
+      const old = pool.slice().sort((a, b) => heard.indexOf(a.id) - heard.indexOf(b.id)), from = fresh_.length ? fresh_ : old.slice(0, Math.ceil(old.length / 3));
+      const l = from[Math.random() * from.length | 0]; if (!l) return null;
+      const n = heard.indexOf(l.id); if (n >= 0) heard.splice(n, 1); heard.push(l.id); const s = STAFF.find(q => q.id === l.npc);
+      who.textContent = s.name; line.textContent = l.text.replace(/\{name\}/g, (host.player && host.player.name) || 'you').replace(/\{front\}/g, (host.context && host.context.front) || '');
       face.style.backgroundImage = `url("${url('faces')}")`; face.style.backgroundSize = '672px 240px';
       face.style.backgroundPosition = `${-112 * s.faces[l.face]}px ${-120 * s.row}px`;
       return STAFF.indexOf(s);
@@ -382,14 +347,15 @@
       if (!r || !r.ok) { who.textContent = TEXT.menu; line.textContent = TEXT.sorry; return; }
       if (r.roll) {   // (the game rolled and has already kept it: this only shows it)
         big.hidden = true;   // (it would hide the die)
-        st.orders++; st.plate = m; seating(); const i = speak('order'); who.textContent = m.name; line.textContent = TEXT.rolling; if (i != null) pose(i, m.pose, 1400);
+        st.orders++; st.plate = m; seating(); const i = speak(['order', 'order_' + m.id]); who.textContent = m.name; line.textContent = TEXT.rolling; if (i != null) pose(i, m.pose, 1400);
         if (host.room) host.room.send(`roll:${m.id}:${r.roll.value}`);
         toss(ME, r.roll.value, () => {
-          const o = r.outcome, k = speak(o.good ? 'good' : 'bad'), e = el('span', 'out ' + (o.good ? 'good' : 'bad')); e.append(el('strong', '', o.title), ' ' + o.text); words.prepend(e); if (k != null) pose(k, 'chat', 3500);
+          const o = r.outcome, k = speak(o.good ? 'good' : m.id === 'whiskey' ? ['bad', 'bad_whiskey'] : 'bad');
+          const e = el('span', 'out ' + (o.good ? 'good' : 'bad')); e.append(el('strong', '', o.title), ' ' + o.text); words.prepend(e); if (k != null) pose(k, 'chat', 3500);
         });
         return;
       }
-      const i = speak(++st.orders > 3 && st.orders % 2 === 0 ? 'many' : 'order'); if (i != null) pose(i, m.pose, 3500);
+      const i = speak(++st.orders > 3 && st.orders % 2 === 0 ? 'many' : ['order', 'order_' + m.id]); if (i != null) pose(i, m.pose, 3500);
       st.plate = m; seating(); redraw();
     }
     function raise(id) { st.lifts.set(id, performance.now() + 1600); redraw(); wait(); }
@@ -437,15 +403,16 @@
     function tap(e) {
       if (!st.ready) return;
       const b = scene.getBoundingClientRect(), x = (e.clientX - b.left) / scale + ox, y = (e.clientY - b.top) / scale + oy;
-      if (tv && Math.abs(x - TV.x - TV.w / 2) < 32 && Math.abs(y - TV.y - TV.h / 2) < 22) { big.hidden = false; bigDraw(); return; }
+      if (tv && Math.abs(x - TV.x - TV.w / 2) < 32 && Math.abs(y - TV.y - TV.h / 2) < 22) { big.hidden = false; bigDraw(); const i = speak('tv'); if (i != null) pose(i, 'chat', 3000); return; }
       if (st.plate) { const [px, py] = plateBox(st.seat); if (Math.abs(x - px - PW / 2) < 14 && y > py - 4 && y < py + PH + 4) { st.plate = null; seating(); redraw(); return; } }
       const s = STAFF.findIndex(q => working(q) && Math.abs(x - q.x) < 21 && y > 150 && y < 212);
       const pal = [...st.sat].find(([k, p]) => p.id !== ME && Math.abs(x - SEATS[k][0]) < 16 && y > SEATS[k][1] - 44 && y < SEATS[k][1] + 26);
       if (pal && host.buy) { open(pal[1].id); return; }
-      if (s >= 0) { speak('chat', STAFF[s].id); pose(s, 'chat', 3000); return; }
+      if (s >= 0) {   // (a fourth tap within eight seconds is poking)
+        const n = performance.now(); st.pokes = st.pokes.filter(t => n - t < 8000); st.pokes.push(n); const poke = st.pokes.length > 3; if (poke) st.pokes = []; speak(poke ? 'poke' : 'chat', STAFF[s].id); pose(s, 'chat', 3000); return; }
       if (y < 205 || y > 320) return;
       let k = 0; SEATS.forEach((q, i) => { if (Math.abs(q[0] - x) < Math.abs(SEATS[k][0] - x)) k = i; });
-      if (!st.sat.has(k)) { st.seat = k; seating(); if (host.save) host.save(Object.assign({}, saved, { seat: k })); redraw(); }
+      if (!st.sat.has(k)) { st.seat = k; seating(); st.moved = true; keep(); redraw(); }
     }
     for (const m of MENU) {
       const b = el('button'), i = el('i'); i.style.cssText = `background-image:url("${url('icons')}");background-size:576px 80px;background-position:${-96 * m.icon}px 0`;
@@ -467,14 +434,14 @@
     Promise.all(FILES.map(n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(img[n] = i); i.onerror = no; i.src = url(n); }))).then(() => {
       if (st.dead) return;
       st.ready = true; seating(); st.people = people(); if (host.chat) chatFill(); bMenu.disabled = bCheers.disabled = false; const now = performance.now(); st.pose.forEach((q, i) => { q.until = now + 3000 + i * 1700; });
-      const i = speak('greet'); if (i != null) st.pose[i].p = 'chat'; layout(); wait(); tvRun(); if (!saved.seat && saved.seat !== 0) tabHint();
+      const c = host.context || {}, i = speak(where === 'turn' ? (c.front ? ['turn', c.mood || 'turnOk'] : 'turn') : 'greet'); if (i != null) st.pose[i].p = 'chat'; layout(); wait(); tvRun(); if (!saved.seat && saved.seat !== 0) tabHint();
     }, () => { if (!st.dead) line.textContent = TEXT.fail; });
     function tabHint() { const h = el('small', '', TEXT.hint); h.style.cssText = 'display:block;margin-top:6px;color:#cdb48c;font-size:14px'; words.append(h); }
     layout();
 
     return {
       unmount() {
-        if (st.dead) return; st.dead = true; cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(tvT);
+        if (st.dead) return; if (st.ready) keep(); st.dead = true; cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(tvT);
         ro.disconnect(); for (const f of undo) f(); document.removeEventListener('visibilitychange', vis); sh.replaceChildren();
       },
       pause() { st.paused = true; clearTimeout(timer); timer = 0; clearTimeout(tvT); tvT = 0; },

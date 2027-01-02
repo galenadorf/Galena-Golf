@@ -40,7 +40,7 @@ const STUB = `<!doctype html><body><script>
   async function pidInit() { const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']); PID.key = k.privateKey; PID.pub = b64(new Uint8Array(await crypto.subtle.exportKey('spki', k.publicKey))); PID.fp = PID.pub.slice(40, 60); }
   const BAR = {}; function barOpen() { const el = document.createElement('div'); el.id = 'bar'; el.style.cssText = 'position:fixed;inset:0'; document.body.append(el); BAR.net = barNet();
     BAR.h = GalenaBar.mount(el, { assetBase: 'bar/', room: BAR.net.room, chat: BAR.net.chat, order: async () => ({ ok: true }) }); }
-</script><script src="bar/bar.js"></script><script src="bar/net.js"></script>`;
+</script><script src="bar/lines.js"></script><script src="bar/bar.js"></script><script src="bar/net.js"></script>`;
 // profile.yml's own script, run here on what the game sent: the highest of each device is kept, a second device is added, rubbish is refused
 async function filed(env, players) {
   const y = fs.readFileSync(path.join(__dirname, '../../.github/workflows/profile.yml'), 'utf8'), code = y.slice(y.indexOf('script: |') + 9), disk = { 'players.json': JSON.stringify(players) }, said = [];
