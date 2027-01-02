@@ -28,6 +28,44 @@
     { id: 'bets', name: 'Football', how: 'The game on TV, for peanuts. Everyone here sees the same plays.' },
     { id: 'juke', name: 'Jukebox', how: 'It’s been broken since 1994. Tap it to kick it.' }
   ];
+  // the rules behind the i button. [die, ...] is a row of dice
+  const HOW = {
+    liar: [
+      'Everybody rolls five dice. You only see your own.',
+      'On your turn, bid how many of one number you think are on the whole table, everybody’s dice together. “Six fives” says there are at least six fives.',
+      'Ones are wild: they count as any number. So these are three fives:',
+      [1, 5, 5, 2, 4],
+      'Every bid must beat the last one: more dice of any number, or just as many of a higher number. After six fives: six sixes, or seven of anything.',
+      'Think the last bid is too high? Call “Liar!” and all the dice are shown. If the bid was good, you take a strike. If it wasn’t, the bidder does.',
+      'Three strikes and you’re out. Last one sitting wins.'
+    ],
+    bags: [
+      'Flick a bag up the board. The harder the flick, the farther it goes.',
+      'On the board is 1 point, in the hole is 3. Bags can knock each other about.',
+      'Each round’s points cancel out: only the better player scores, and only the difference. First to 21 wins.'
+    ],
+    darts: [
+      'Hold your thumb on the picture: the sight sits above it, and it sways. Let go to throw.',
+      'Three darts a turn. Start at 301 and get down to exactly nothing.',
+      'The thin outer ring counts double, the thin inner ring triple. Green round the middle is 25, red is 50.',
+      'Go below nothing and the turn is a bust: you are back where it started.'
+    ],
+    pin: [
+      'Tap to start. A line sweeps across: tap to stop it. A spot runs along the line: tap to stop that too.',
+      'The ball flies at the spot, and the wind moves it just as far as the white arrow is long. So aim that much the other way.',
+      'Don’t wait: after two trips there and back they speed up.',
+      'The first swing of the day counts. The rest are practice. A new hole every day.'
+    ],
+    putt: [
+      'Flick the ball toward the glass. It sets off the way you flick it.',
+      'The floor slopes the way the yellow arrows point, and the ball drifts with it. Aim a little the other way.',
+      'Too soft stops short, much too hard jumps out. Count how many you make in a row.'
+    ],
+    flip: ['Tap to flip the coasters, tap again to catch them as they come down past the hand.', 'Each catch adds one more to the stack, and it gets harder.'],
+    pull: ['A ticket costs 4 peanuts. Swipe each of the three strips open.', 'Three of a kind across wins: pretzels 5, beers 15, whiskeys 40, Chokers 250.', 'Peanuts are worth nothing at all. Run out and Rachel finds you some more.'],
+    bets: ['Bet peanuts on the game on TV. Everybody here sees the same game at the same time.', 'Pick how many, then what happens next. Each button says what it pays, your own peanuts included.'],
+    juke: ['It’s been broken since 1994. Kick it. That’s the game.']
+  };
   const START = 50,
     PITY = 20,
     TABCOST = 4,
@@ -104,7 +142,11 @@
     .gl{font-size:14px;line-height:19px;height:57px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;color:#f6e9d2}
     .gl p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}.gl b{font:600 13px Oswald,sans-serif;color:#e0894a;margin-right:6px}.gl .me b{color:#f2b632}.gc input{height:44px}
     .gc .write button{min-height:44px;font-size:15px}
-    .tight .gl{height:19px}.tight .wall.w{display:none}.typing .gb,.typing .gf,.typing .gq,.typing .bk{display:none}.typing .gc{flex:1;border:0;padding:0;min-height:0}.typing .gl{flex:1;height:auto}.typing .gl p{white-space:normal}
+    .tight .gl{height:19px}.tight .wall.w{display:none}.typing .gb,.typing .gf,.typing .gq,.typing .bk,.typing .how,.typing .rules{display:none}
+    .play .top .how{width:44px;padding:0;margin-left:auto;font:italic 700 22px/1 Georgia,serif;text-transform:none}.play .top .how[aria-pressed=true]{background:#f2b632;color:#14100e}
+    .rules{display:none}.ruling:not(.typing) .rules{display:flex;flex-direction:column;gap:9px;flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+    .rules p{margin:0;font-size:16px;line-height:21px;color:#f6e9d2;flex:none}.rules .dice{display:flex;gap:4px;flex:none}.rules button{flex:none;min-height:46px;margin-top:auto}
+    .play.ruling .gb,.play.ruling>.gf,.play.ruling .gq,.play.ruling:not(.typing) .gc{display:none}.typing .gc{flex:1;border:0;padding:0;min-height:0}.typing .gl{flex:1;height:auto}.typing .gl p{white-space:normal}
     .gq{min-height:38px;max-height:57px;overflow:hidden;font-size:15px;line-height:19px;color:#f6e9d2;flex:none}.gq b{color:#f2b632;font-weight:600}
     .gb{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;gap:7px}.gb.roll{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
     .gb canvas{position:static;width:100%;flex:1;min-height:0;image-rendering:pixelated;background:#14100e;touch-action:none}
@@ -579,6 +621,39 @@
       if (was) inp.blur();
       return was;
     };
+    // the rules, over the game until put away
+    const rules = el('div', 'rules'),
+      bHow = btn('i', () => ruling(!panel.classList.contains('ruling')), 'how');
+    bHow.setAttribute('aria-label', 'How to play');
+    let kept = 0;
+    function ruling(on) {
+      on = on && !!HOW[view];
+      const was = panel.classList.contains('ruling');
+      panel.classList.toggle('ruling', on);
+      bHow.setAttribute('aria-pressed', String(on));
+      if (on) {
+        rules.replaceChildren(
+          ...HOW[view].map(q => {
+            if (!Array.isArray(q)) return el('p', '', q);
+            const r = el('div', 'dice');
+            for (const v of q) r.append(die(v, v === 1 || v === 5 ? '' : 'no'));
+            return r;
+          }),
+          btn('Got it', () => ruling(false))
+        );
+        rules.scrollTop = 0;
+        if (!was) {
+          // (the page grows until they all fit)
+          kept = grow;
+          grow += Math.max(0, rules.scrollHeight - rules.clientHeight);
+          if (env.size) env.size();
+        }
+      } else if (was) {
+        grow = kept;
+        if (env.size) env.size();
+        api.fit();
+      }
+    }
     panel.addEventListener('pointerdown', () => { if (typing) typedAt = performance.now(); }, true);
     const say = el('p', 'gq'),
       body = el('div', 'gb'),
@@ -612,9 +687,8 @@
     };
     bBack.style.fontSize = '24px';
     bBack.className = 'bk';
-    bShut.style.marginLeft = 'auto';
-    top.append(bBack, title, bShut);
-    panel.append(top, say, body, foot, gc);
+    top.append(bBack, title, bHow, bShut);
+    panel.append(top, say, body, foot, rules, gc);
     const save = Object.assign({ nuts: START, rec: {}, pin: '' }, (env.load && env.load()) || {});
     if (!save.rec || typeof save.rec !== 'object') save.rec = {};
     save.nuts = Math.max(0, int(save.nuts));
@@ -809,10 +883,11 @@
     }
     function drop(id) {
       const i = T.ps.findIndex(p => p.id === id);
-      if (i < 0 || T.ph === 'done') return;
+      if (i < 0 || T.ph === 'done' || T.ps[i].gone) return;   // (gone: once is enough)
       if (T.ph === 'open') T.ps.splice(i, 1);
       else {
         T.left = T.ps[i].name;
+        T.ps[i].gone = 1;
         RULES[T.g].out(T, i);
       }
       commit();
@@ -850,8 +925,11 @@
       secret = null;
       botDice = {};
       if (t.host === ME) {
-        if (t.seen) send({ x: t.id });
-      } else if (t.ps.some(p => p.id === ME) && t.ph !== 'done') send({ i: t.id, a: { out: 1 } });
+        if (t.seen) for (let i = 0; i < 2; i++) send({ x: t.id });
+      } else if (t.ps.some(p => p.id === ME) && t.ph !== 'done') {
+        // (twice: one may get lost, and the table would wait for me)
+        for (let i = 0; i < 2; i++) send({ i: t.id, a: { out: 1 } });
+      }
       env.badge();
     }
     // my move: played here if I am the host, else sent until the table shows it
@@ -1138,6 +1216,14 @@
       bidK = -1,
       drawn = null,
       aim = null;
+    // dice, seats and buttons all in view: the panel grows by what does not fit, and keeps that height while the game is on
+    let grow = 0;
+    function roomy() {
+      const more = panel.hidden || typing || panel.classList.contains('ruling') ? 0 : body.scrollHeight - body.clientHeight;
+      if (view !== 'liar' || more < 1 || grow > 300) return;
+      grow += more;
+      if (env.size) env.size();
+    }
     function open_(v) {
       cancelAnimationFrame(raf);
       raf = 0;
@@ -1150,7 +1236,9 @@
       body.className = 'gb';
       const g = GAMES.find(q => q.id === v);
       title.textContent = g ? g.name : 'Games';
-      bBack.style.display = g ? '' : 'none';
+      bBack.style.display = bHow.style.display = g ? '' : 'none';
+      ruling(false);
+      grow = 0;
       if (env.size) env.size();
       if (g) tell(g.how);
       say.hidden = !g;
@@ -1224,6 +1312,7 @@
       if (!T || view !== T.g) return;
       if (T.ph === 'open') return lobby();
       TABLE[T.g]();
+      roomy();
       if (T.ph === 'done') {
         over();
         if (pic) pic.fit();
@@ -1472,10 +1561,36 @@
         if (T.ph === 'play') foot.replaceChildren();
         p.fit();
         const c = p.c,
-          can = () => T && T.ph === 'play' && T.t === me && !pend;
+          can = () => T && T.ph === 'play' && T.t === me && !pend && !(aim && aim.own);   // (somebody else's dart still in the air does not hold me up)
         if (drawn !== T.id + T.k) {
           drawn = T.id + T.k;
-          if (s.f) sound('thud');
+          const q = s.f && s.d[s.d.length - 1];
+          // (my own has flown already)
+          if (q && !(aim && aim.fly && Math.hypot(aim.fly[0] - q[0], aim.fly[1] - q[1]) < 0.01)) hurl(q, () => (aim = null));
+          else if (aim && aim.fly) aim = null;
+          p.draw();
+        } else if (aim && aim.t >= 1 && !pend) aim = null;
+        // a dart's way to the board: big and near at first, then it sticks and quivers
+        function hurl(q, then) {
+          const a = (aim = { fly: q, t: 0, w: 0 });
+          let t = 0;
+          sound('whoosh');
+          run(
+            dt => {
+              if (aim !== a) return false;
+              t += dt;
+              if (a.t < 1 && t >= 0.36) sound('thud');
+              a.t = Math.min(1, t / 0.36);
+              a.w = t > 0.36 ? Math.sin((t - 0.36) * 70) * Math.max(0, 1 - (t - 0.36) / 0.22) * 2 : 0;
+              p.draw();
+              return t < 0.58;
+            },
+            () => {
+              if (aim !== a) return;
+              then();
+              if (!dead && view === 'darts') p.draw();
+            }
+          );
         }
         c.onpointerdown = e => {
           if (!can()) return;
@@ -1485,16 +1600,16 @@
             /* a test's finger */
           }
           const R = dartR(p.H),
-            high = (105 / c.getBoundingClientRect().width) * 240,   // (so many of the phone's pixels above the thumb)
+            high = (80 / c.getBoundingClientRect().width) * 240,   // (so many of the phone's pixels above the thumb)
             at = q => [(q[0] - 120) / R, (q[1] - high - p.H / 2) / R];
           let t = Math.random() * 9,
             held = 0;
           aim = { p: at(p.at(e)), s: [0, 0] };
           c.onpointermove = m => {
-            if (aim) aim.p = at(p.at(m));
+            if (aim && aim.p) aim.p = at(p.at(m));
           };
           run(dt => {
-            if (!aim) return false;
+            if (!aim || !aim.p) return false;
             t += dt;
             held += dt;
             const k = 0.075 + Math.max(0, held - 2.5) * 0.03;
@@ -1503,18 +1618,26 @@
           });
         };
         c.onpointercancel = () => {
+          if (aim && aim.fly) return;
           aim = null;
           p.draw();
         };
         c.onpointerup = () => {
-          if (!aim) return;
+          if (!aim || !aim.s) return;
           const q = aim.s;
           aim = null;
           c.onpointermove = null;
           cancelAnimationFrame(raf);
           raf = 0;
           p.draw();
-          if (can() && (q[0] || q[1])) act({ d: [q[0] + bell() * 0.012, q[1] + bell() * 0.012] });
+          if (!can() || !(q[0] || q[1])) return;
+          const d = [q[0] + bell() * 0.012, q[1] + bell() * 0.012];
+          hurl(d, () => {
+            if (aim) aim.own = false;
+            if (T && T.ph === 'play' && T.t === me && !pend) act({ d });
+            else aim = null;
+          });
+          aim.own = true;
         };
       }
     };
@@ -1555,6 +1678,25 @@
       if (fly) bag(fly[0], fly[1], fly[3], fly[2]);
     }
     const dartR = H => Math.min(112, H / 2 - 5);
+    // a dart from behind, its point at x, y; k its size, w how far its tail swings
+    function dart(c, x, y, k, w) {
+      const line = (x0, y0, x1, y1, b, col) => {
+        c.strokeStyle = col;
+        c.lineWidth = b * k;
+        c.beginPath();
+        c.moveTo(x + (x0 + (w * y0) / 10) * k, y + y0 * k);
+        c.lineTo(x + (x1 + (w * y1) / 10) * k, y + y1 * k);
+        c.stroke();
+      };
+      c.lineCap = 'butt';
+      line(0, -0.5, 3, 8, 4, '#14100e');
+      line(0.5, 9, 7.5, 9, 9, '#14100e');
+      line(0, 0, 0.8, 2.2, 1.2, '#e8e8e8');
+      line(0.8, 2, 2.4, 6.5, 2.2, '#f2b632');
+      line(1.5, 9, 6.5, 9, 7, '#3a8ad8');
+      line(4, 5.5, 4, 12.5, 1, '#bfe0ff');
+      line(1.5, 9, 6.5, 9, 1, '#bfe0ff');
+    }
     function dartDraw(c, H, list, a) {
       const R = dartR(H),
         X = 120,
@@ -1596,10 +1738,14 @@
       for (const d of list || []) {
         const x = X + clamp(d[0], -1.3, 1.3) * R,
           y = Y + clamp(d[1], -1.3, 1.3) * R;
-        box(c, x - 2, y - 2, 5, 5, '#14100e');
-        box(c, x - 1, y - 1, 3, 3, '#f2b632');
-        box(c, x + 2, y + 2, 2, 5, '#cfcfcf');
-        box(c, x + 1, y + 6, 5, 4, '#3a8ad8');
+        if (!(a && a.fly && Math.hypot(a.fly[0] - d[0], a.fly[1] - d[1]) < 0.01)) dart(c, x, y, 1, 0);
+      }
+      if (a && a.fly) {
+        const f = a.t,
+          e = 1 - (1 - f) * (1 - f),
+          x = X + clamp(a.fly[0], -1.3, 1.3) * R,
+          y = Y + clamp(a.fly[1], -1.3, 1.3) * R;
+        dart(c, x + (1 - e) * 26, y + (1 - e) * (H + 16 - y) - Math.sin(f * Math.PI) * 12, 1 + (1 - e) * 3.2, a.w);
       }
       if (a && a.s) {
         const x = X + a.s[0] * R,
@@ -1784,7 +1930,7 @@
           if (ph === 'fly') return;
           if (ph === 'line') {
             ph = 'spot';
-            t = 0.5;
+            t = 0.35;
             sound('blip');
             tell('Now tap to stop the spot. That’s where you hit it, then the wind moves it.');
             return;
@@ -1798,9 +1944,10 @@
           ball = null;
           tell((practice() ? 'Practice. ' : 'This one counts. ') + 'Tap to stop the line.');
           run(dt => {
-            t += dt;
-            if (ph === 'line') ax = saw(t / 1.5) * 72;
-            else if (ph === 'spot') az = saw(t / 1.5) * Math.min(50, (p.H / 2 - 4) / scaleOf(p.H));
+            // (there and back is 2, in 2.2 seconds; from the third time on each one is quicker, up to two and a half times)
+            t += (dt / 1.1) * (t < 4 ? 1 : Math.min(2.5, 1 + 0.4 * (Math.floor(t / 2) - 1)));
+            if (ph === 'line') ax = saw(t) * 72;
+            else if (ph === 'spot') az = saw(t) * Math.min(50, (p.H / 2 - 4) / scaleOf(p.H));
             else return false;
             p.draw();
           });
@@ -1826,7 +1973,7 @@
             const at = (x, y) => {
               const f = 1 / (1 + y * 0.07),
                 b = H - 12;
-              return [PW / 2 + x * f * 24, b - (1 - f) * (b - 10) * 2.05, f];
+              return [PW / 2 + x * f * 24, b - (1 - f) * (b - 10) * 1.4, f];
             };
             for (let i = -9; i <= 9; i++) {
               c.strokeStyle = '#774b2a';
@@ -1837,21 +1984,34 @@
               c.lineTo(b[0], b[1]);
               c.stroke();
             }
+            // a pint glass lying on its side, its mouth to the player: rings from the thick foot (far) to the rim (near), then the look inside
             const g = at(0, D),
-              g2 = at(0, D + 1.3),
               w = W_ * g[2] * 24 + 2,
-              gh = w * 0.62,
-              len = g[1] - g2[1] + gh;
-            for (let i = 0; i <= len; i++) {
-              const q = w * (1 - (0.3 * i) / len),
-                y = g[1] - i;
-              box(c, g[0] - q, y, q * 2, 1, i > len - 3 ? '#e8f6fc' : 'rgba(170,210,228,.6)');
-              box(c, g[0] - q, y, 1, 1, '#e8f6fc');
-              box(c, g[0] + q - 1, y, 1, 1, '#e8f6fc');
+              mh = w * 0.84,
+              len = Math.min(w * 2.1, g[1] - mh * 1.4 - 3),
+              ring = k => [g[0], g[1] - len * k - mh * (1 - 0.34 * k), w * (1 - 0.34 * k), mh * (1 - 0.34 * k)],
+              sweep = (from, to, grow, col) => {
+                for (let k = from; k >= to; k -= 0.02) {
+                  const q = ring(k);
+                  disc(c, q[0], q[1], q[2] + grow, q[3] + grow, col);
+                }
+              };
+            disc(c, g[0] + 3, g[1] - len * 0.35, w + 3, len * 0.5, 'rgba(40,20,8,.35)');
+            sweep(1, 0, 1, '#2b1c14');
+            sweep(1, 0.86, 0, '#eefaff');
+            sweep(0.86, 0.8, 0, '#8fb4c2');
+            sweep(0.8, 0, 0, '#a9c6cf');
+            // (light along its upper side)
+            for (let k = 0.74; k > 0.06; k -= 0.02) {
+              const q = ring(k);
+              box(c, q[0] - q[2] * 0.62, q[1] - q[3] * 0.72, 2, 1, '#f4fcff');
+              box(c, q[0] + q[2] * 0.5, q[1] - q[3] * 0.82, 1, 1, '#d3e8ee');
             }
-            disc(c, g[0], g[1] - gh * 0.5, w + 1, gh + 1, '#e8f6fc');
-            disc(c, g[0], g[1] - gh * 0.5, w - 1, gh - 1, '#4a3a34');
-            disc(c, g[0], g[1] - gh * 0.2, w - 3, gh * 0.5, '#6b5142');
+            const o = ring(0);
+            disc(c, o[0], o[1], o[2], o[3], '#f4fcff');
+            disc(c, o[0], o[1], o[2] - 1.4, o[3] - 1.4, '#6f8f9b');
+            disc(c, o[0], o[1] - o[3] * 0.1, o[2] * 0.66, o[3] * 0.62, '#86a7b2');
+            disc(c, o[0], o[1] - o[3] * 0.14, o[2] * 0.5, o[3] * 0.46, '#c9e2ea');
             const m = Math.round(Math.abs(sl) * 2.2) + 1,
               dir = Math.sign(sl);
             for (let i = 0; i < m; i++) for (let j = 0; j < 5; j++) box(c, PW / 2 + dir * (26 + i * 8 - Math.abs(j - 2) * 2), H - 30 + j, 2, 1, '#f2b632');
@@ -1889,7 +2049,7 @@
           const L = clamp(D + 2.5 + (v - 1.1) * 4, 1.5, D + 14),
             A = 4;
           let u = Math.sqrt(2 * A * L),
-            a = Math.atan((dir * (0.07 * (p.H - 22) * 2.05)) / 24),
+            a = Math.atan((dir * (0.07 * (p.H - 22) * 1.4)) / 24),
             vx = Math.sin(a) * u,
             vy = Math.cos(a) * u,
             by = '',
@@ -2443,6 +2603,9 @@
       },
       fit() {
         if (pic && !panel.hidden) pic.fit();
+      },
+      get grow() {
+        return grow;
       },
       get playing() {
         return !panel.hidden && view !== 'home';

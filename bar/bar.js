@@ -256,7 +256,8 @@
     function gmFit() {
       if (!gm) return; const sf = st.sf || { bottom: 0 }, from = y => root.clientHeight - (y - oy) * scale - sf.bottom - 12, up = gm.playing && from(262) < 520;
       const vv = window.visualViewport, under = vv && gm.open ? Math.max(0, root.clientHeight - vv.height - vv.offsetTop) : 0, kb = under > 80;
-      gm.el.style.bottom = (kb ? under + 6 : 12 + sf.bottom) + 'px'; gm.el.style.height = (kb ? 216 : Math.max(300, from(up ? 226 : 262))) + 'px'; gm.look(from(226) < 440, kb); over.classList.toggle('bare', up); gm.fit();
+      gm.el.style.bottom = (kb ? under + 6 : 12 + sf.bottom) + 'px';
+      gm.el.style.height = (kb ? 216 : Math.min(Math.max(300, from(up ? 226 : 262)) + gm.grow, root.clientHeight - sf.bottom - (sf.top || 0) - 78)) + 'px'; gm.look(from(226) < 440, kb); over.classList.toggle('bare', up); gm.fit();
     }
     // the chat stands on the phone's keyboard, or on the floor below the stools
     function lift() {
