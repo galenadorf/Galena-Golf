@@ -12,7 +12,7 @@ const { open } = require('./browser'), fs = require('fs'), path = require('path'
   });
   await q(() => { setCourse('woodbine'); titleOff(); beginRound(); window.c0 = full(); window.turn(); });
   check('others see no stop', await q(() => $('dStop').style.display === 'none' && $('dNext').textContent === 'Next hole'));
-  await q(() => { PID.reg = { pid: 'P001', name: 'Test', admin: true }; window.turn(); }); await wait(300); await shot('card');
+  await q(() => { PID.reg = { pid: 'P001', name: 'Test' }; window.turn(); }); await wait(300); await shot('card');
   check('hole 9 offers the bar', await q(() => $('dStop').style.display === '' && $('dNext').textContent === 'On to 10'));
   await p.locator('#dStop').tap(); await wait(1500); check('in the bar, exit to the 10th', await q(() => $('bar').shadowRoot.querySelector('.exit').textContent) === 'To the 10th tee');
   await tap('.row button'); check('the menu', await q(() => [...$('bar').shadowRoot.querySelectorAll('.grid button')].map(b => b.textContent).join()) === 'Choker,Beer,Whiskey,Soda,Burger,Pretzel'); check('it is called the Choker', await q(() => $('bar').shadowRoot.querySelector('.grid button').textContent) === 'Choker'); await shot('menu');
@@ -40,7 +40,7 @@ const { open } = require('./browser'), fs = require('fs'), path = require('path'
   const worst = await q(() => { G.bar = { p: 0, hot_dog: 1, beer: 1, whiskey: 1 }; G.hole = 9; barClubs(); barTag(); return [barSum('d'), barSum('w'), near(full(), c0, .85), $('barTag').textContent]; }); check('the worst of all three add up', Math.abs(worst[0] + .15) < 1e-9 && worst[1] === .75 && worst[2], worst);
   check('practice is never touched', await q(() => { G.hole = 9; G.bar = { p: 1, hot_dog: 5 }; G.practice = true; barClubs(); const ok = near(full(), c0, 1); G.practice = false; return ok; }));
   const sent = await q(async () => { let e = null; const s0 = submitRound, r0 = recCheck; submitRound = x => { e = x; }; recCheck = () => {}; G.bar = { p: 1, hot_dog: 6, beer: 3, whiskey: 2 }; G.mull = [1, 2]; G.submitted = false; G.scores = HOLE_DEFS.map(d => d.par); finishRound(); submitRound = s0; recCheck = r0;
-    pidSign = async o => o; PID.key = PID.key || {}; PID.reg = { pid: 'P001', name: 'Test', admin: true }; const m = await signRound(e); return [m.v, m.mu, m.bar]; });
+    pidSign = async o => o; PID.key = PID.key || {}; PID.reg = { pid: 'P001', name: 'Test' }; const m = await signRound(e); return [m.v, m.mu, m.bar]; });
   check('signed with the round', JSON.stringify(sent) === '[3,3,[6,3,2]]', sent);
   // from the title screen nothing rolls: the Choker, the beer and the whiskey are served like the rest
   await q(() => { quitToMain(false); window.next = 0; }); await wait(500); await q(() => barOpen()); await wait(1200);

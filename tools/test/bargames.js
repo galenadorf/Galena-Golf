@@ -13,7 +13,7 @@ const check = (w, ok, x) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', 
   }
   const pubs = await Promise.all(P.map(p => p.evaluate(async () => { await pidInit(); return PID.pub; }))), names = ['Calvin', 'Wilson', 'Smokey', 'JJ']; roster = pubs.map((k, i) => ({ id: 'P00' + (i + 1), name: names[i], keys: [{ k }], admin: i === 0 }));
   const on = (i, f, a) => P[i].evaluate(f, a), until = async (i, f, a, ms = 12000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await on(i, f, a).catch(() => false)) return true; await wait(80); } return false; };
-  await Promise.all(P.map((p, i) => on(i, r => { PID.reg = { pid: r.id, name: r.name, admin: true }; lsSet('ssg-bar', { seat: 5 }); barOpen(); window.sh = document.getElementById('bar').shadowRoot; }, roster[i])));
+  await Promise.all(P.map((p, i) => on(i, r => { PID.reg = { pid: r.id, name: r.name }; lsSet('ssg-bar', { seat: 5 }); barOpen(); window.sh = document.getElementById('bar').shadowRoot; }, roster[i])));
   for (let i = 0; i < 4; i++) await until(i, () => BAR.net.room.list().length === 4 && BAR.h.games()); await Promise.all(P.map((p, i) => on(i, () => { window.g = BAR.h.games(); window.press = t => { const q = [...sh.querySelectorAll('.play button')].find(x => x.textContent.startsWith(t) && !x.disabled); if (q) q.click(); return !!q; }; [...sh.querySelectorAll('.row button')].find(q => /Games/.test(q.textContent)).click(); })));
   net.lose = .2; const shot = (i, n) => (out ? P[i].screenshot({ path: path.join(out, `games_${n}.png`) }) : null);
 

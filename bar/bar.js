@@ -87,7 +87,7 @@
     .top{display:flex;align-items:center;gap:10px}.top b{font:600 15px Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#f2b632}
     .top span{flex:1;color:#cdb48c;font-size:14px}.top button{min-height:44px;font-size:15px}
     .log{flex:1;min-height:60px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#14100e;padding:8px 10px}
-    .msg{margin:0 0 7px;overflow-wrap:anywhere}.msg b{font:600 14px Oswald,sans-serif;letter-spacing:.04em;color:#e0894a;margin-right:6px}.msg.mine b{color:#f2b632}
+    .msg{margin:0;text-align:left;line-height:1.3;overflow-wrap:anywhere}.msg b{font:600 14px Oswald,sans-serif;letter-spacing:.04em;color:#e0894a;margin-right:6px}.msg.own b{color:#f2b632}
     .msg time{color:#9c876b;font-size:12px;margin-left:6px;white-space:nowrap}.msg .act{display:flex;gap:8px;margin:5px 0 9px}.act button{min-height:44px;font-size:14px}
     .quick{display:flex;gap:6px;overflow-x:auto;touch-action:pan-x;flex:none;scrollbar-width:none}.quick button{flex:none;min-height:44px;padding:0 11px;font-size:15px;text-transform:none;letter-spacing:0;background:#4a2c1b;
       box-shadow:inset 0 3px 0 #6d4429,inset 0 -3px 0 #301a0f}
@@ -422,7 +422,7 @@
       }
       fresh.hidden = !st.unread || !talk.hidden; fresh.textContent = Math.min(99, st.unread); chatTick(); redraw(); wait(); if (talk.hidden) return;
       log.replaceChildren(...l.map(m => {
-        const e = el('div', m.mine ? 'msg mine' : 'msg'); e.append(el('b', '', m.name), m.text, el('time', '', clock(m.at)));
+        const e = el('div', m.mine ? 'msg own' : 'msg'); e.append(el('b', '', m.name), m.text, el('time', '', clock(m.at)));
         if (m.mine || host.chat.canModerate) e.onclick = () => { acting = acting === m.id ? '' : m.id; chatFill(); };
         if (acting === m.id) {
           const a = el('div', 'act'), d = el('button', '', TEXT.del); d.onclick = ev => { ev.stopPropagation(); acting = ''; host.chat.remove(m.id); }; a.append(d);

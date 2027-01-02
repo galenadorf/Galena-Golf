@@ -12,7 +12,7 @@
 //   l/<dev> the whole chat as that device has it, for a newcomer, from whoever has been in the bar longest (not kept)
 // barNet(true) only looks who is in there (the Players online list): it says nothing, and hears p/ alone.
 // Every device also keeps the last BAR_KEEP messages itself (localStorage ssg-barlog), so the chat is there again after a server lost it.
-const BAR_T = 'galena/bar1/', BAR_OWN = 50, BAR_KEEP = 100, BAR_TEXT = 200, BAR_BEAT = 25000, BAR_GONE = 70000;
+const BAR_T = 'galena/bar2/', BAR_OWN = 50, BAR_KEEP = 100, BAR_TEXT = 200, BAR_BEAT = 25000, BAR_GONE = 70000;
 
 function barNet(watch) {
   const pid = PID.reg.pid, dev = pid + '_' + PID.fp.replace(/[^A-Za-z0-9]/g, '').slice(0, 10), since = Date.now(), te = new TextEncoder(), td = new TextDecoder();

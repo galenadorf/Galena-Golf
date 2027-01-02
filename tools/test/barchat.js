@@ -32,7 +32,7 @@ async function filed(env, players) {
   await Promise.all(games.map(p => p.waitForFunction(() => PID.at > 0 && PID.key, null, { timeout: 40000 }))); await wait(1500);   // (the start's own look at the roster is over)
   const pubs = await Promise.all(P.map(p => p.evaluate(async () => { await pidInit(); return PID.pub; })));
   roster = pubs.map((k, i) => ({ id: 'P' + String(i + 1).padStart(3, '0'), name: ['Kalle', 'Andy', 'Bo', 'Cal', 'Dan', 'Ed', 'Fred', 'Gus', 'Hank'][i], keys: [{ k }], admin: i === 0 }));
-  const enter = i => P[i].evaluate(r => { PID.reg = { pid: r.id, name: r.name, admin: true }; lsSet('ssg-bar', { seat: 5 }); if (window.barDoor) barDoor(); return barOpen(); }, roster[i]);
+  const enter = i => P[i].evaluate(r => { PID.reg = { pid: r.id, name: r.name, admin: r.admin }; lsSet('ssg-bar', { seat: 5 }); if (window.barDoor) barDoor(); return barOpen(); }, roster[i]);
   const until = async (i, f, a) => { for (let n = 0; n < 50; n++) { if (await P[i].evaluate(f, a).catch(() => false)) return true; await wait(100); } return false; };
   const names = i => P[i].evaluate(() => [...BAR.h && document.getElementById('bar').shadowRoot.querySelectorAll('.tag')].map(t => t.textContent).sort().join());
   const talk = i => P[i].evaluate(() => BAR.net.chat.history().map(m => m.name + ': ' + m.text)), say = (i, t) => P[i].evaluate(x => BAR.net.chat.send(x), t);
@@ -52,6 +52,7 @@ async function filed(env, players) {
   await P[0].locator('#bar .row button').nth(2).tap(); await P[0].locator('#bar .quick button').nth(1).tap(); check('a quick line arrives', await until(1, has, 'Nice shot')); await wait(300); await shot(0, 'open');
   check('chat inside the screen, over the floor', await P[0].evaluate(() => { const r = $('bar').shadowRoot.querySelector('.chat').getBoundingClientRect(); return r.top > 420 && r.bottom < 852 && r.left >= 0 && r.right <= 393; }));
   await P[0].setViewportSize({ width: 393, height: 660 }); await wait(400); await shot(0, 'safari');
+  check('the chat: one line under the other, all from the left', await P[0].evaluate(() => { const l = [...$('bar').shadowRoot.querySelectorAll('.msg')].map(e => [e.getBoundingClientRect(), e.querySelector('b').getBoundingClientRect()]); return l.length > 1 && l.every(q => Math.abs(q[1].left - l[0][1].left) < 1 && q[0].height < 26) && l[1][0].top - l[0][0].bottom < 1; }));
   check('chat fits inside Safari', await P[0].evaluate(() => { const r = $('bar').shadowRoot.querySelector('.chat').getBoundingClientRect(); const w = $('bar').shadowRoot.querySelector('.write').getBoundingClientRect(); return r.top > 50 && r.bottom < 660 && w.bottom < r.bottom - 4; })); await P[0].setViewportSize({ width: 393, height: 852 });
   // the phone's keyboard, as iOS reports it: the page keeps its size, only the visible part shrinks
   const key = h => P[0].evaluate(v => { if (v) Object.defineProperty(visualViewport, 'height', { get: () => v, configurable: true }); else delete visualViewport.height; visualViewport.dispatchEvent(new Event('resize')); }, h);
@@ -86,7 +87,7 @@ async function filed(env, players) {
     const other = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify'])).privateKey;
     ev.push(await mk({ pid: 'P001', text: 'forged' }, other), await mk({ pid: 'P001', text: 'wrong name' }, k), await mk({ pid: 'P099', text: 'unknown' }, k)); const t = await mk({ pid: 'P004', text: 'real' }, k); t.m = t.m.replace('real', 'fake'); ev.push(t); return JSON.stringify(ev);
   });
-  for (const u of [0, 1]) { pub({ url: u }, 'galena/bar1/c/P001_zz', bogus, false); pub({ url: u }, 'galena/bar1/c/junk', '{"a":', false); pub({ url: u }, 'galena/bar1/p/junk', '[1]', false); } await wait(800);
+  for (const u of [0, 1]) { pub({ url: u }, 'galena/bar2/c/P001_zz', bogus, false); pub({ url: u }, 'galena/bar2/c/junk', '{"a":', false); pub({ url: u }, 'galena/bar2/p/junk', '[1]', false); } await wait(800);
   check('nothing forged gets through', (await talk(0)).length === before && (await talk(1)).length === before, (await talk(0)).slice(before));
   const html = '<img src=x onerror=window.pwned=1>'; await say(5, html); await until(0, has, html); await P[0].locator('#bar .row button').nth(2).tap(); await wait(300);
   check('markup stays text', await P[0].evaluate(() => !window.pwned && !$('bar').shadowRoot.querySelector('.log img, .bub img')));

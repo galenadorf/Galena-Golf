@@ -42,7 +42,8 @@
     bags: [
       'Flick a bag up the board. The harder the flick, the farther it goes.',
       'On the board is 1 point, in the hole is 3. Bags can knock each other about.',
-      'Each round’s points cancel out: only the better player scores, and only the difference. First to 21 wins.'
+      'Points cancel out: only the better player of a round scores, and only the difference. You see it change as the bags land.',
+      'Four bags each, then the board is cleared. First to 21 after a full round wins.'
     ],
     darts: [
       'Hold your thumb on the picture: the sight sits above it, and it wanders. Let go to throw, and don’t take too long.',
@@ -351,6 +352,8 @@
     return { end: a.map(b => [r1(b.x), r1(b.y), b.o, b.s]), frames };
   }
   const bagPts = (l, who) => l.reduce((s, b) => s + (b[2] === who ? [1, 3, 0][b[3]] || 0 : 0), 0);
+  // a round's points cancel out: the better one gets the difference, the other nothing
+  const bagNet = ([a, b]) => [Math.max(0, a - b), Math.max(0, b - a)];
 
   /* ---------- darts: the board's outer ring is 1 ---------- */
   function dartPts(x, y) {
@@ -469,7 +472,7 @@
         T.k++;
         if (s.m === 8) {
           s.end = [bagPts(s.b, 0), bagPts(s.b, 1)];
-          s.p = s.p.map((v, j) => v + s.end[j]);
+          s.p = s.p.map((v, j) => v + bagNet(s.end)[j]);
         }
         return true;
       },
@@ -1195,7 +1198,14 @@
           tell(`${name(w)}: ${face(s.b[0], s.b[1])}.` + (z ? ` “${z.text}”` : '') + (T.t === me ? ' Your turn.' : ''));
         } else tell(T.t === me ? 'You open the bidding.' : `${name(T.t)} opens the bidding.`);
       } else if (T.g === 'bags') {
-        if (s.end) tell(`Round ${s.r}: ${T.ps.map((p, i) => `${name(i)} ${s.end[i]}`).join(', ')}.`);
+        if (s.end) {
+          const net = bagNet(s.end),
+            w = net[0] ? 0 : 1;
+          tell(
+            `Round ${s.r}: ${T.ps.map((p, i) => `${name(i)} ${s.end[i]}`).join(', ')}. ` +
+              (net[w] ? `${name(w)} ${w === me ? 'get' : 'gets'} ${net[w]}.` : 'Nobody scores.')
+          );
+        }
         else if (!s.f) tell(s.r === 1 ? `${name(T.t)} ${T.t === me ? 'throw' : 'throws'} first.` : 'Board’s clear.');
         else {
           const w = s.f[3],
@@ -1488,13 +1498,23 @@
           me = mine(),
           p = stage(PW, (c, H) => bagDraw(c, H, aim && aim.list, aim && aim.fly)),
           fresh = drawn !== T.id + T.k;
-        let head = body.querySelector('.pts');
-        const now = pts(
-          T.ps.map((q, i) => [name(i), int(s.p[i])]),
-          T.ph === 'play' && !s.end ? T.t : -1
-        );
-        if (head) head.replaceWith(now);
-        else body.prepend(now);
+        // the score counts the bags as they lie on the picture, so it moves as each one lands and not only when the round is over (s.p)
+        const before = s.p.map((v, i) => int(v) - (s.end ? bagNet(s.end)[i] : 0)),
+          score = base => {
+            const l = T && T.ph === 'play' && T.s.b ? (aim && aim.list) || T.s.b : [],
+              net = bagNet([bagPts(l, 0), bagPts(l, 1)]),
+              v = T ? T.ps.map((q, i) => [name(i), base[i] + net[i]]) : [],
+              turn = T && T.ph === 'play' && !T.s.end ? T.t : -1,
+              head = body.querySelector('.pts'),
+              key = JSON.stringify([v, turn]);
+            if (!T || view !== 'bags' || (head && head.key === key)) return;
+            const now = pts(v, turn);
+            now.key = key;
+            if (head) head.replaceWith(now);
+            else body.prepend(now);
+          };
+        if (!aim || (fresh && !aim.busy && aim.own !== s.b.length)) aim = { list: fresh && s.f ? s.b.slice(0, -1) : s.b };
+        score((aim.busy && aim.base) || before);
         if (T.ph === 'play') foot.replaceChildren();
         p.fit();
         if (!fresh) return;
@@ -1525,7 +1545,7 @@
         function fling(list, v, who, then) {
           const r = bagSim(list, v, who);
           let t = 0;
-          aim = { list, busy: true };
+          aim = { list, busy: true, base: before };
           sound('whoosh');
           run(
             dt => {
@@ -1539,11 +1559,13 @@
                 aim.list = r.frames[Math.min(r.frames.length - 1, Math.floor((t - 0.62) * 60))];
               }
               p.draw();
+              score(before);
               return t < 0.7 + r.frames.length / 60;
             },
             () => {
               if (r.end[r.end.length - 1][3] === 1) sound('cup');
               then();
+              score(before);
             }
           );
         }

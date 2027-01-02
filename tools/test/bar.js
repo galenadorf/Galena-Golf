@@ -1,4 +1,4 @@
-// bar.js [outdir]: Woodbine's bar. The door is hidden from a guest and shown to the admin; in the bar: order, cheers, change stools, open and close 20
+// bar.js [outdir]: Woodbine's bar. The door is hidden from a guest and shown to every registered player; in the bar: order, cheers, change stools, open and close 20
 // times with nothing left behind, and no drawing of the golf scene meanwhile. With outdir, a screenshot per screen size. Exits 1 on any failure.
 const { open } = require('./browser'), path = require('path');
 (async () => {
@@ -8,7 +8,15 @@ const { open } = require('./browser'), path = require('path');
   await p.evaluate(() => { window.addEventListener('resize', e => { if (window.noRs) e.stopImmediatePropagation(); }, true); });   // (added before the bar's own)
   check('guest sees no door', await p.evaluate(() => { barDoor(); return $('barDoor').hidden; }));
   await p.evaluate(() => barOpen()); check('guest cannot open it', await p.evaluate(() => !BAR.h));
-  await p.evaluate(() => { PID.reg = { pid: 'P001', name: 'Test', admin: true }; barDoor(); });
+  await p.evaluate(() => { PID.reg = { pid: 'P001', name: 'Test' }; barDoor(); });
+  check('any registered player sees the door', await p.evaluate(() => !$('barDoor').hidden && !isAdmin()));
+  // the clean slate of the opening: what the tests left on a phone goes, once, and what is earned after it stays
+  const slate = await p.evaluate(async () => {
+    const read = () => new Promise(z => { const f = document.createElement('iframe'); f.src = location.href; f.onload = () => { const r = ['ssg-bartab', 'ssg-bargames', 'ssg-barlog', 'ssg-barbest', 'ssg-bar'].map(k => lsGet(k, null) !== null); f.remove(); z(r.filter(Boolean).length); }; document.body.append(f); });
+    const fill = () => { lsSet('ssg-bartab', { pid: 'P001', n: [9, 9, 9, 9], sent: '' }); lsSet('ssg-bargames', { nuts: 7, rec: {} }); for (const k of ['barlog', 'barbest']) lsSet('ssg-' + k, []); lsSet('ssg-bar', { seat: 1 }); };
+    fill(); lsSet('ssg-barera', null); const a = await read(); fill(); const b = await read(); for (const k of ['bartab', 'bargames', 'barlog', 'barbest', 'bar']) lsSet('ssg-' + k, null); return [a, b];
+  });
+  check('the tests are wiped once, and only once', slate.join() === '0,5', slate);
   await p.waitForTimeout(300); await shot('door');
   await p.tap('#btnBar'); await p.waitForTimeout(1500);
   const q = f => p.evaluate(f); await shot('portrait');
